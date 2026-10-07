@@ -31,7 +31,9 @@ describe("Contact page", () => {
   });
 
   it("publishes both details in the page metadata", () => {
-    const meta = Route.head().meta.map((m) => ("content" in m ? m.content : "")).join(" ");
+    const headOption = Route.options.head;
+    const head = typeof headOption === "function" ? headOption({} as never) : headOption;
+    const meta = (head?.meta ?? []).map((m) => ("content" in m ? m.content : "")).join(" ");
 
     expect(meta).toContain("chefericnorman@gmail.com");
     expect(meta).toContain("+250 783 354 419");
