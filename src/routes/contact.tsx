@@ -1,10 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHero } from "@/components/site/PageHero";
 import { photos } from "@/data/book";
-
-const EMAIL = "chefericnorman@gmail.com";
-const PHONE = "+250787333729";
-const PHONE_DISPLAY = "+250 787 333 729";
+import { EMAIL, PHONE, PHONE_DISPLAY } from "@/lib/contact";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
