@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { navItems } from "./SiteHeader";
+import { EMAIL, PHONE, PHONE_DISPLAY } from "@/lib/contact";
 
 export function SiteFooter() {
   return (
@@ -11,6 +12,20 @@ export function SiteFooter() {
             <p>Head of Pastry</p>
             <p>The Pinnacle Kigali</p>
             <p className="text-brass">2026 Master Recipe Book</p>
+          </div>
+          <div className="mt-8 flex flex-wrap gap-x-10 gap-y-3">
+            <a
+              href={`mailto:${EMAIL}`}
+              className="eyebrow text-cocoa-foreground/70 transition-colors hover:text-brass"
+            >
+              {EMAIL}
+            </a>
+            <a
+              href={`tel:${PHONE}`}
+              className="eyebrow text-cocoa-foreground/70 transition-colors hover:text-brass"
+            >
+              {PHONE_DISPLAY}
+            </a>
           </div>
         </div>
         <nav aria-label="Footer">
