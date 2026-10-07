@@ -1330,7 +1330,7 @@
     }
    ],
    "chefNotes": [
-    "Source method applies to all listed sorbets. ## ICE CREAM"
+    "Source method applies to all listed sorbets."
    ],
    "id": "passion-fruit-sorbet",
    "sourcePage": 25,
@@ -1388,16 +1388,7 @@
       "Slowly temper yolks with hot milk mixture while whisking.",
       "Return mixture to saucepan and cook over low heat, stirring constantly, until it coats the back of a spoon at 82-85°C. Do notboil.",
       "Remove from heat and stir in glucose until dissolved.",
-      "Strain through a fine sieve.9. Cool quickly in an ice bath."
-     ]
-    },
-    {
-     "type": "text",
-     "text": "<!-- -->"
-    },
-    {
-     "type": "steps",
-     "items": [
+      "Strain through a fine sieve.9. Cool quickly in an ice bath.",
       "Cover and refrigerate at least 4 hours or overnight.",
       "Churn in an ice cream machine to soft-serve consistency.",
       "Transfer to a container and harden in freezer 4-6 hours."
@@ -1405,7 +1396,7 @@
     }
    ],
    "chefNotes": [
-    "*Mother base that can be flavored with chocolate, mint, mango, strawberry, salted caramel, etc.*"
+    "Mother base that can be flavored with chocolate, mint, mango, strawberry, salted caramel, etc."
    ],
    "id": "vanilla-ice-cream-mother-ice-cream",
    "sourcePage": 26,
@@ -1702,7 +1693,7 @@
     }
    ],
    "chefNotes": [
-    "*Source notes: store in airtight containers up to 5 days at room temperature or 10 days refrigerated. Suitable for cafés, takeaway counters or healthy snack menus.*"
+    "Source notes: store in airtight containers up to 5 days at room temperature or 10 days refrigerated. Suitable for cafés, takeaway counters or healthy snack menus."
    ],
    "id": "almond-apricot-energy-squares",
    "sourcePage": 31,
@@ -1712,10 +1703,6 @@
    "name": "Nut & Seed Granola Bars - Formula B (Alternative)",
    "category": "energy-snacks",
    "blocks": [
-    {
-     "type": "text",
-     "text": "Both statements are retained.*"
-    },
     {
      "type": "label",
      "text": "Ingredients"
@@ -1792,25 +1779,17 @@
       "Bake 15-20 minutes until golden.",
       "Cool fully before cutting into 40 bars, or pour melted chocolate over the slab and let it set before cutting (optional)."
      ]
-    },
-    {
-     "type": "text",
-     "text": "## BREAKFAST & PARFAITS"
     }
    ],
    "chefNotes": [],
    "id": "nut-and-seed-granola-bars-formula-b-alternative",
    "sourcePage": 32,
-   "yield": "Source states 30-35 pieces; method states 40 bars."
+   "yield": "Source states 30-35 pieces; method states 40 bars. Both statements are retained."
   },
   {
    "name": "Optimized Overnight Oats",
    "category": "breakfast-parfaits",
    "blocks": [
-    {
-     "type": "text",
-     "text": "3-4 portions.*"
-    },
     {
      "type": "label",
      "text": "Ingredients"
@@ -1870,11 +1849,11 @@
     }
    ],
    "chefNotes": [
-    "*Suggested toppings: fresh berries, banana, roasted nuts, granola, peanut butter or fresh fruit compote. This optimized formula uses less milk and chia and more Greek yogurt for a thicker, creamier texture.* ## BREAKFAST & PARFAITS"
+    "Suggested toppings: fresh berries, banana, roasted nuts, granola, peanut butter or fresh fruit compote. This optimized formula uses less milk and chia and more Greek yogurt for a thicker, creamier texture."
    ],
    "id": "optimized-overnight-oats",
    "sourcePage": 33,
-   "yield": "Approx. 701 g total; 175-200 g portions; approximately"
+   "yield": "Approx. 701 g total; 175-200 g portions; approximately 3-4 portions."
   },
   {
    "name": "Yogurt Parfait",
@@ -2151,10 +2130,6 @@
       "Cook each naan 1-2 minutes until bubbles form; flip and cook another minute or until browned.",
       "Brush hot naan with melted butter or ghee if desired."
      ]
-    },
-    {
-     "type": "text",
-     "text": "## CAKES & TARTS"
     }
    ],
    "chefNotes": [],
@@ -2238,10 +2213,6 @@
       "Cool 5 minutes in tin, turn out and cool on rack. Cake can be frozen at this stage.",
       "Beat icing sugar and orange juice until smooth and drizzle over"
      ]
-    },
-    {
-     "type": "text",
-     "text": "## CAKES & TARTS"
     }
    ],
    "chefNotes": [],
@@ -2316,10 +2287,6 @@
       "Pour into cooled shell and refrigerate 2-3 hours until set.",
       "Before serving, pipe whipped cream and dust lightly with cocoa."
      ]
-    },
-    {
-     "type": "text",
-     "text": "## TIRAMISU"
     }
    ],
    "chefNotes": [],
@@ -2421,10 +2388,6 @@
       "Smooth top, cover and freeze or refrigerate at least 6 hours, preferably overnight.",
       "Dust with cocoa before serving; decorate optionally."
      ]
-    },
-    {
-     "type": "text",
-     "text": "## PLATED ENTREMETS"
     }
    ],
    "chefNotes": [],
@@ -2567,7 +2530,7 @@
     }
    ],
    "chefNotes": [
-    "Gluten-free plated entremet. Components below. ## PLATED ENTREMETS"
+    "Gluten-free plated entremet. Components below."
    ],
    "id": "chocolate-espresso-indulgence",
    "sourcePage": 41,
@@ -2712,7 +2675,7 @@
     }
    ],
    "chefNotes": [
-    "Light tropical plated entremet. ## PLATED ENTREMETS"
+    "Light tropical plated entremet."
    ],
    "id": "tropical-pavlova-harmony",
    "sourcePage": 42,
@@ -2856,7 +2819,7 @@
     }
    ],
    "chefNotes": [
-    "Gluten-free and vegan plated entremet. ## PLATED ENTREMETS"
+    "Gluten-free and vegan plated entremet."
    ],
    "id": "vegan-coconut-lime-serenity",
    "sourcePage": 44,
@@ -3014,10 +2977,6 @@
    "blocks": [
     {
      "type": "component",
-     "text": "For 25 pieces"
-    },
-    {
-     "type": "component",
      "text": "1. Joconde Sponge Biscuit"
     },
     {
@@ -3116,10 +3075,6 @@
       "Once temperature drops to around 35°C, add butter and blend until smooth.",
       "Cover and rest until set for spreading."
      ]
-    },
-    {
-     "type": "text",
-     "text": "<!-- -->"
     },
     {
      "type": "component",
@@ -3552,7 +3507,8 @@
   ],
   "chefNotes": [
    "Look: clean, vibrant, modern.",
-   "*Balance: sweet mango/beetroot, acid pickle/citrus, fat goat cheese, peppery arugula.* Can work as starter, side to beef, or vegetarian hero plate."
+   "Balance: sweet mango/beetroot, acid pickle/citrus, fat goat cheese, peppery arugula.",
+   "Can work as starter, side to beef, or vegetarian hero plate."
   ],
   "pages": [
    56,
