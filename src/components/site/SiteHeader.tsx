@@ -32,8 +32,9 @@ export function SiteHeader() {
       className={cn(
         "no-print fixed inset-x-0 top-0 z-50 transition-all duration-500",
         scrolled ? "border-b hairline bg-background/85 backdrop-blur-md" : "bg-transparent",
-        onDark && "text-cocoa-foreground [&_a]:text-cocoa-foreground/90",
+        onDark && "text-foreground",
       )}
+      style={onDark ? ({ "--foreground": "var(--cocoa-foreground)" } as React.CSSProperties) : undefined}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:h-20 md:px-10">
         <Link to="/" className="group flex flex-col leading-none" onClick={() => setOpen(false)}>
