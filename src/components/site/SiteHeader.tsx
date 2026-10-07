@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,7 @@ export const navItems = [
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const onDark = useLocation({ select: (l) => l.pathname === "/" }) && !scrolled && !open;
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 24);
     on();
@@ -31,6 +32,7 @@ export function SiteHeader() {
       className={cn(
         "no-print fixed inset-x-0 top-0 z-50 transition-all duration-500",
         scrolled ? "border-b hairline bg-background/85 backdrop-blur-md" : "bg-transparent",
+        onDark && "text-cocoa-foreground [&_a]:text-cocoa-foreground/90",
       )}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:h-20 md:px-10">

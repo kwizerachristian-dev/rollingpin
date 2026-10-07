@@ -172,8 +172,10 @@ function RecipeSpread({ recipeIndex }: { recipeIndex: number }) {
   const img = recipeImage(r);
   const firstLabel = r.blocks.findIndex((b) => b.type === "label" && b.text === "Method");
   const isSimple = r.blocks.filter((b) => b.type === "component").length === 0 && firstLabel > 0;
-  const left = isSimple ? r.blocks.slice(0, firstLabel) : r.blocks;
-  const right = isSimple ? r.blocks.slice(firstLabel) : [];
+  const comps = r.blocks.map((b, i) => (b.type === "component" ? i : -1)).filter((i) => i >= 0);
+  const split = isSimple ? firstLabel : comps.length > 1 ? comps[Math.ceil(comps.length / 2)] ?? r.blocks.length : r.blocks.length;
+  const left = r.blocks.slice(0, split);
+  const right = r.blocks.slice(split);
   return (
     <>
       <div className="p-7 md:p-12">
