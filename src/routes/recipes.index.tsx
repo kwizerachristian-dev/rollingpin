@@ -3,7 +3,7 @@ import { Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PageHero } from "@/components/site/PageHero";
 import { RecipeCard } from "@/components/site/RecipeCard";
-import { categories, getRecipe, searchRecipes } from "@/data/book";
+import { categories, searchRecipes } from "@/data/book";
 import { useFavorites } from "@/hooks/use-favorites";
 import { cn } from "@/lib/utils";
 
@@ -87,7 +87,6 @@ function RecipesPage() {
             {results.map((r) => <RecipeCard key={r.id} recipe={r} />)}
           </div>
         )}
-        {!getRecipe("x") && null}
         <p className="mt-20 text-center text-sm text-muted-foreground">
           Prefer to read in order? <Link to="/book" className="underline decoration-brass underline-offset-4">Open Master Book mode</Link>
         </p>

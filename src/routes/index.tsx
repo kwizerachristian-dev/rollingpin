@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/site/Reveal";
-import { Monogram, RecipeCard } from "@/components/site/RecipeCard";
+import { RecipeCard } from "@/components/site/RecipeCard";
 import { categories, categoryImage, galleryOrder, getRecipe, photos, recipes } from "@/data/book";
 
 export const Route = createFileRoute("/")({
@@ -223,7 +223,6 @@ function Index() {
           </Reveal>
         </div>
       </section>
-      <div className="hidden"><Monogram text="" /></div>
     </>
   );
 }
