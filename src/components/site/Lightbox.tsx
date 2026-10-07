@@ -19,6 +19,7 @@ export function Lightbox({ photos, index, onChange, onClose }: { photos: Photo[]
   }, [index, photos.length, onChange, onClose]);
   if (index === null) return null;
   const p = photos[index];
+  if (!p) return null;
   return (
     <div role="dialog" aria-modal="true" aria-label={p.caption} className="fixed inset-0 z-[60] flex flex-col bg-cocoa/95 text-cocoa-foreground backdrop-blur-sm animate-in fade-in duration-300" onClick={onClose}>
       <div className="flex items-center justify-between px-5 py-4">

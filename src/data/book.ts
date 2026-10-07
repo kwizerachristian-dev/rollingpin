@@ -57,7 +57,7 @@ export interface Photo {
   orientation: "portrait" | "landscape" | "square";
 }
 
-export const photos: Record<string, Photo> = {
+export const photos = {
   team: { key: "team", src: i3.url, caption: "Chef Eric with the pastry team and plated dessert presentation.", group: "Chef & Pastry Team", orientation: "landscape" },
   viennoiserie: { key: "viennoiserie", src: i4.url, caption: "Viennoiserie production and finishing in the pastry kitchen.", group: "Bread & Viennoiserie", orientation: "portrait" },
   brownBread: { key: "brownBread", src: i5.url, caption: "Multiseed brown bread and bakery production.", group: "Bread & Viennoiserie", orientation: "portrait" },
@@ -72,21 +72,22 @@ export const photos: Record<string, Photo> = {
   teamwork: { key: "teamwork", src: i14.url, caption: "The pastry team at The Pinnacle Kigali — teamwork behind the production.", group: "Chef & Pastry Team", orientation: "portrait" },
   opera: { key: "opera", src: i15.url, caption: "Blackberry Opera Cake — signature creation.", group: "Signature Creations", orientation: "portrait" },
   mousse: { key: "mousse", src: i16.url, caption: "Chocolate Mousse-Crémeux with Salted Caramel & Shortbread Crumbs.", group: "Signature Creations", orientation: "square" },
-};
+} satisfies Record<string, Photo>;
+type PhotoKey = keyof typeof photos;
 
-export const galleryOrder = [
+export const galleryOrder = ([
   "opera", "team", "chocolateCake", "pavlova", "viennoiserie", "operaPlated", "teamGlazing", "mousse",
   "brownBread", "platedMousse", "braided", "pavlovaClose", "operaProduction", "teamwork",
-].map((k) => photos[k]);
+] as PhotoKey[]).map((k): Photo => photos[k]);
 
 /** Images explicitly tied to a recipe by the source document. */
-const recipeImages: Record<string, string> = {
+const recipeImages: Record<string, PhotoKey> = {
   "blackberry-opera-cake": "opera",
   "chocolate-mousse-cremeux-with-salted-caramel-and-shortbread-crumbs": "mousse",
 };
 
 /** Mood images per category, drawn from the book's own photo pages. */
-const categoryImages: Record<string, string> = {
+const categoryImages: Record<string, PhotoKey> = {
   "bread-bakery": "braided",
   "cakes-tarts": "chocolateCake",
   "plated-entremets": "pavlova",
@@ -101,8 +102,8 @@ export const sourceFragment = data.fragment as { title: string; blocks: Block[];
 export const getCategory = (id: string) => categories.find((c) => c.id === id);
 export const getRecipe = (id: string) => recipes.find((r) => r.id === id);
 export const recipesIn = (catId: string) => recipes.filter((r) => r.category === catId);
-export const recipeImage = (r: Recipe): Photo | undefined => (recipeImages[r.id] ? photos[recipeImages[r.id]] : undefined);
-export const categoryImage = (catId: string): Photo | undefined => (categoryImages[catId] ? photos[categoryImages[catId]] : undefined);
+export const recipeImage = (r: Recipe): Photo | undefined => { const k = recipeImages[r.id]; return k ? photos[k] : undefined; };
+export const categoryImage = (catId: string): Photo | undefined => { const k = categoryImages[catId]; return k ? photos[k] : undefined; };
 export const categoryNumber = (catId: string) => String(categories.findIndex((c) => c.id === catId) + 1).padStart(2, "0");
 
 /** Dietary labels only when the source states them explicitly. */
