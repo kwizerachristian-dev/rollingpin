@@ -21,7 +21,7 @@ describe("Site footer", () => {
 
   it("links the email address and phone number on the home page", async () => {
     await renderApp("/");
-    const footer = within(screen.getByRole("contentinfo"));
+    const footer = within(await screen.findByRole("contentinfo"));
 
     expect(footer.getByRole("link", { name: "chefericnorman@gmail.com" })).toHaveAttribute(
       "href",
@@ -35,7 +35,7 @@ describe("Site footer", () => {
 
   it("links them on the gallery page too", async () => {
     await renderApp("/gallery");
-    const footer = within(screen.getByRole("contentinfo"));
+    const footer = within(await screen.findByRole("contentinfo"));
 
     expect(footer.getByRole("link", { name: "chefericnorman@gmail.com" })).toHaveAttribute(
       "href",
