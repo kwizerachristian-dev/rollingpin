@@ -7,8 +7,8 @@ import { categories, categoryNumber, getCategory, recipeImage, recipes, searchRe
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/book")({
-  validateSearch: (s: Record<string, unknown>): { p?: number } => {
-    const n = Number(s.p);
+  validateSearch: (s: Record<string, unknown>): { p?: number | undefined } => {
+    const n = Number(s["p"]);
     return { p: Number.isFinite(n) && n > 0 ? Math.floor(n) : undefined };
   },
   head: () => ({
@@ -167,7 +167,7 @@ function Contents({ go, pageOf }: { go: (n: number) => void; pageOf: (id: string
 }
 
 function RecipeSpread({ recipeIndex }: { recipeIndex: number }) {
-  const r = recipes[recipeIndex];
+  const r = recipes[recipeIndex]!;
   const cat = getCategory(r.category)!;
   const img = recipeImage(r);
   const firstLabel = r.blocks.findIndex((b) => b.type === "label" && b.text === "Method");

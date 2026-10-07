@@ -92,7 +92,7 @@ function Index() {
             <p className="mt-6 eyebrow">{opera.yield}</p>
             <ol className="mt-10 space-y-0 border-t hairline">
               {operaComponents.map((c) => (
-                <li key={c} className="flex items-baseline justify-between border-b hairline py-4 font-display text-2xl">{c.replace(/^\d+\.\s*/, "")}<span className="eyebrow text-brass">{/^\d/.test(c) ? c.split(".")[0].padStart(2, "0") : "—"}</span></li>
+                <li key={c} className="flex items-baseline justify-between border-b hairline py-4 font-display text-2xl">{c.replace(/^\d+\.\s*/, "")}<span className="eyebrow text-brass">{/^\d/.test(c) ? (c.split(".")[0] ?? "").padStart(2, "0") : "—"}</span></li>
               ))}
             </ol>
             <Link to="/recipes/$id" params={{ id: opera.id }} className="eyebrow mt-10 inline-flex items-center gap-3 bg-primary px-7 py-4 text-primary-foreground hover:bg-brass hover:text-cocoa">

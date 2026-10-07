@@ -7,13 +7,13 @@ import { categories, searchRecipes } from "@/data/book";
 import { useFavorites } from "@/hooks/use-favorites";
 import { cn } from "@/lib/utils";
 
-type Search = { q?: string; cat?: string; fav?: boolean };
+type Search = { q?: string | undefined; cat?: string | undefined; fav?: boolean | undefined };
 
 export const Route = createFileRoute("/recipes/")({
   validateSearch: (s: Record<string, unknown>): Search => ({
-    q: typeof s.q === "string" && s.q ? s.q : undefined,
-    cat: typeof s.cat === "string" && s.cat ? s.cat : undefined,
-    fav: s.fav === true || s.fav === "true" ? true : undefined,
+    q: typeof s["q"] === "string" && s["q"] ? s["q"] : undefined,
+    cat: typeof s["cat"] === "string" && s["cat"] ? s["cat"] : undefined,
+    fav: s["fav"] === true || s["fav"] === "true" ? true : undefined,
   }),
   head: () => ({
     meta: [
