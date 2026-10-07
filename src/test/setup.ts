@@ -20,20 +20,27 @@ Object.defineProperty(window, "matchMedia", {
 });
 
 // jsdom has no IntersectionObserver; the site's reveal-on-scroll wrapper needs one,
-// and treating every element as already on screen lets page content render in tests.
+// and reporting every element as already on screen lets page content render in tests.
 class StubIntersectionObserver {
   root = null;
   rootMargin = "";
   thresholds: number[] = [];
+
   constructor(private callback: IntersectionObserverCallback) {}
+
   observe(target: Element) {
-    this.callback(
-      [{ isIntersecting: true, target, intersectionRatio: 1 } as IntersectionObserverEntry, this as unknown as IntersectionObserver],
-      this as unknown as IntersectionObserver,
-    );
+    const entry = {
+      isIntersecting: true,
+      target,
+      intersectionRatio: 1,
+    } as unknown as IntersectionObserverEntry;
+    this.callback([entry], this as unknown as IntersectionObserver);
   }
+
   unobserve() {}
+
   disconnect() {}
+
   takeRecords(): IntersectionObserverEntry[] {
     return [];
   }
