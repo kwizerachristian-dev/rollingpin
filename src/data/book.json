@@ -1,0 +1,3520 @@
+{
+ "categories": [
+  {
+   "id": "cookies-dough",
+   "name": "Cookies & Dough",
+   "count": 8,
+   "unit": "recipes"
+  },
+  {
+   "id": "sauces-glazes-bases",
+   "name": "Sweet Sauces, Glazes & Bases",
+   "count": 8,
+   "unit": "recipes"
+  },
+  {
+   "id": "sorbets",
+   "name": "Sorbets",
+   "count": 7,
+   "unit": "recipes"
+  },
+  {
+   "id": "ice-cream",
+   "name": "Ice Cream",
+   "count": 1,
+   "unit": "recipe"
+  },
+  {
+   "id": "energy-snacks",
+   "name": "Energy Snacks",
+   "count": 6,
+   "unit": "recipes / formulas"
+  },
+  {
+   "id": "breakfast-parfaits",
+   "name": "Breakfast & Parfaits",
+   "count": 2,
+   "unit": "recipes"
+  },
+  {
+   "id": "bread-bakery",
+   "name": "Bread & Bakery",
+   "count": 3,
+   "unit": "recipes"
+  },
+  {
+   "id": "cakes-tarts",
+   "name": "Cakes & Tarts",
+   "count": 2,
+   "unit": "recipes"
+  },
+  {
+   "id": "tiramisu",
+   "name": "Tiramisu",
+   "count": 1,
+   "unit": "recipe"
+  },
+  {
+   "id": "plated-entremets",
+   "name": "Plated Entremets",
+   "count": 4,
+   "unit": "plated suites"
+  },
+  {
+   "id": "blackberry-opera-cake",
+   "name": "Blackberry Opera Cake",
+   "count": 1,
+   "unit": "recipe • 25 pieces"
+  },
+  {
+   "id": "chocolate-mousse-cremeux",
+   "name": "Chocolate Mousse-Crémeux",
+   "count": 1,
+   "unit": "recipe • 15 pax"
+  }
+ ],
+ "recipes": [
+  {
+   "name": "Vanilla Sablé Cookies (Base Dough)",
+   "category": "cookies-dough",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Butter",
+       "200 g"
+      ],
+      [
+       "Icing sugar",
+       "80 g"
+      ],
+      [
+       "Egg yolks",
+       "2"
+      ],
+      [
+       "Vanilla",
+       "5 g"
+      ],
+      [
+       "Flour",
+       "250 g"
+      ],
+      [
+       "Salt",
+       "Pinch"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Cream butter and sugar.",
+      "Add yolks and vanilla.",
+      "Fold in flour and salt.",
+      "Rest dough 30 minutes in the fridge.",
+      "Roll and cut.",
+      "Bake at 170°C for 12-15 minutes."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Buttery, crumbly French sablé."
+   ],
+   "id": "vanilla-sable-cookies-base-dough",
+   "sourcePage": 3,
+   "yield": null
+  },
+  {
+   "name": "Chocolate Cookies",
+   "category": "cookies-dough",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Butter",
+       "200 g"
+      ],
+      [
+       "Brown sugar",
+       "150 g"
+      ],
+      [
+       "White sugar",
+       "50 g"
+      ],
+      [
+       "Eggs",
+       "2"
+      ],
+      [
+       "Flour",
+       "220 g"
+      ],
+      [
+       "Cocoa powder",
+       "40 g"
+      ],
+      [
+       "Baking soda",
+       "4 g"
+      ],
+      [
+       "Salt",
+       "2 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Cream butter and sugars.",
+      "Add eggs.",
+      "Fold in dry mix.",
+      "Scoop and bake at 180°C for 12-14 minutes."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Rich, soft chocolate cookie."
+   ],
+   "id": "chocolate-cookies",
+   "sourcePage": 4,
+   "yield": null
+  },
+  {
+   "name": "Marble Cookies",
+   "category": "cookies-dough",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Vanilla sablé dough",
+       "Half batch"
+      ],
+      [
+       "Chocolate sablé dough",
+       "Half batch; replace 30 g flour with cocoa"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Make vanilla and chocolate doughs.",
+      "Press pieces together.",
+      "Roll into a log.",
+      "Slice and bake at 170°C for 12-15 minutes."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Pretty marbled pattern, buttery taste."
+   ],
+   "id": "marble-cookies",
+   "sourcePage": 5,
+   "yield": null
+  },
+  {
+   "name": "Chocolate Chip Cookies",
+   "category": "cookies-dough",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Butter",
+       "200 g"
+      ],
+      [
+       "Brown sugar",
+       "150 g"
+      ],
+      [
+       "White sugar",
+       "100 g"
+      ],
+      [
+       "Eggs",
+       "2"
+      ],
+      [
+       "Vanilla",
+       "5 g"
+      ],
+      [
+       "Flour",
+       "280 g"
+      ],
+      [
+       "Baking soda",
+       "5 g"
+      ],
+      [
+       "Salt",
+       "3 g"
+      ],
+      [
+       "Chocolate chips",
+       "200 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Cream butter and sugars.",
+      "Add eggs and vanilla.",
+      "Fold in dry mix.",
+      "Add chocolate chips.",
+      "Scoop and bake at 180°C for 12-14 minutes."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Classic chewy chocolate chip cookie."
+   ],
+   "id": "chocolate-chip-cookies",
+   "sourcePage": 6,
+   "yield": null
+  },
+  {
+   "name": "Peanut Butter Cookies",
+   "category": "cookies-dough",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Butter",
+       "200 g"
+      ],
+      [
+       "Peanut butter",
+       "100 g"
+      ],
+      [
+       "Brown sugar",
+       "120 g"
+      ],
+      [
+       "White sugar",
+       "80 g"
+      ],
+      [
+       "Eggs",
+       "2"
+      ],
+      [
+       "Flour",
+       "200 g"
+      ],
+      [
+       "Baking soda",
+       "5 g"
+      ],
+      [
+       "Salt",
+       "2 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Cream butter, sugars and peanut butter.",
+      "Add eggs.",
+      "Fold in flour mix.",
+      "Shape balls and press with a fork.",
+      "Bake at 180°C for 12-14 minutes."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Nutty, rich, chewy cookies."
+   ],
+   "id": "peanut-butter-cookies",
+   "sourcePage": 7,
+   "yield": null
+  },
+  {
+   "name": "Sweet Pastry Dough (Pâte Sucrée)",
+   "category": "cookies-dough",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Butter",
+       "200 g"
+      ],
+      [
+       "Icing sugar",
+       "120 g"
+      ],
+      [
+       "Eggs",
+       "2"
+      ],
+      [
+       "Flour",
+       "350 g"
+      ],
+      [
+       "Almond powder",
+       "50 g"
+      ],
+      [
+       "Salt",
+       "Pinch"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Cream butter and sugar.",
+      "Add eggs.",
+      "Fold in flour and almond powder.",
+      "Rest in fridge 1 hour.",
+      "Roll and line tart mould.",
+      "Blind bake at 170°C for 20 minutes."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Crisp, sweet tart base."
+   ],
+   "id": "sweet-pastry-dough-pate-sucree",
+   "sourcePage": 8,
+   "yield": null
+  },
+  {
+   "name": "Graham Cracker Cookies",
+   "category": "cookies-dough",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Whole wheat flour",
+       "200 g"
+      ],
+      [
+       "Plain flour",
+       "100 g"
+      ],
+      [
+       "Brown sugar",
+       "100 g"
+      ],
+      [
+       "Honey",
+       "50 g"
+      ],
+      [
+       "Butter",
+       "120 g"
+      ],
+      [
+       "Baking soda",
+       "5 g"
+      ],
+      [
+       "Cinnamon",
+       "2 g"
+      ],
+      [
+       "Milk",
+       "60 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Cream butter, sugar and honey.",
+      "Add milk.",
+      "Fold in dry mix.",
+      "Roll thin.",
+      "Cut rectangles.",
+      "Bake at 175°C for 15 minutes."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Crisp, honey-sweet crackers; great for cheesecake base."
+   ],
+   "id": "graham-cracker-cookies",
+   "sourcePage": 9,
+   "yield": null
+  },
+  {
+   "name": "Lavosh Bread (Crisp Flatbread)",
+   "category": "cookies-dough",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Flour",
+       "250 g"
+      ],
+      [
+       "Water",
+       "100 g"
+      ],
+      [
+       "Olive oil",
+       "20 g"
+      ],
+      [
+       "Salt",
+       "5 g"
+      ],
+      [
+       "Sesame or poppy seeds",
+       "Optional"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Mix all into a dough.",
+      "Rest 20 minutes.",
+      "Roll very thin.",
+      "Brush with water and sprinkle seeds.",
+      "Bake at 200°C for 6-8 minutes until crisp."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Thin, crunchy bread."
+   ],
+   "id": "lavosh-bread-crisp-flatbread",
+   "sourcePage": 10,
+   "yield": null
+  },
+  {
+   "name": "Caramel Glaze",
+   "category": "sauces-glazes-bases",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Sugar",
+       "600 g"
+      ],
+      [
+       "Water",
+       "150 g"
+      ],
+      [
+       "Fresh cream, warm",
+       "360 g"
+      ],
+      [
+       "Butter",
+       "90 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Cook sugar and water to 170°C (amber caramel).",
+      "Remove from heat and add warm cream gradually; it bubbles.",
+      "Stir in butter until smooth.",
+      "Use at 35-40°C for glazing."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "caramel-glaze",
+   "sourcePage": 11,
+   "yield": null
+  },
+  {
+   "name": "Chocolate Glaze",
+   "category": "sauces-glazes-bases",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Dark chocolate",
+       "400 g"
+      ],
+      [
+       "Fresh cream",
+       "400 g"
+      ],
+      [
+       "Glucose",
+       "200 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat cream and glucose to 90°C.",
+      "Pour over chocolate and blend until shiny.",
+      "Use at 32-35°C for best glaze."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "chocolate-glaze",
+   "sourcePage": 12,
+   "yield": null
+  },
+  {
+   "name": "Dark Chocolate Ganache",
+   "category": "sauces-glazes-bases",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Dark chocolate",
+       "500 g"
+      ],
+      [
+       "Fresh cream",
+       "500 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat cream to 85°C.",
+      "Pour over chopped chocolate.",
+      "Blend until smooth.",
+      "Use at 30-32°C for filling or coating."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "dark-chocolate-ganache",
+   "sourcePage": 13,
+   "yield": null
+  },
+  {
+   "name": "Brown Sugar Caramel Sauce",
+   "category": "sauces-glazes-bases",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Brown sugar",
+       "500 g"
+      ],
+      [
+       "Butter",
+       "250 g"
+      ],
+      [
+       "Fresh cream",
+       "250 g"
+      ],
+      [
+       "Vanilla",
+       "5 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Cook sugar and butter to 105°C.",
+      "Add warm cream and simmer 2-3 minutes.",
+      "Add vanilla.",
+      "Use warm at 45-50°C or chill for later."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "brown-sugar-caramel-sauce",
+   "sourcePage": 14,
+   "yield": null
+  },
+  {
+   "name": "Dark Chocolate Sauce",
+   "category": "sauces-glazes-bases",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Dark chocolate",
+       "500 g"
+      ],
+      [
+       "Fresh cream",
+       "400 g"
+      ],
+      [
+       "Sugar",
+       "100 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat cream and sugar to 90°C.",
+      "Pour over chocolate and mix smooth.",
+      "Serve warm at 45°C or store and reheat."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "dark-chocolate-sauce",
+   "sourcePage": 15,
+   "yield": null
+  },
+  {
+   "name": "Hazelnut Praline Paste",
+   "category": "sauces-glazes-bases",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Hazelnuts, roasted and peeled",
+       "600 g"
+      ],
+      [
+       "Sugar",
+       "360 g"
+      ],
+      [
+       "Water",
+       "40 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Cook sugar and water to 170°C (amber caramel).",
+      "Add roasted hazelnuts and coat quickly.",
+      "Pour onto Silpat and cool fully.",
+      "Blend in Robot Coupe until smooth paste.",
+      "Use at 20-22°C."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "hazelnut-praline-paste",
+   "sourcePage": 16,
+   "yield": null
+  },
+  {
+   "name": "White Chocolate Ganache",
+   "category": "sauces-glazes-bases",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "White chocolate",
+       "650 g"
+      ],
+      [
+       "Fresh cream",
+       "300 g"
+      ],
+      [
+       "Butter",
+       "50 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat cream to 85°C.",
+      "Pour over chopped white chocolate.",
+      "Blend smooth and add butter.",
+      "Use at 28-30°C for filling or glazing."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "white-chocolate-ganache",
+   "sourcePage": 17,
+   "yield": null
+  },
+  {
+   "name": "Simple Syrup",
+   "category": "sauces-glazes-bases",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Sugar",
+       "500 g"
+      ],
+      [
+       "Water",
+       "500 g"
+      ],
+      [
+       "Glucose",
+       "50 g"
+      ],
+      [
+       "Vanilla essence",
+       "1 tbsp"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Combine all ingredients in a saucepan.",
+      "Bring to the boil at 105°C.",
+      "Remove from heat and cool."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "simple-syrup",
+   "sourcePage": 18,
+   "yield": null
+  },
+  {
+   "name": "Tree Tomato Sorbet",
+   "category": "sorbets",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Tree tomato purée",
+       "500 g"
+      ],
+      [
+       "Water",
+       "250 g"
+      ],
+      [
+       "Sugar",
+       "270 g"
+      ],
+      [
+       "Glucose syrup",
+       "50 g"
+      ],
+      [
+       "Lemon juice",
+       "15 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat water, sugar and glucose until dissolved.",
+      "Cool.",
+      "Mix with fruit purée or juice and lemon/lime if included.",
+      "Chill 4-6 hours or overnight for best texture.",
+      "Freeze in Pacojet container for 12 hours at -18°C.",
+      "Pacotize before serving."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Source method applies to all listed sorbets."
+   ],
+   "id": "tree-tomato-sorbet",
+   "sourcePage": 19,
+   "yield": null
+  },
+  {
+   "name": "Pineapple Sorbet",
+   "category": "sorbets",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Pineapple purée, strained",
+       "500 g"
+      ],
+      [
+       "Water",
+       "250 g"
+      ],
+      [
+       "Sugar",
+       "230 g"
+      ],
+      [
+       "Glucose syrup",
+       "50 g"
+      ],
+      [
+       "Lemon juice",
+       "15 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat water, sugar and glucose until dissolved.",
+      "Cool.",
+      "Mix with fruit purée or juice and lemon/lime if included.",
+      "Chill 4-6 hours or overnight for best texture.",
+      "Freeze in Pacojet container for 12 hours at -18°C.",
+      "Pacotize before serving."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Source method applies to all listed sorbets."
+   ],
+   "id": "pineapple-sorbet",
+   "sourcePage": 20,
+   "yield": null
+  },
+  {
+   "name": "Mango Sorbet",
+   "category": "sorbets",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Mango purée",
+       "500 g"
+      ],
+      [
+       "Water",
+       "250 g"
+      ],
+      [
+       "Sugar",
+       "210 g"
+      ],
+      [
+       "Glucose syrup",
+       "50 g"
+      ],
+      [
+       "Lime juice",
+       "20 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat water, sugar and glucose until dissolved.",
+      "Cool.",
+      "Mix with fruit purée or juice and lemon/lime if included.",
+      "Chill 4-6 hours or overnight for best texture.",
+      "Freeze in Pacojet container for 12 hours at -18°C.",
+      "Pacotize before serving."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Source method applies to all listed sorbets."
+   ],
+   "id": "mango-sorbet",
+   "sourcePage": 21,
+   "yield": null
+  },
+  {
+   "name": "Strawberry Sorbet",
+   "category": "sorbets",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Strawberry purée",
+       "500 g"
+      ],
+      [
+       "Water",
+       "250 g"
+      ],
+      [
+       "Sugar",
+       "250 g"
+      ],
+      [
+       "Glucose syrup",
+       "50 g"
+      ],
+      [
+       "Lemon juice",
+       "20 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat water, sugar and glucose until dissolved.",
+      "Cool.",
+      "Mix with fruit purée or juice and lemon/lime if included.",
+      "Chill 4-6 hours or overnight for best texture.",
+      "Freeze in Pacojet container for 12 hours at -18°C.",
+      "Pacotize before serving."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Source method applies to all listed sorbets."
+   ],
+   "id": "strawberry-sorbet",
+   "sourcePage": 22,
+   "yield": null
+  },
+  {
+   "name": "Calamansi Sorbet",
+   "category": "sorbets",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Calamansi juice",
+       "500 g"
+      ],
+      [
+       "Pineapple juice",
+       "250 g"
+      ],
+      [
+       "Water",
+       "250 g"
+      ],
+      [
+       "Sugar",
+       "260 g"
+      ],
+      [
+       "Glucose syrup",
+       "50 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat water, sugar and glucose until dissolved.",
+      "Cool.",
+      "Mix with fruit purée or juice and lemon/lime if included.",
+      "Chill 4-6 hours or overnight for best texture.",
+      "Freeze in Pacojet container for 12 hours at -18°C.",
+      "Pacotize before serving."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Source method applies to all listed sorbets."
+   ],
+   "id": "calamansi-sorbet",
+   "sourcePage": 23,
+   "yield": null
+  },
+  {
+   "name": "Lemongrass Sorbet",
+   "category": "sorbets",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Pineapple juice",
+       "300 g"
+      ],
+      [
+       "Water",
+       "600 g"
+      ],
+      [
+       "Fresh lemongrass stalks, bruised",
+       "50 g"
+      ],
+      [
+       "Sugar",
+       "250 g"
+      ],
+      [
+       "Glucose syrup",
+       "50 g"
+      ],
+      [
+       "Lemon juice",
+       "20 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat water, sugar and glucose.",
+      "Add lemongrass and infuse for 20 minutes.",
+      "Add pineapple juice and strain.",
+      "Chill.",
+      "Freeze in Pacojet container for 12 hours at -18°C.",
+      "Pacotize before serving."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Source method applies to all listed sorbets."
+   ],
+   "id": "lemongrass-sorbet",
+   "sourcePage": 24,
+   "yield": null
+  },
+  {
+   "name": "Passion Fruit Sorbet",
+   "category": "sorbets",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Passion fruit pulp, strained",
+       "500 g"
+      ],
+      [
+       "Water",
+       "500 g"
+      ],
+      [
+       "Sugar",
+       "270 g"
+      ],
+      [
+       "Glucose syrup",
+       "50 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat water, sugar and glucose until dissolved.",
+      "Cool.",
+      "Mix with fruit purée or juice and lemon/lime if included.",
+      "Chill 4-6 hours or overnight for best texture.",
+      "Freeze in Pacojet container for 12 hours at -18°C.",
+      "Pacotize before serving."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Source method applies to all listed sorbets."
+   ],
+   "id": "passion-fruit-sorbet",
+   "sourcePage": 25,
+   "yield": null
+  },
+  {
+   "name": "Vanilla Ice Cream (Mother Ice Cream)",
+   "category": "ice-cream",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Fresh cream",
+       "1 L"
+      ],
+      [
+       "Fresh milk",
+       "1 L"
+      ],
+      [
+       "Glucose",
+       "100 g"
+      ],
+      [
+       "Sugar",
+       "500 g"
+      ],
+      [
+       "Egg yolks",
+       "10"
+      ],
+      [
+       "Vanilla extract",
+       "1-2 tsp or 1 vanilla pod"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Combine milk, cream and half of the sugar in a saucepan.",
+      "Heat gently until warm, not boiling.",
+      "If using vanilla pod, split, scrape seeds into mixture and add pod.",
+      "Whisk yolks with remaining sugar until smooth and slightly pale.",
+      "Slowly temper yolks with hot milk mixture while whisking.",
+      "Return mixture to saucepan and cook over low heat, stirring constantly, until it coats the back of a spoon at 82-85°C. Do notboil.",
+      "Remove from heat and stir in glucose until dissolved.",
+      "Strain through a fine sieve.9. Cool quickly in an ice bath.",
+      "Cover and refrigerate at least 4 hours or overnight.",
+      "Churn in an ice cream machine to soft-serve consistency.",
+      "Transfer to a container and harden in freezer 4-6 hours."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Mother base that can be flavored with chocolate, mint, mango, strawberry, salted caramel, etc."
+   ],
+   "id": "vanilla-ice-cream-mother-ice-cream",
+   "sourcePage": 26,
+   "yield": null
+  },
+  {
+   "name": "Nut & Seed Granola Bars - Formula A",
+   "category": "energy-snacks",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Rolled oats",
+       "500 g"
+      ],
+      [
+       "Macadamia nuts, chopped",
+       "250 g"
+      ],
+      [
+       "Cashew nuts, chopped",
+       "250 g"
+      ],
+      [
+       "Sesame seeds, white & black",
+       "100 g"
+      ],
+      [
+       "Dried raisins",
+       "100 g"
+      ],
+      [
+       "Desiccated coconut",
+       "100 g"
+      ],
+      [
+       "Honey",
+       "250 g"
+      ],
+      [
+       "Brown sugar",
+       "100 g"
+      ],
+      [
+       "Butter",
+       "125 g"
+      ],
+      [
+       "Cinnamon powder",
+       "5 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Preheat oven to 160°C.",
+      "Toast oats, nuts and seeds for 10 minutes.",
+      "Melt butter, honey, sugar and cinnamon until smooth.",
+      "Mix all ingredients and press into lined tray 2-3 cm thick.",
+      "Bake 15-20 minutes until golden.",
+      "Cool fully before cutting into 20 bars."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "nut-and-seed-granola-bars-formula-a",
+   "sourcePage": 27,
+   "yield": "20 bars."
+  },
+  {
+   "name": "Date & Peanut Energy Balls",
+   "category": "energy-snacks",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Pitted dates",
+       "400 g"
+      ],
+      [
+       "Roasted peanuts",
+       "200 g"
+      ],
+      [
+       "Rolled oats",
+       "100 g"
+      ],
+      [
+       "Honey",
+       "60 g"
+      ],
+      [
+       "Salt",
+       "2 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Blend all ingredients until sticky.",
+      "Roll into 20 even balls, approximately 40 g each.",
+      "Chill for 1 hour to firm.",
+      "Optional: coat with cocoa powder or shredded coconut."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "date-and-peanut-energy-balls",
+   "sourcePage": 28,
+   "yield": "20 balls."
+  },
+  {
+   "name": "Coconut Chia Energy Bites",
+   "category": "energy-snacks",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Rolled oats",
+       "250 g"
+      ],
+      [
+       "Shredded coconut",
+       "150 g"
+      ],
+      [
+       "Chia seeds",
+       "40 g"
+      ],
+      [
+       "Honey or maple syrup",
+       "100 g"
+      ],
+      [
+       "Peanut butter",
+       "80 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Combine all ingredients until mixture sticks together.",
+      "Roll into small bites, approximately 25-30 g each.",
+      "Refrigerate 30-45 minutes before serving."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "coconut-chia-energy-bites",
+   "sourcePage": 29,
+   "yield": null
+  },
+  {
+   "name": "Chocolate Banana Oat Bars",
+   "category": "energy-snacks",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Ripe bananas, mashed",
+       "400 g"
+      ],
+      [
+       "Rolled oats",
+       "300 g"
+      ],
+      [
+       "Honey",
+       "80 g"
+      ],
+      [
+       "Cocoa powder",
+       "40 g"
+      ],
+      [
+       "Coconut oil, melted",
+       "30 g"
+      ],
+      [
+       "Salt",
+       "2 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Mix mashed bananas with honey and coconut oil.",
+      "Add oats, cocoa and salt and stir until combined.",
+      "Spread in a lined tray 2 cm thick.",
+      "Bake at 170°C for 20-25 minutes.",
+      "Cool and cut into 20 bars."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "chocolate-banana-oat-bars",
+   "sourcePage": 30,
+   "yield": "20 bars."
+  },
+  {
+   "name": "Almond Apricot Energy Squares",
+   "category": "energy-snacks",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Dried apricots",
+       "300 g"
+      ],
+      [
+       "Almonds",
+       "200 g"
+      ],
+      [
+       "Sunflower seeds",
+       "100 g"
+      ],
+      [
+       "Flaxseeds",
+       "30 g"
+      ],
+      [
+       "Honey",
+       "60 g"
+      ],
+      [
+       "Coconut oil",
+       "40 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Pulse almonds and seeds until coarse.",
+      "Add apricots, honey and coconut oil and blend until sticky.",
+      "Press into lined tray 1.5-2 cm thick.",
+      "Refrigerate 2 hours, then cut into 20 squares."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Source notes: store in airtight containers up to 5 days at room temperature or 10 days refrigerated. Suitable for cafés, takeaway counters or healthy snack menus."
+   ],
+   "id": "almond-apricot-energy-squares",
+   "sourcePage": 31,
+   "yield": "20 squares."
+  },
+  {
+   "name": "Nut & Seed Granola Bars - Formula B (Alternative)",
+   "category": "energy-snacks",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Oats",
+       "500 g"
+      ],
+      [
+       "Macadamia nuts, chopped",
+       "250 g"
+      ],
+      [
+       "Cashew nuts, chopped",
+       "250 g"
+      ],
+      [
+       "Sesame seeds, white & black",
+       "100 g"
+      ],
+      [
+       "Dried raisins",
+       "100 g"
+      ],
+      [
+       "Desiccated coconut",
+       "150 g"
+      ],
+      [
+       "Honey",
+       "150 g"
+      ],
+      [
+       "Brown sugar or maple syrup",
+       "100 g"
+      ],
+      [
+       "Coconut oil",
+       "125 g"
+      ],
+      [
+       "Cinnamon powder",
+       "5 g"
+      ],
+      [
+       "Pumpkin seeds",
+       "50 g"
+      ],
+      [
+       "Goji berries",
+       "50 g"
+      ],
+      [
+       "Dates",
+       "50 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Preheat oven to 160°C.",
+      "Toast oats, nuts and seeds for 10 minutes.",
+      "Melt coconut oil, honey, sugar and cinnamon until smooth.",
+      "Mix all ingredients and press into lined tray 2-3 cm thick.",
+      "Bake 15-20 minutes until golden.",
+      "Cool fully before cutting into 40 bars, or pour melted chocolate over the slab and let it set before cutting (optional)."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "nut-and-seed-granola-bars-formula-b-alternative",
+   "sourcePage": 32,
+   "yield": "Source states 30-35 pieces; method states 40 bars. Both statements are retained."
+  },
+  {
+   "name": "Optimized Overnight Oats",
+   "category": "breakfast-parfaits",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Rolled oats",
+       "150 g"
+      ],
+      [
+       "Greek yogurt",
+       "200 g"
+      ],
+      [
+       "Milk",
+       "300 g"
+      ],
+      [
+       "Chia seeds",
+       "20 g"
+      ],
+      [
+       "Maple syrup",
+       "25 g"
+      ],
+      [
+       "Cinnamon powder",
+       "2 g"
+      ],
+      [
+       "Vanilla extract",
+       "3 g"
+      ],
+      [
+       "Salt",
+       "1 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Combine oats, chia, cinnamon and salt.",
+      "Add Greek yogurt and milk and mix thoroughly.",
+      "Add maple syrup and vanilla and mix until uniform.",
+      "Cover and refrigerate 8-12 hours.",
+      "Mix before serving; loosen with 20-30 g milk if too thick.",
+      "Portion and finish with preferred toppings."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Suggested toppings: fresh berries, banana, roasted nuts, granola, peanut butter or fresh fruit compote. This optimized formula uses less milk and chia and more Greek yogurt for a thicker, creamier texture."
+   ],
+   "id": "optimized-overnight-oats",
+   "sourcePage": 33,
+   "yield": "Approx. 701 g total; 175-200 g portions; approximately 3-4 portions."
+  },
+  {
+   "name": "Yogurt Parfait",
+   "category": "breakfast-parfaits",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Greek yogurt",
+       "500 g"
+      ],
+      [
+       "Fresh cream, 35% / whipping cream",
+       "500 g"
+      ],
+      [
+       "Honey or maple syrup",
+       "60 g, adjust to taste"
+      ],
+      [
+       "Vanilla extract",
+       "1 tsp, optional"
+      ],
+      [
+       "Granola",
+       "200 g"
+      ],
+      [
+       "Fresh fruits",
+       "Berries, grapes, banana or seasonal fruit"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "In a cold bowl, whip fresh cream to soft peaks.",
+      "In another bowl, mix Greek yogurt with vanilla and honey if using.",
+      "Gently fold whipped cream into yogurt mixture until fluffy.",
+      "In glasses or jars, layer yogurt mixture, granola and fresh fruit; finish with yogurt and fruit pieces.",
+      "Refrigerate at least 1 hour before serving.",
+      "Garnish with mint or a drizzle of maple syrup/honey."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "yogurt-parfait",
+   "sourcePage": 34,
+   "yield": "About 40 mini portions; chill time 1 hour."
+  },
+  {
+   "name": "Soft Burger Buns",
+   "category": "bread-bakery",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Bread flour",
+       "1 kg"
+      ],
+      [
+       "Sugar",
+       "110 g"
+      ],
+      [
+       "Eggs",
+       "3"
+      ],
+      [
+       "Instant yeast",
+       "18 g"
+      ],
+      [
+       "Salt",
+       "20 g"
+      ],
+      [
+       "Water",
+       "250 g"
+      ],
+      [
+       "Milk",
+       "200 g"
+      ],
+      [
+       "Mashed potatoes, optional",
+       "200 g"
+      ],
+      [
+       "Butter",
+       "50 g"
+      ],
+      [
+       "Oil",
+       "100 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Combine flour, sugar, yeast and salt, keeping salt and yeast separate at first.",
+      "Add eggs, milk, water, butter, oil and mashed potatoes if using.",
+      "Mix until dough forms.",
+      "Knead until smooth and elastic, about 10-15 minutes.",
+      "Cover and rest 30-45 minutes or until doubled.",
+      "Divide into 80-100 g portions.",
+      "Round, flatten slightly and place on tray.",
+      "Cover and proof 45-60 minutes or until doubled.",
+      "Brush with egg wash (1 egg + splash of milk) and optionally sesame.",
+      "Bake at 180°C for 15-18 minutes until golden.",
+      "Brush with a little oil for shine and softness."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Chef note: mashed potatoes keep buns moist and soft longer."
+   ],
+   "id": "soft-burger-buns",
+   "sourcePage": 35,
+   "yield": null
+  },
+  {
+   "name": "Brown Bread",
+   "category": "bread-bakery",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Brown flour",
+       "500 g"
+      ],
+      [
+       "White flour",
+       "500 g"
+      ],
+      [
+       "Fresh yeast",
+       "16 g (or dry yeast 8 g)"
+      ],
+      [
+       "Sesame oil",
+       "80 g"
+      ],
+      [
+       "Mixed grains",
+       "100 g"
+      ],
+      [
+       "Water, lukewarm",
+       "600 g"
+      ],
+      [
+       "Salt",
+       "20 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Combine both flours and salt.",
+      "Dissolve yeast in part of the lukewarm water.",
+      "Add yeast mixture, remaining water and sesame oil.",
+      "Mix to a shaggy dough.",
+      "Knead by hand 10-12 minutes or mixer 6-8 minutes until smooth and elastic.",
+      "Add mixed grains at the last stage and fold evenly.",
+      "Place in lightly oiled bowl, cover and rise 1-1.5 hours until doubled.",
+      "Knock back and divide into loaves or rolls.",
+      "Shape and place in greased tins or on baking tray.",
+      "Cover and proof 45-60 minutes until about three-quarters of final volume.",
+      "Preheat oven to 220°C.",
+      "Bake loaves 30-35 minutes; rolls about 20 minutes.",
+      "Cool on wire rack before slicing."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Bread is done when it sounds hollow when tapped on the bottom."
+   ],
+   "id": "brown-bread",
+   "sourcePage": 36,
+   "yield": null
+  },
+  {
+   "name": "Naan Bread",
+   "category": "bread-bakery",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Warm water",
+       "1 cup"
+      ],
+      [
+       "Sugar",
+       "2 tbsp"
+      ],
+      [
+       "Active dry yeast",
+       "2 tsp"
+      ],
+      [
+       "All-purpose flour",
+       "3 cups"
+      ],
+      [
+       "Salt",
+       "1 tsp"
+      ],
+      [
+       "Plain yogurt",
+       "1/4 cup"
+      ],
+      [
+       "Vegetable oil",
+       "2 tbsp"
+      ],
+      [
+       "Melted butter, optional",
+       "2 tbsp"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Mix warm water and sugar; sprinkle yeast on top and rest about 10 minutes until frothy.",
+      "Combine flour and salt. Add yeast mixture, yogurt and oil.",
+      "Knead 6-8 minutes until smooth and elastic.",
+      "Place in lightly oiled bowl, cover and rise 1-2 hours until doubled.",
+      "Punch down and divide into 8 pieces. Round and flatten into discs.",
+      "Heat skillet or griddle over medium-high heat.",
+      "Cook each naan 1-2 minutes until bubbles form; flip and cook another minute or until browned.",
+      "Brush hot naan with melted butter or ghee if desired."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "naan-bread",
+   "sourcePage": 37,
+   "yield": "8 naans."
+  },
+  {
+   "name": "Carrot Cake",
+   "category": "cakes-tarts",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Light muscovado sugar",
+       "175 g"
+      ],
+      [
+       "Sunflower oil",
+       "175 ml"
+      ],
+      [
+       "Large eggs",
+       "3"
+      ],
+      [
+       "Grated carrots",
+       "140 g"
+      ],
+      [
+       "Raisins",
+       "100 g"
+      ],
+      [
+       "Orange zest",
+       "1 large orange"
+      ],
+      [
+       "Self-raising flour",
+       "175 g"
+      ],
+      [
+       "Bicarbonate of soda",
+       "1 tsp"
+      ],
+      [
+       "Ground cinnamon",
+       "1 tsp"
+      ],
+      [
+       "Freshly grated nutmeg",
+       "1/2 tsp"
+      ],
+      [
+       "Icing sugar, frosting",
+       "175 g"
+      ],
+      [
+       "Orange juice, frosting",
+       "1.5-2 tbsp"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Preheat oven to 180°C (fan 160°C). Oil and line an 18 cm square cake tin.",
+      "Mix sugar, oil and eggs. Stir in carrots, raisins and orange zest.",
+      "Mix flour, bicarbonate and spices, sift into wet mixture and mix just until combined.",
+      "Pour into tin and bake 40-45 minutes until firm and springy.",
+      "Cool 5 minutes in tin, turn out and cool on rack. Cake can be frozen at this stage.",
+      "Beat icing sugar and orange juice until smooth and drizzle over"
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "carrot-cake",
+   "sourcePage": 38,
+   "yield": "18 cm square cake."
+  },
+  {
+   "name": "Chocolate Tart",
+   "category": "cakes-tarts",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Flour",
+       "200 g"
+      ],
+      [
+       "Icing sugar",
+       "130 g"
+      ],
+      [
+       "Cold butter, diced",
+       "125 g"
+      ],
+      [
+       "Egg yolks",
+       "4"
+      ],
+      [
+       "Milk chocolate",
+       "250 g"
+      ],
+      [
+       "Golden syrup",
+       "2 tbsp"
+      ],
+      [
+       "Double cream",
+       "568 ml"
+      ],
+      [
+       "Cocoa powder",
+       "For dusting"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Rub butter into flour until fine breadcrumbs.",
+      "Add icing sugar and mix.",
+      "Add egg yolks and gently bring dough together without overworking.",
+      "Wrap and chill at least 30 minutes.",
+      "Roll to about 3 mm; line tart ring/tin and trim.",
+      "Prick base and chill 15 minutes.",
+      "Blind bake with parchment and baking beans/rice at 170°C for 15-18 minutes.",
+      "Remove weights and bake another 5 minutes until light golden. Cool.",
+      "Chop chocolate. Heat cream and golden syrup until just boiling.",
+      "Pour hot cream over chocolate and rest 1 minute.",
+      "Stir slowly from center outward until smooth and glossy.",
+      "Pour into cooled shell and refrigerate 2-3 hours until set.",
+      "Before serving, pipe whipped cream and dust lightly with cocoa."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "chocolate-tart",
+   "sourcePage": 39,
+   "yield": null
+  },
+  {
+   "name": "TPK Mocha Tiramisu",
+   "category": "tiramisu",
+   "blocks": [
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Ladyfinger sponge: egg yolks",
+       "12"
+      ],
+      [
+       "Ladyfinger sponge: egg whites",
+       "12"
+      ],
+      [
+       "Ladyfinger sponge: sugar",
+       "320 g"
+      ],
+      [
+       "Ladyfinger sponge: flour",
+       "320 g"
+      ],
+      [
+       "Mascarpone mousse: egg yolks",
+       "10"
+      ],
+      [
+       "Mascarpone mousse: sugar",
+       "200 g"
+      ],
+      [
+       "Mascarpone mousse: mascarpone",
+       "1 kg"
+      ],
+      [
+       "Mascarpone mousse: whipped cream",
+       "1 L"
+      ],
+      [
+       "Mascarpone mousse: vanilla essence",
+       "A few drops"
+      ],
+      [
+       "Mascarpone mousse: gelatin sheets",
+       "20 g"
+      ],
+      [
+       "Mocha syrup: espresso",
+       "200 g"
+      ],
+      [
+       "Mocha syrup: water",
+       "200 g"
+      ],
+      [
+       "Mocha syrup: sugar",
+       "60 g"
+      ],
+      [
+       "Mocha syrup: cocoa powder",
+       "2 tbsp"
+      ],
+      [
+       "Finishing",
+       "Cocoa powder; optional chocolate sticks, whipped cream and strawberry"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Ladyfingers: preheat oven to 180°C and line trays.",
+      "Whisk yolks with half sugar until pale and fluffy.",
+      "Whip whites with remaining sugar to stiff peaks.",
+      "Fold yolk mixture into meringue; sift flour over and fold delicately.",
+      "Pipe fingers or sponge sheet and bake 10-12 minutes until light golden. Cool.",
+      "Mascarpone mousse: whisk yolks and sugar over bain-marie until thick, pale and ribbon-like. Remove from heat.",
+      "Add softened melted gelatin while sabayon is warm.",
+      "Cool slightly; fold in mascarpone, then semi-whipped cream and vanilla.",
+      "Mocha syrup: heat water and sugar until dissolved; add espresso and cocoa; cool.",
+      "Assembly: layer ladyfingers/sponge, soak generously with mocha syrup, spread mousse, repeat to fill with two layers.",
+      "Smooth top, cover and freeze or refrigerate at least 6 hours, preferably overnight.",
+      "Dust with cocoa before serving; decorate optionally."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "id": "tpk-mocha-tiramisu",
+   "sourcePage": 40,
+   "yield": "30 pax"
+  },
+  {
+   "name": "Chocolate Espresso Indulgence",
+   "category": "plated-entremets",
+   "blocks": [
+    {
+     "type": "component",
+     "text": "A. Mini Flourless Chocolate Torte"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Dark chocolate 70%",
+       "1.2 kg"
+      ],
+      [
+       "Unsalted butter",
+       "600 g"
+      ],
+      [
+       "Eggs",
+       "30"
+      ],
+      [
+       "Sugar",
+       "600 g"
+      ],
+      [
+       "Almond flour",
+       "300 g"
+      ],
+      [
+       "Espresso",
+       "100 ml"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Melt chocolate and butter; stir in espresso.",
+      "Whip eggs and sugar until pale.",
+      "Fold into chocolate mixture, then almond flour.",
+      "Bake in small rings 20-25 minutes at 170°C. Cool."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "B. Espresso Whipped Ganache"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Dark chocolate 70%",
+       "600 g"
+      ],
+      [
+       "Cream 35%",
+       "1 L"
+      ],
+      [
+       "Espresso",
+       "100 ml"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat cream and espresso.",
+      "Pour over chocolate and blend.",
+      "Chill 12 hours.",
+      "Whip to soft peaks before use."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "C. Almond Praline Tuile"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Sugar",
+       "400 g"
+      ],
+      [
+       "Almonds",
+       "400 g"
+      ],
+      [
+       "Butter",
+       "100 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Caramelize sugar and add almonds.",
+      "Cool and crush finely.",
+      "Mix with butter, spread thin and bake at 180°C for 8 minutes.",
+      "Break into shards."
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Center mini torte, add ganache quenelle and tuile shard upright.",
+      "Finish with cocoa nibs and chocolate shards."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Gluten-free plated entremet. Components below."
+   ],
+   "id": "chocolate-espresso-indulgence",
+   "sourcePage": 41,
+   "yield": "20 covers"
+  },
+  {
+   "name": "Tropical Pavlova Harmony",
+   "category": "plated-entremets",
+   "blocks": [
+    {
+     "type": "component",
+     "text": "A. Mini Meringue Nests"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Egg whites",
+       "20"
+      ],
+      [
+       "Sugar",
+       "800 g"
+      ],
+      [
+       "Cornstarch",
+       "20 g"
+      ],
+      [
+       "Vinegar",
+       "10 ml"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Whip whites and add sugar gradually.",
+      "Fold starch and vinegar.",
+      "Pipe nests.",
+      "Bake at 120°C for 90 minutes."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "B. Mango-Passion Fruit Curd"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Mango purée",
+       "400 g"
+      ],
+      [
+       "Passion fruit purée",
+       "300 g"
+      ],
+      [
+       "Sugar",
+       "200 g"
+      ],
+      [
+       "Egg yolks",
+       "10"
+      ],
+      [
+       "Butter",
+       "200 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat purées and sugar.",
+      "Whisk into yolks and cook until thick.",
+      "Off heat, stir in butter.",
+      "Chill."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "C. Fresh Fruit Brunoise"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Fresh mango",
+       "400 g"
+      ],
+      [
+       "Pineapple",
+       "400 g"
+      ],
+      [
+       "Mint leaves",
+       "20"
+      ],
+      [
+       "Lime zest",
+       "2 fruits"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Dice fruit.",
+      "Mix with lime zest and chopped mint."
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Pipe curd inside nest.",
+      "Spoon fruit brunoise on side.",
+      "Drizzle passion fruit coulis.",
+      "Garnish with mint tip."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Light tropical plated entremet."
+   ],
+   "id": "tropical-pavlova-harmony",
+   "sourcePage": 42,
+   "yield": "20 covers"
+  },
+  {
+   "name": "Vegan Coconut-Lime Serenity",
+   "category": "plated-entremets",
+   "blocks": [
+    {
+     "type": "component",
+     "text": "A. Coconut-Lime Panna Cotta"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Coconut cream",
+       "1.5 L"
+      ],
+      [
+       "Coconut milk",
+       "500 ml"
+      ],
+      [
+       "Sugar",
+       "300 g"
+      ],
+      [
+       "Agar-agar",
+       "20 g"
+      ],
+      [
+       "Lime zest",
+       "2 fruits"
+      ],
+      [
+       "Vanilla",
+       "1 bean"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat coconut cream, milk, sugar and vanilla.",
+      "Add agar and simmer 3 minutes.",
+      "Strain and add lime zest.",
+      "Pour into moulds and chill until set."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "B. Pineapple Carpaccio"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Pineapple",
+       "2"
+      ],
+      [
+       "Lime juice",
+       "80 ml"
+      ],
+      [
+       "Sugar",
+       "100 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Slice pineapple paper-thin.",
+      "Macerate in lime syrup for 30 minutes."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "C. Coconut Sablé (GF, Vegan)"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Rice flour",
+       "400 g"
+      ],
+      [
+       "Coconut flour",
+       "200 g"
+      ],
+      [
+       "Sugar",
+       "150 g"
+      ],
+      [
+       "Coconut oil",
+       "200 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Mix into dough.",
+      "Roll thin and cut shapes.",
+      "Bake at 180°C for 12 minutes until golden."
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Place panna cotta slightly off-center.",
+      "Fan pineapple slices.",
+      "Add sablé shard upright.",
+      "Garnish with micro basil."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Gluten-free and vegan plated entremet."
+   ],
+   "id": "vegan-coconut-lime-serenity",
+   "sourcePage": 44,
+   "yield": "20 covers"
+  },
+  {
+   "name": "Vegan Avocado-Chocolate Équilibre",
+   "category": "plated-entremets",
+   "blocks": [
+    {
+     "type": "component",
+     "text": "A. Avocado-Chocolate Mousse"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Ripe avocados",
+       "1.2 kg / 6 pcs"
+      ],
+      [
+       "Dark chocolate, vegan",
+       "750 g"
+      ],
+      [
+       "Cocoa powder",
+       "75 g"
+      ],
+      [
+       "Agave syrup",
+       "250 g"
+      ],
+      [
+       "Almond milk",
+       "500 ml"
+      ],
+      [
+       "Vanilla",
+       "10 ml"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Melt chocolate.",
+      "Blend avocados, agave, cocoa and vanilla.",
+      "Slowly add chocolate and almond milk.",
+      "Chill 1 hour."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "B. Cocoa Streusel Crumbs"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Almond flour",
+       "200 g"
+      ],
+      [
+       "Sugar",
+       "100 g"
+      ],
+      [
+       "Cocoa powder",
+       "50 g"
+      ],
+      [
+       "Vegan butter",
+       "150 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Rub ingredients together.",
+      "Bake at 170°C for 12 minutes.",
+      "Cool and crumble."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "C. Raspberry Gel"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Raspberry purée",
+       "500 g"
+      ],
+      [
+       "Sugar",
+       "100 g"
+      ],
+      [
+       "Agar-agar",
+       "10 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Heat purée with sugar.",
+      "Add agar and simmer 2 minutes.",
+      "Cool and blend to gel."
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": true
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Pipe mousse in glass.",
+      "Sprinkle streusel.",
+      "Dot raspberry gel around plate.",
+      "Garnish with raspberry and edible gold dust."
+     ]
+    }
+   ],
+   "chefNotes": [
+    "Gluten-free and vegan plated entremet."
+   ],
+   "id": "vegan-avocado-chocolate-equilibre",
+   "sourcePage": 45,
+   "yield": "20 covers"
+  },
+  {
+   "name": "Blackberry Opera Cake",
+   "sourceTitle": "Tpk black berry Opera Cake",
+   "category": "blackberry-opera-cake",
+   "blocks": [
+    {
+     "type": "component",
+     "text": "1. Joconde Sponge Biscuit"
+    },
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Almond flour",
+       "600 g"
+      ],
+      [
+       "Icing sugar",
+       "600 g"
+      ],
+      [
+       "Whole eggs",
+       "18 pcs"
+      ],
+      [
+       "Egg yolks",
+       "18 pcs"
+      ],
+      [
+       "Egg whites",
+       "18 pcs"
+      ],
+      [
+       "White flour",
+       "180 g"
+      ],
+      [
+       "Soft butter",
+       "180 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Whip the almond flour, icing sugar, whole eggs, and egg yolks until pale and fluffy.",
+      "In a separate bowl, whip the egg whites with a little sugar until medium peaks form.",
+      "Sift the flour and fold gently into the egg–almond mixture.",
+      "Fold in the meringue in two additions.",
+      "Add the melted butter and fold gently to incorporate.",
+      "Spread thin layers on a baking tray lined with parchment.",
+      "Bake at 200°C for 8–10 minutes until lightly golden."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "2. Chocolate Ganache"
+    },
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Dark chocolate (65–70%)",
+       "500 g"
+      ],
+      [
+       "Heavy cream",
+       "500 g"
+      ],
+      [
+       "Glucose or honey",
+       "30 g"
+      ],
+      [
+       "Soft butter",
+       "100 g (room temperature)"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "steps",
+     "items": [
+      "Bring cream and glucose to a boil.",
+      "Pour over chopped chocolate, let sit 2 minutes, then emulsify with a spatula.",
+      "Once temperature drops to around 35°C, add butter and blend until smooth.",
+      "Cover and rest until set for spreading."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "3. Blackberries Jelly"
+    },
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Blackberry purée",
+       "500 g"
+      ]
+     ]
+    },
+    {
+     "type": "text",
+     "text": "Pineapple purée 500gr"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Sugar",
+       "1000gr +30gr corn starch gelatin sheets 16 g"
+      ],
+      [
+       "Lemon juice",
+       "10 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "MixCorn starch with sugar.",
+      "Soak gelatin in water 1min",
+      "Warm the blackberry purée and pineapple purée, then whisk in sugar–corn starch mixture.",
+      "Boil for 1–2 minutes while stirring.",
+      "Add lemon juice.",
+      "Spread thin on tray and chill until set."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "4. Whipped Chocolate Crèmeux"
+    },
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Whole milk",
+       "500 g"
+      ],
+      [
+       "Cream (35%)",
+       "500 g"
+      ],
+      [
+       "Egg yolks",
+       "10 pcs"
+      ],
+      [
+       "Sugar",
+       "120 g"
+      ],
+      [
+       "Dark chocolate",
+       "600 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "Heat milk and cream.",
+      "Whisk yolks and sugar until light.",
+      "Temper hot milk/cream into yolks, return to saucepan, and cook to 82–84°C (Anglaise).",
+      "Pour over chopped chocolate, blend until smooth.",
+      "Cover with cling film on surface, chill overnight.",
+      "Whip gently before using (should be creamy, not stiff like chantilly)."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "5. Espresso Coffee Syrup"
+    },
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "table",
+     "rows": [
+      [
+       "Strong espresso",
+       "400 g"
+      ],
+      [
+       "Sugar",
+       "120 g"
+      ],
+      [
+       "Coffee liqueur (optional)",
+       "30 g"
+      ]
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "Dissolve sugar in hot espresso.",
+      "Add coffee liqueur if desired.",
+      "Cool before using for soaking."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "Assembly (classic 6 layers)"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "Joconde sponge soaked with coffee syrup.",
+      "Thin layer of black berry jelly",
+      "Finish with a dark chocolate ganache shiny",
+      "Top with whipped chocolate cremeux with berries and chocolate decor ."
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "image": "image15",
+   "id": "blackberry-opera-cake",
+   "sourcePage": null,
+   "yield": "For 25 pieces"
+  },
+  {
+   "name": "Chocolate Mousse-Crémeux with Salted Caramel & Shortbread Crumbs",
+   "sourceTitle": "Tpk chocolate mousse-cremeux",
+   "category": "chocolate-mousse-cremeux",
+   "blocks": [
+    {
+     "type": "component",
+     "text": "1. Shortbread Crumbs (Base)"
+    },
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "1.6kgflour",
+      "1.5kgbutter (cold, diced)",
+      "700 g icing sugar",
+      "20gr of salt",
+      "6egg yolk",
+      "Vanilla sugar"
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "Rub butter into flour, icing sugar, and salt until sandy.",
+      "Add yolk, mix lightly until dough comes together.",
+      "Wrap and chill 30 min.",
+      "Roll or press out, bake at 170°C for 15–18 min until golden. ● Cool, then crush into coarse crumbs (reserve for base)."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "2. Salted Caramel Paste"
+    },
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "200 g sugar",
+      "80 g butter",
+      "150 g cream (warm)",
+      "4 g sea salt"
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "Dry-caramelize sugar in a saucepan until amber.",
+      "Deglaze with warm cream (careful splash).",
+      "Whisk in butter and salt until smooth.",
+      "Cool until it thickens to a paste-like texture."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "3. Chocolate Mousse-Cremeux"
+    },
+    {
+     "type": "text",
+     "text": "Serve 15pax"
+    },
+    {
+     "type": "label",
+     "text": "Ingredients"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "250 g dark chocolate (70%)",
+      "500 g cream (divided: 250 g whipped + 250 g liquid)",
+      "4 egg yolks",
+      "60 g sugar"
+     ]
+    },
+    {
+     "type": "label",
+     "text": "Method",
+     "final": false
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "Heat 250 g liquid cream to just below boil.",
+      "Whisk yolks with sugar until pale. Temper with hot cream, cook gently to 82–84°C (anglaise).",
+      "Strain over chopped chocolate, emulsify until smooth (cremeux base).",
+      "Cool to 35°C, then fold in 250 g semi-whipped cream for mousse-like lightness."
+     ]
+    },
+    {
+     "type": "component",
+     "text": "4. Assembly"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "Spoon or press shortbread crumbs at the bottom of round plate ● Pipe salted caramel paste.",
+      "spoon chocolate mousse-cremeux (3quenelles)",
+      "garnish with fruits and berries (strawberry, Blueberries) any berries of the season"
+     ]
+    }
+   ],
+   "chefNotes": [],
+   "image": "image16",
+   "id": "chocolate-mousse-cremeux-with-salted-caramel-and-shortbread-crumbs",
+   "sourcePage": null,
+   "yield": "Serve 15pax"
+  }
+ ],
+ "fragment": {
+  "title": "Additional source pages (47–57)",
+  "blocks": [
+   {
+    "type": "table",
+    "rows": [
+     [
+      "Fresh oranges",
+      "6"
+     ]
+    ]
+   },
+   {
+    "type": "label",
+    "text": "Method",
+    "final": false
+   },
+   {
+    "type": "steps",
+    "items": [
+     "Peel completely, removing all pith.",
+     "Segment cleanly between membranes.",
+     "Keep juice for dressing."
+    ]
+   },
+   {
+    "type": "component",
+    "text": "5. Goat Cheese"
+   },
+   {
+    "type": "table",
+    "rows": [
+     [
+      "Soft goat cheese",
+      "400 g"
+     ]
+    ]
+   },
+   {
+    "type": "label",
+    "text": "Method",
+    "final": false
+   },
+   {
+    "type": "steps",
+    "items": [
+     "Keep in quenelle form or rustic crumble."
+    ]
+   },
+   {
+    "type": "component",
+    "text": "6. Arugula"
+   },
+   {
+    "type": "table",
+    "rows": [
+     [
+      "Fresh arugula",
+      "200 g"
+     ],
+     [
+      "Olive oil",
+      "As needed"
+     ],
+     [
+      "Lemon juice",
+      "As needed"
+     ],
+     [
+      "Salt",
+      "As needed"
+     ]
+    ]
+   },
+   {
+    "type": "label",
+    "text": "Method",
+    "final": false
+   },
+   {
+    "type": "steps",
+    "items": [
+     "Dress lightly just before plating."
+    ]
+   },
+   {
+    "type": "component",
+    "text": "Velvet Mash - Beef Dish Pairing"
+   },
+   {
+    "type": "table",
+    "rows": [
+     [
+      "Potatoes, peeled",
+      "1.5 kg"
+     ],
+     [
+      "Butter",
+      "200 g"
+     ],
+     [
+      "Cream",
+      "250 ml"
+     ],
+     [
+      "Salt",
+      "To taste"
+     ],
+     [
+      "White pepper",
+      "To taste"
+     ]
+    ]
+   },
+   {
+    "type": "label",
+    "text": "Method",
+    "final": false
+   },
+   {
+    "type": "steps",
+    "items": [
+     "Boil potatoes in salted water until soft.",
+     "Drain and dry slightly.",
+     "Pass through fine sieve or ricer.",
+     "Warm cream and butter together.",
+     "Fold into potatoes gently.",
+     "Season and pass again if needed."
+    ]
+   },
+   {
+    "type": "label",
+    "text": "Method",
+    "final": true
+   },
+   {
+    "type": "steps",
+    "items": [
+     "Pipe 3-4 dots of beetroot purée.",
+     "Place pickled beetroot wedges naturally.",
+     "Add orange segments evenly.",
+     "Place goat cheese quenelle or crumble.",
+     "Add lightly dressed arugula for height and freshness.",
+     "Dot mango gel around plate.",
+     "Finish with olive oil, micro herbs and cracked black pepper."
+    ]
+   }
+  ],
+  "chefNotes": [
+   "Look: clean, vibrant, modern.",
+   "Balance: sweet mango/beetroot, acid pickle/citrus, fat goat cheese, peppery arugula.",
+   "Can work as starter, side to beef, or vegetarian hero plate."
+  ],
+  "pages": [
+   56,
+   57,
+   58,
+   55
+  ]
+ }
+}
