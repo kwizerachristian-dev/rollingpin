@@ -3,8 +3,8 @@ import { PageHero } from "@/components/site/PageHero";
 import { photos } from "@/data/book";
 
 const EMAIL = "chefericnorman@gmail.com";
-const PHONE = "+250783354419";
-const PHONE_DISPLAY = "+250 783 354 419";
+const PHONE = "+250787333729";
+const PHONE_DISPLAY = "+250 787 333 729";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
@@ -13,12 +13,12 @@ export const Route = createFileRoute("/contact")({
       {
         name: "description",
         content:
-          "Email Chef Eric at chefericnorman@gmail.com or call +250 783 354 419. Head of Pastry at The Pinnacle Kigali.",
+          "Email Chef Eric at chefericnorman@gmail.com or call +250 787 333 729. Head of Pastry at The Pinnacle Kigali.",
       },
       { property: "og:title", content: "Contact — Chef Eric" },
       {
         property: "og:description",
-        content: "Email chefericnorman@gmail.com or call +250 783 354 419 — Head of Pastry at The Pinnacle Kigali.",
+        content: "Email chefericnorman@gmail.com or call +250 787 333 729 — Head of Pastry at The Pinnacle Kigali.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

@@ -16,7 +16,7 @@ async function renderContact() {
   render(<RouterProvider router={router} />);
 }
 
-// Chef Eric's published contact details: email chefericnorman@gmail.com, phone +250783354419.
+// Chef Eric's published contact details: email chefericnorman@gmail.com, phone +250787333729.
 describe("Contact page", () => {
   afterEach(cleanup);
 
@@ -27,7 +27,7 @@ describe("Contact page", () => {
       "href",
       "mailto:chefericnorman@gmail.com",
     );
-    expect(screen.getByRole("link", { name: "+250 783 354 419" })).toHaveAttribute("href", "tel:+250783354419");
+    expect(screen.getByRole("link", { name: "+250 787 333 729" })).toHaveAttribute("href", "tel:+250787333729");
   });
 
   it("publishes both details in the page metadata", async () => {
@@ -38,6 +38,6 @@ describe("Contact page", () => {
       .join(" ");
 
     expect(meta).toContain("chefericnorman@gmail.com");
-    expect(meta).toContain("+250 783 354 419");
+    expect(meta).toContain("+250 787 333 729");
   });
 });
