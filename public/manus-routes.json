@@ -1,0 +1,16 @@
+{
+  "routes": [
+    { "path": "/", "title": "The Rolling Pin Bakery" },
+    { "path": "/products", "title": "Bakery Products" },
+    { "path": "/events", "title": "Custom Cakes & Events" },
+    { "path": "/blog", "title": "Bakery Journal" },
+    { "path": "/chef", "title": "Meet Chef Eric" },
+    { "path": "/about", "title": "About" },
+    { "path": "/contact", "title": "Contact" },
+    { "path": "/creations", "title": "Creations" },
+    { "path": "/gallery", "title": "Gallery" },
+    { "path": "/recipes", "title": "Recipes" },
+    { "path": "/recipes/:id", "title": "Recipe" },
+    { "path": "/book", "title": "Master Recipe Book" }
+  ]
+}

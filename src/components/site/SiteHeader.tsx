@@ -7,11 +7,10 @@ import { BakeryLogo } from "./BakeryLogo";
 
 export const navItems = [
   { to: "/", label: "Home" },
-  { to: "/about", label: "Chef Eric" },
-  { to: "/creations", label: "Creations" },
-  { to: "/recipes", label: "Recipes" },
-  { to: "/book", label: "Master Book" },
-  { to: "/gallery", label: "Gallery" },
+  { to: "/products", label: "Products" },
+  { to: "/events", label: "Custom Cakes" },
+  { to: "/blog", label: "Journal" },
+  { to: "/chef", label: "Meet Chef Eric" },
   { to: "/contact", label: "Contact" },
 ] as const;
 
@@ -36,10 +35,17 @@ export function SiteHeader() {
         scrolled ? "border-b hairline bg-background/85 backdrop-blur-md" : "bg-transparent",
         onDark && "text-foreground",
       )}
-      style={onDark ? ({ "--foreground": "var(--cocoa-foreground)" } as React.CSSProperties) : undefined}
+      style={
+        onDark ? ({ "--foreground": "var(--cocoa-foreground)" } as React.CSSProperties) : undefined
+      }
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:h-24 md:px-10">
-        <Link to="/" aria-label="The Rolling Pin Bakery — Home" className="group flex items-center" onClick={() => setOpen(false)}>
+        <Link
+          to="/"
+          aria-label="The Rolling Pin Bakery — Home"
+          className="group flex items-center"
+          onClick={() => setOpen(false)}
+        >
           <BakeryLogo className="h-14 w-[74px] md:h-20 md:w-[104px]" />
         </Link>
         <nav aria-label="Main" className="hidden lg:block">
@@ -71,7 +77,9 @@ export function SiteHeader() {
       <div
         className={cn(
           "fixed inset-0 top-16 z-40 bg-cocoa text-cocoa-foreground transition-[opacity,clip-path] duration-500 md:top-24 lg:hidden",
-          open ? "opacity-100 [clip-path:inset(0_0_0_0)]" : "pointer-events-none opacity-0 [clip-path:inset(0_0_100%_0)]",
+          open
+            ? "opacity-100 [clip-path:inset(0_0_0_0)]"
+            : "pointer-events-none opacity-0 [clip-path:inset(0_0_100%_0)]",
         )}
       >
         <nav aria-label="Mobile" className="flex h-full flex-col justify-center px-8 pb-20">

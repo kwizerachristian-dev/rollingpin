@@ -13,8 +13,8 @@ export function SiteFooter() {
           </Link>
           <p className="mt-5 font-display text-4xl md:text-5xl">The Rolling Pin Bakery</p>
           <div className="mt-6 space-y-1 text-cocoa-foreground/70">
-            <p>Chef Eric · Head of Pastry, The Pinnacle Kigali</p>
-            <p className="text-brass">2026 Master Recipe Book</p>
+            <p>Fresh bread, pastry, cakes and thoughtful celebrations.</p>
+            <p className="text-brass">Chef Eric's recipe archive remains preserved.</p>
           </div>
           <div className="mt-8 flex flex-wrap gap-x-10 gap-y-3">
             <a
@@ -45,7 +45,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-cocoa-foreground/10">
         <p className="mx-auto max-w-7xl px-5 py-6 text-xs text-cocoa-foreground/50 md:px-10">
-          © 2026 The Rolling Pin Bakery • Chef Eric’s Master Recipe Book
+          © 2026 The Rolling Pin Bakery • Crafted with Chef Eric
         </p>
       </div>
     </footer>
