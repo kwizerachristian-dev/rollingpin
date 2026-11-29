@@ -1,16 +1,19 @@
 import { Link } from "@tanstack/react-router";
 import { navItems } from "./SiteHeader";
 import { EMAIL, PHONE, PHONE_DISPLAY } from "@/lib/contact";
+import { BakeryLogo } from "./BakeryLogo";
 
 export function SiteFooter() {
   return (
     <footer className="no-print bg-cocoa text-cocoa-foreground">
       <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 md:grid-cols-[1.4fr_1fr] md:px-10">
         <div>
-          <p className="font-display text-5xl tracking-[0.14em] md:text-6xl">CHEF ERIC</p>
+          <Link to="/" aria-label="The Rolling Pin Bakery — Home" className="inline-flex">
+            <BakeryLogo className="h-32 w-[166px]" />
+          </Link>
+          <p className="mt-5 font-display text-4xl md:text-5xl">The Rolling Pin Bakery</p>
           <div className="mt-6 space-y-1 text-cocoa-foreground/70">
-            <p>Head of Pastry</p>
-            <p>The Pinnacle Kigali</p>
+            <p>Chef Eric · Head of Pastry, The Pinnacle Kigali</p>
             <p className="text-brass">2026 Master Recipe Book</p>
           </div>
           <div className="mt-8 flex flex-wrap gap-x-10 gap-y-3">
@@ -42,7 +45,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-cocoa-foreground/10">
         <p className="mx-auto max-w-7xl px-5 py-6 text-xs text-cocoa-foreground/50 md:px-10">
-          © 2026 Chef Eric • The Pinnacle Kigali • Crafted with passion • Professional pastry standards
+          © 2026 The Rolling Pin Bakery • Chef Eric’s Master Recipe Book
         </p>
       </div>
     </footer>

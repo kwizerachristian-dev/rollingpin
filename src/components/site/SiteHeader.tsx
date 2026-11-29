@@ -2,10 +2,12 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { BakeryLogo } from "./BakeryLogo";
 
 export const navItems = [
   { to: "/", label: "Home" },
-  { to: "/about", label: "About" },
+  { to: "/about", label: "Chef Eric" },
   { to: "/creations", label: "Creations" },
   { to: "/recipes", label: "Recipes" },
   { to: "/book", label: "Master Book" },
@@ -36,10 +38,9 @@ export function SiteHeader() {
       )}
       style={onDark ? ({ "--foreground": "var(--cocoa-foreground)" } as React.CSSProperties) : undefined}
     >
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:h-20 md:px-10">
-        <Link to="/" className="group flex flex-col leading-none" onClick={() => setOpen(false)}>
-          <span className="font-display text-2xl tracking-[0.18em]">CHEF ERIC</span>
-          <span className="eyebrow mt-1 text-[0.55rem] text-brass">The Pinnacle Kigali</span>
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:h-24 md:px-10">
+        <Link to="/" aria-label="The Rolling Pin Bakery — Home" className="group flex items-center" onClick={() => setOpen(false)}>
+          <BakeryLogo className="h-14 w-[74px] md:h-20 md:w-[104px]" />
         </Link>
         <nav aria-label="Main" className="hidden lg:block">
           <ul className="flex items-center gap-8">
@@ -56,18 +57,20 @@ export function SiteHeader() {
             ))}
           </ul>
         </nav>
-        <button
-          className="lg:hidden p-2 -mr-2"
+        <Button
+          variant="ghost"
+          size="icon"
+          className="lg:hidden -mr-2"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
           {open ? <X className="size-6" /> : <Menu className="size-6" />}
-        </button>
+        </Button>
       </div>
       <div
         className={cn(
-          "fixed inset-0 top-16 z-40 bg-cocoa text-cocoa-foreground transition-[opacity,clip-path] duration-500 lg:hidden",
+          "fixed inset-0 top-16 z-40 bg-cocoa text-cocoa-foreground transition-[opacity,clip-path] duration-500 md:top-24 lg:hidden",
           open ? "opacity-100 [clip-path:inset(0_0_0_0)]" : "pointer-events-none opacity-0 [clip-path:inset(0_0_100%_0)]",
         )}
       >

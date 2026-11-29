@@ -2,15 +2,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { Reveal } from "@/components/site/Reveal";
 import { RecipeCard } from "@/components/site/RecipeCard";
+import { Button } from "@/components/ui/button";
 import { categories, categoryImage, galleryOrder, getRecipe, photos, recipes } from "@/data/book";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Chef Eric — Head of Pastry · The Pinnacle Kigali · 2026" },
-      { name: "description", content: "Chef Eric's 2026 Master Recipe Book: 44 pastry recipes, plated entremets and the signature Blackberry Opera Cake from The Pinnacle Kigali." },
-      { property: "og:title", content: "Chef Eric — Head of Pastry · The Pinnacle Kigali" },
-      { property: "og:description", content: "Crafted with passion. Professional pastry standards. Explore the 2026 Master Recipe Book." },
+      { title: "The Rolling Pin Bakery — Bread, Pastry & Chef Eric's Recipes" },
+      { name: "description", content: "Discover The Rolling Pin Bakery and explore Chef Eric's 2026 Master Recipe Book, from bread and pastries to cakes and plated desserts." },
+      { property: "og:title", content: "The Rolling Pin Bakery — Bread, Pastry & Chef Eric's Recipes" },
+      { property: "og:description", content: "Bread, pastry and cakes, with Chef Eric's complete 2026 Master Recipe Book." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -21,38 +22,39 @@ export const Route = createFileRoute("/")({
 const selected = ["chocolate-espresso-indulgence", "tropical-pavlova-harmony", "tpk-mocha-tiramisu", "chocolate-tart"];
 
 function Index() {
-  const opera = getRecipe("blackberry-opera-cake")!;
+  const opera = getRecipe("blackberry-opera-cake");
+  if (!opera) return null;
   const operaComponents = opera.blocks.filter((b) => b.type === "component").map((b) => ("text" in b ? b.text : ""));
   return (
     <>
       {/* HERO */}
-      <section className="relative grid min-h-[100svh] bg-cocoa text-cocoa-foreground lg:grid-cols-[1.05fr_1fr]">
-        <div className="relative z-10 flex flex-col justify-end px-5 pb-16 pt-32 md:px-10 lg:justify-center lg:pb-24">
-          <p className="eyebrow text-brass animate-hero-in">The Pinnacle Pastry · Master Recipe Book</p>
-          <h1 className="mt-6 font-display text-[clamp(4.5rem,13vw,11rem)] leading-[0.82] tracking-[0.02em] animate-hero-in [animation-delay:150ms]">
-            Chef<br />Eric
+      <section className="bakery-hero relative flex items-center overflow-hidden bg-cocoa text-cocoa-foreground">
+        <div className="relative z-10 mx-auto w-full max-w-7xl px-5 pb-16 pt-28 md:px-10 md:pb-24 md:pt-36">
+          <p className="eyebrow text-cocoa-foreground animate-hero-in">Bread · Pastry · Cakes</p>
+          <h1 className="mt-6 max-w-3xl font-display text-6xl leading-[0.95] md:text-8xl animate-hero-in [animation-delay:150ms]">
+            The Rolling<br />Pin Bakery
           </h1>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 animate-hero-in [animation-delay:300ms]">
-            <span className="eyebrow">Head of Pastry</span>
+            <span className="eyebrow">With Chef Eric</span>
             <span className="h-px w-10 bg-brass" />
-            <span className="eyebrow">The Pinnacle Kigali • 2026</span>
+            <span className="eyebrow">The art of baking</span>
           </div>
           <p className="mt-8 max-w-md font-display text-2xl italic text-cocoa-foreground/80 animate-hero-in [animation-delay:450ms]">
-            Crafted with passion. Professional pastry standards.
+            From beautiful bread to carefully finished cakes — discover the craft behind every creation.
           </p>
           <div className="mt-10 flex flex-col gap-3 sm:flex-row animate-hero-in [animation-delay:600ms]">
-            <Link to="/book" className="eyebrow inline-flex items-center justify-center gap-3 bg-brass px-7 py-4 text-cocoa transition hover:bg-cocoa-foreground">
-              Explore the Master Recipe Book <ArrowRight className="size-4" />
-            </Link>
-            <Link to="/creations" className="eyebrow inline-flex items-center justify-center gap-3 border border-cocoa-foreground/30 px-7 py-4 transition hover:border-brass hover:text-brass">
-              Discover Chef Eric's Creations
-            </Link>
+            <Button asChild className="eyebrow h-auto whitespace-normal bg-brass px-7 py-4 text-cocoa hover:bg-cocoa-foreground">
+              <Link to="/gallery">Explore our bakery <ArrowRight className="size-4" /></Link>
+            </Button>
+            <Button asChild variant="outline" className="eyebrow h-auto whitespace-normal border-cocoa-foreground/50 bg-transparent px-7 py-4 text-cocoa-foreground hover:bg-cocoa-foreground hover:text-cocoa">
+              <Link to="/recipes">Discover the recipes</Link>
+            </Button>
           </div>
         </div>
-        <div className="absolute inset-0 overflow-hidden lg:relative">
-          <img src={photos.opera.src} alt="Blackberry Opera Cake, Chef Eric's signature creation" className="h-full w-full object-cover opacity-45 lg:opacity-100 animate-hero-zoom" fetchPriority="high" />
-          <div className="absolute inset-0 bg-gradient-to-t from-cocoa via-cocoa/30 to-transparent lg:bg-gradient-to-r lg:from-cocoa lg:via-transparent" />
-          <p className="eyebrow absolute bottom-8 right-8 hidden text-cocoa-foreground/80 lg:block">Signature creation — Blackberry Opera Cake</p>
+        <div className="absolute inset-0 overflow-hidden">
+          <img src={photos.braided.src} alt={photos.braided.caption} className="h-full w-full object-cover object-center animate-hero-zoom" fetchPriority="high" />
+          <div className="bakery-hero-shade absolute inset-0" />
+          <p className="eyebrow absolute bottom-8 right-8 hidden text-cocoa-foreground/80 lg:block">From Chef Eric’s bakery collection</p>
         </div>
         <a href="#intro" aria-label="Scroll to introduction" className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 animate-bounce text-brass md:block">
           <ArrowDown className="size-5" />
@@ -65,7 +67,7 @@ function Index() {
           <img src={photos.team.src} alt={photos.team.caption} loading="lazy" className="h-full w-full object-cover" />
         </Reveal>
         <Reveal>
-          <p className="eyebrow text-brass">Chef Eric at The Pinnacle Kigali</p>
+          <p className="eyebrow text-brass">Meet the chef</p>
           <h2 className="mt-5 text-5xl leading-[1] md:text-6xl">Head of Pastry. <em className="text-brass">A body of work in one book.</em></h2>
           <p className="mt-6 text-lg leading-relaxed text-muted-foreground">
             The 2026 Master Recipe Book gathers the pastry kitchen's working formulas — cookies and doughs, sauces and glazes,
@@ -123,7 +125,7 @@ function Index() {
           <Link to="/creations" className="eyebrow inline-flex items-center gap-2 border-b border-brass pb-1 hover:text-brass">All creations <ArrowRight className="size-4" /></Link>
         </Reveal>
         <div className="mt-14 grid grid-cols-1 gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
-          {selected.map((id) => getRecipe(id)).filter(Boolean).map((r) => <RecipeCard key={r!.id} recipe={r!} />)}
+          {selected.map((id) => getRecipe(id)).map((r) => r ? <RecipeCard key={r.id} recipe={r} /> : null)}
         </div>
       </section>
 

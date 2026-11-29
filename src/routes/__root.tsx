@@ -81,8 +81,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Chef Eric — Head of Pastry, The Pinnacle Kigali" },
-      { name: "description", content: "The 2026 Master Recipe Book of Chef Eric, Head of Pastry at The Pinnacle Kigali." },
+      { title: "The Rolling Pin Bakery — Chef Eric's Recipe Collection" },
+      { name: "description", content: "The Rolling Pin Bakery: bread, pastry and Chef Eric's 2026 Master Recipe Book." },
+      { property: "og:site_name", content: "The Rolling Pin Bakery" },
       { name: "author", content: "Chef Eric" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -92,7 +93,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.png", type: "image/png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {

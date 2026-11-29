@@ -61,6 +61,14 @@
   --brass: oklch(0.6 0.095 75);
   --cocoa: oklch(0.2 0.025 40);
   --cocoa-foreground: oklch(0.93 0.02 80);
+  --bakery-hero-shade: linear-gradient(90deg, color-mix(in oklab, var(--cocoa) 92%, transparent), color-mix(in oklab, var(--cocoa) 64%, transparent) 55%, color-mix(in oklab, var(--cocoa) 12%, transparent));
+}
+
+.bakery-hero { min-height: min(820px, calc(100svh - 56px)); }
+.bakery-hero-shade { background: var(--bakery-hero-shade); }
+@media (max-width: 767px) {
+  .bakery-hero { min-height: calc(100svh - 32px); }
+  .bakery-hero-shade { background: color-mix(in oklab, var(--cocoa) 72%, transparent); }
 }
 
 @layer base {

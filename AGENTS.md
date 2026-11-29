@@ -12,3 +12,4 @@
 ## Project rules
 - Recipe content lives only in `src/data/book.json`, generated verbatim from the uploaded DOCX; UI reads it via `src/data/book.ts` helpers — never hand-edit quantities or methods in components (source-of-truth fidelity).
 - Photos are only those extracted from the DOCX, served as Lovable asset pointers in `src/assets/book/` — no generated food/chef imagery.
+- Share the uploaded bakery logo through `BakeryLogo` and its CDN pointer; keep only the resized favicon in `public/` so branding stays consistent without committing large image files.
