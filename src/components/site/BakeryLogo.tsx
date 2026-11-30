@@ -1,10 +1,10 @@
-import logo from "@/assets/branding/rolling-pin-logo.png.asset.json";
+import logo from "@/assets/branding/rolling-pin-logo.png";
 import { cn } from "@/lib/utils";
 
 export function BakeryLogo({ className }: { className?: string }) {
   return (
     <img
-      src={logo.url}
+      src={logo}
       alt="The Rolling Pin Bakery"
       width={1270}
       height={978}

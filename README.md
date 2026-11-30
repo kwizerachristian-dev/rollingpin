@@ -22,3 +22,7 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Included images
+
+The 14 original book photos are committed in `src/assets/book/`, and the supplied bakery logo is in `src/assets/branding/`. The website imports these files directly, so Vite includes them in standalone deployments without relying on Lovable image URLs. Existing `.asset.json` files are retained only as provenance and are no longer used by the website.

@@ -1,18 +1,18 @@
 import data from "./book.json";
-import i3 from "@/assets/book/image3.jpg.asset.json";
-import i4 from "@/assets/book/image4.jpg.asset.json";
-import i5 from "@/assets/book/image5.jpg.asset.json";
-import i6 from "@/assets/book/image6.jpg.asset.json";
-import i7 from "@/assets/book/image7.jpg.asset.json";
-import i8 from "@/assets/book/image8.jpg.asset.json";
-import i9 from "@/assets/book/image9.jpg.asset.json";
-import i10 from "@/assets/book/image10.jpg.asset.json";
-import i11 from "@/assets/book/image11.jpg.asset.json";
-import i12 from "@/assets/book/image12.jpg.asset.json";
-import i13 from "@/assets/book/image13.jpg.asset.json";
-import i14 from "@/assets/book/image14.jpg.asset.json";
-import i15 from "@/assets/book/image15.jpg.asset.json";
-import i16 from "@/assets/book/image16.jpg.asset.json";
+import i3 from "@/assets/book/image3.jpg";
+import i4 from "@/assets/book/image4.jpg";
+import i5 from "@/assets/book/image5.jpg";
+import i6 from "@/assets/book/image6.jpg";
+import i7 from "@/assets/book/image7.jpg";
+import i8 from "@/assets/book/image8.jpg";
+import i9 from "@/assets/book/image9.jpg";
+import i10 from "@/assets/book/image10.jpg";
+import i11 from "@/assets/book/image11.jpg";
+import i12 from "@/assets/book/image12.jpg";
+import i13 from "@/assets/book/image13.jpg";
+import i14 from "@/assets/book/image14.jpg";
+import i15 from "@/assets/book/image15.jpg";
+import i16 from "@/assets/book/image16.jpg";
 
 /** Recipe content is extracted verbatim from the Master Recipe Book (see src/data/book.json). */
 export type Block =
@@ -58,20 +58,20 @@ export interface Photo {
 }
 
 export const photos = {
-  team: { key: "team", src: i3.url, caption: "Chef Eric with the pastry team and plated dessert presentation.", group: "Chef & Pastry Team", orientation: "landscape" },
-  viennoiserie: { key: "viennoiserie", src: i4.url, caption: "Viennoiserie production and finishing in the pastry kitchen.", group: "Bread & Viennoiserie", orientation: "portrait" },
-  brownBread: { key: "brownBread", src: i5.url, caption: "Multiseed brown bread and bakery production.", group: "Bread & Viennoiserie", orientation: "portrait" },
-  operaProduction: { key: "operaProduction", src: i6.url, caption: "Opera-style layered dessert production and finishing.", group: "Cakes & Chocolate", orientation: "portrait" },
-  chocolateCake: { key: "chocolateCake", src: i7.url, caption: "Chocolate cake presentation and decorative chocolate work.", group: "Cakes & Chocolate", orientation: "portrait" },
-  platedMousse: { key: "platedMousse", src: i8.url, caption: "Plated chocolate mousse with fruit and chocolate garnish.", group: "Plated Desserts", orientation: "portrait" },
-  pavlova: { key: "pavlova", src: i9.url, caption: "Pavlova-style plated dessert with fruit and chocolate decoration.", group: "Plated Desserts", orientation: "portrait" },
-  pavlovaClose: { key: "pavlovaClose", src: i10.url, caption: "Close view of the plated pavlova presentation.", group: "Plated Desserts", orientation: "landscape" },
-  teamGlazing: { key: "teamGlazing", src: i11.url, caption: "Pastry team working on glazed chocolate cakes and finishing.", group: "Chef & Pastry Team", orientation: "portrait" },
-  operaPlated: { key: "operaPlated", src: i12.url, caption: "Layered Opera-style dessert prepared for plated service.", group: "Cakes & Chocolate", orientation: "landscape" },
-  braided: { key: "braided", src: i13.url, caption: "Fresh braided loaves prepared in the pastry and bakery kitchen.", group: "Bread & Viennoiserie", orientation: "portrait" },
-  teamwork: { key: "teamwork", src: i14.url, caption: "The pastry team at The Pinnacle Kigali — teamwork behind the production.", group: "Chef & Pastry Team", orientation: "portrait" },
-  opera: { key: "opera", src: i15.url, caption: "Blackberry Opera Cake — signature creation.", group: "Signature Creations", orientation: "portrait" },
-  mousse: { key: "mousse", src: i16.url, caption: "Chocolate Mousse-Crémeux with Salted Caramel & Shortbread Crumbs.", group: "Signature Creations", orientation: "square" },
+  team: { key: "team", src: i3, caption: "Chef Eric with the pastry team and plated dessert presentation.", group: "Chef & Pastry Team", orientation: "landscape" },
+  viennoiserie: { key: "viennoiserie", src: i4, caption: "Viennoiserie production and finishing in the pastry kitchen.", group: "Bread & Viennoiserie", orientation: "portrait" },
+  brownBread: { key: "brownBread", src: i5, caption: "Multiseed brown bread and bakery production.", group: "Bread & Viennoiserie", orientation: "portrait" },
+  operaProduction: { key: "operaProduction", src: i6, caption: "Opera-style layered dessert production and finishing.", group: "Cakes & Chocolate", orientation: "portrait" },
+  chocolateCake: { key: "chocolateCake", src: i7, caption: "Chocolate cake presentation and decorative chocolate work.", group: "Cakes & Chocolate", orientation: "portrait" },
+  platedMousse: { key: "platedMousse", src: i8, caption: "Plated chocolate mousse with fruit and chocolate garnish.", group: "Plated Desserts", orientation: "portrait" },
+  pavlova: { key: "pavlova", src: i9, caption: "Pavlova-style plated dessert with fruit and chocolate decoration.", group: "Plated Desserts", orientation: "portrait" },
+  pavlovaClose: { key: "pavlovaClose", src: i10, caption: "Close view of the plated pavlova presentation.", group: "Plated Desserts", orientation: "landscape" },
+  teamGlazing: { key: "teamGlazing", src: i11, caption: "Pastry team working on glazed chocolate cakes and finishing.", group: "Chef & Pastry Team", orientation: "portrait" },
+  operaPlated: { key: "operaPlated", src: i12, caption: "Layered Opera-style dessert prepared for plated service.", group: "Cakes & Chocolate", orientation: "landscape" },
+  braided: { key: "braided", src: i13, caption: "Fresh braided loaves prepared in the pastry and bakery kitchen.", group: "Bread & Viennoiserie", orientation: "portrait" },
+  teamwork: { key: "teamwork", src: i14, caption: "The pastry team at The Pinnacle Kigali — teamwork behind the production.", group: "Chef & Pastry Team", orientation: "portrait" },
+  opera: { key: "opera", src: i15, caption: "Blackberry Opera Cake — signature creation.", group: "Signature Creations", orientation: "portrait" },
+  mousse: { key: "mousse", src: i16, caption: "Chocolate Mousse-Crémeux with Salted Caramel & Shortbread Crumbs.", group: "Signature Creations", orientation: "square" },
 } satisfies Record<string, Photo>;
 type PhotoKey = keyof typeof photos;
 
