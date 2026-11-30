@@ -68,7 +68,7 @@ function Index() {
         </Reveal>
         <Reveal>
           <p className="eyebrow text-brass">Meet the chef</p>
-          <h2 className="mt-5 text-5xl leading-[1] md:text-6xl">Head of Pastry. <em className="text-brass">A body of work in one book.</em></h2>
+          <h2 className="mt-5 text-5xl leading-[1] md:text-6xl">Chef Eric. <em className="text-brass">A body of work in one book.</em></h2>
           <p className="mt-6 text-lg leading-relaxed text-muted-foreground">
             The 2026 Master Recipe Book gathers the pastry kitchen's working formulas — cookies and doughs, sauces and glazes,
             sorbets, ice cream, bread, cakes, tarts and four plated entremet suites — written to professional pastry standards.
@@ -175,10 +175,10 @@ function Index() {
             <div className="relative aspect-[3/4] bg-cocoa p-8 text-cocoa-foreground shadow-[20px_30px_60px_-20px] shadow-cocoa/40 transition-transform duration-700 hover:-rotate-2">
               <div className="absolute inset-4 border border-brass/50" />
               <div className="relative flex h-full flex-col items-center justify-between py-6 text-center">
-                <span className="eyebrow text-brass">The Pinnacle Pastry</span>
+                <span className="eyebrow text-brass">The Rolling Pin Bakery</span>
                 <div>
                   <p className="font-display text-4xl leading-tight">Master<br />Recipe Book</p>
-                  <p className="eyebrow mt-4 text-[0.6rem] text-cocoa-foreground/70">Chef Eric • Head of Pastry • 2026</p>
+                  <p className="eyebrow mt-4 text-[0.6rem] text-cocoa-foreground/70">Chef Eric • 2026</p>
                 </div>
                 <span className="font-display italic text-cocoa-foreground/60">2026 Edition</span>
               </div>

@@ -16,7 +16,7 @@ export const Route = createFileRoute("/book")({
       { title: "Master Book Mode — Chef Eric's 2026 Recipe Book" },
       { name: "description", content: "Read Chef Eric's Master Recipe Book page by page, with table of contents, search and print-ready pages." },
       { property: "og:title", content: "Master Book Mode — Chef Eric" },
-      { property: "og:description", content: "Turn through The Pinnacle Pastry Master Recipe Book, page by page." },
+      { property: "og:description", content: "Turn through Chef Eric's Master Recipe Book, page by page." },
       { property: "og:type", content: "book" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -131,9 +131,9 @@ function Cover({ onOpen }: { onOpen: () => void }) {
   return (
     <>
       <div className="flex flex-col items-center justify-center bg-cocoa p-10 text-center text-cocoa-foreground md:p-16">
-        <p className="eyebrow text-brass">The Pinnacle Pastry</p>
+        <p className="eyebrow text-brass">The Rolling Pin Bakery</p>
         <h1 className="mt-8 text-6xl leading-[0.9] md:text-7xl">Master<br />Recipe Book</h1>
-        <p className="eyebrow mt-8 text-cocoa-foreground/70">Chef Eric • Head of Pastry • 2026</p>
+        <p className="eyebrow mt-8 text-cocoa-foreground/70">Chef Eric • 2026</p>
         <p className="mt-14 eyebrow text-brass">Signature creation</p>
         <p className="mt-2 font-display text-2xl">Blackberry Opera Cake</p>
         <p className="mt-6 font-display italic text-cocoa-foreground/70">Crafted with passion • Professional pastry standards</p>

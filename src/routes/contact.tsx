@@ -6,16 +6,16 @@ import { EMAIL, PHONE, PHONE_DISPLAY } from "@/lib/contact";
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
-      { title: "Contact — Chef Eric, Head of Pastry at The Pinnacle Kigali" },
+      { title: "Contact — Chef Eric | The Rolling Pin Bakery" },
       {
         name: "description",
         content:
-          "Email Chef Eric at chefericnorman@gmail.com or call +250 787 333 729. Head of Pastry at The Pinnacle Kigali.",
+          "Email Chef Eric at chefericnorman@gmail.com or call +250 787 333 729. Reach The Rolling Pin Bakery directly.",
       },
-      { property: "og:title", content: "Contact — Chef Eric" },
+      { property: "og:title", content: "Contact — Chef Eric | The Rolling Pin Bakery" },
       {
         property: "og:description",
-        content: "Email chefericnorman@gmail.com or call +250 787 333 729 — Head of Pastry at The Pinnacle Kigali.",
+        content: "Email chefericnorman@gmail.com or call +250 787 333 729 — The Rolling Pin Bakery.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -27,8 +27,8 @@ export const Route = createFileRoute("/contact")({
 function Contact() {
   return (
     <>
-      <PageHero eyebrow="Contact" title={<>Chef Eric <em className="text-brass">at The Pinnacle Kigali.</em></>}>
-        Chef Eric works as Head of Pastry at The Pinnacle Kigali. Reach the kitchen directly by email or phone.
+      <PageHero eyebrow="Contact" title={<>Chef Eric <em className="text-brass">at The Rolling Pin Bakery.</em></>}>
+        Reach Chef Eric at The Rolling Pin Bakery directly by email or phone.
       </PageHero>
       <section className="mx-auto grid max-w-7xl gap-10 px-5 pb-28 md:grid-cols-2 md:px-10">
         <div className="space-y-8 border-t hairline pt-8">
@@ -47,14 +47,6 @@ function Contact() {
           <div>
             <p className="eyebrow text-brass">Name</p>
             <p className="mt-2 font-display text-3xl">Chef Eric</p>
-          </div>
-          <div>
-            <p className="eyebrow text-brass">Role</p>
-            <p className="mt-2 font-display text-3xl">Head of Pastry</p>
-          </div>
-          <div>
-            <p className="eyebrow text-brass">Kitchen</p>
-            <p className="mt-2 font-display text-3xl">The Pinnacle Kigali</p>
           </div>
           <div className="flex flex-wrap gap-4 pt-2">
             <a href={`mailto:${EMAIL}`} className="eyebrow border border-brass px-6 py-3 text-brass hover:bg-brass hover:text-cocoa">

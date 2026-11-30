@@ -13,7 +13,7 @@ export function SiteFooter() {
           </Link>
           <p className="mt-5 font-display text-4xl md:text-5xl">The Rolling Pin Bakery</p>
           <div className="mt-6 space-y-1 text-cocoa-foreground/70">
-            <p>Chef Eric · Head of Pastry, The Pinnacle Kigali</p>
+            <p>Chef Eric · The Rolling Pin Bakery</p>
             <p className="text-brass">2026 Master Recipe Book</p>
           </div>
           <div className="mt-8 flex flex-wrap gap-x-10 gap-y-3">

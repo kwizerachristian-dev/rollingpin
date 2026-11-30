@@ -9,7 +9,7 @@ export const Route = createFileRoute("/creations")({
   head: () => ({
     meta: [
       { title: "Signature Creations — Blackberry Opera Cake & Plated Entremets | Chef Eric" },
-      { name: "description", content: "Chef Eric's signature Blackberry Opera Cake, Chocolate Mousse-Crémeux and four plated entremet suites from The Pinnacle Kigali." },
+      { name: "description", content: "Chef Eric's signature Blackberry Opera Cake, Chocolate Mousse-Crémeux and four plated entremet suites from The Rolling Pin Bakery." },
       { property: "og:title", content: "Signature Creations — Chef Eric" },
       { property: "og:description", content: "Blackberry Opera Cake, Chocolate Mousse-Crémeux and four plated entremet suites." },
       { property: "og:type", content: "website" },

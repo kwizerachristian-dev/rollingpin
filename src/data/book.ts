@@ -69,7 +69,7 @@ export const photos = {
   teamGlazing: { key: "teamGlazing", src: i11, caption: "Pastry team working on glazed chocolate cakes and finishing.", group: "Chef & Pastry Team", orientation: "portrait" },
   operaPlated: { key: "operaPlated", src: i12, caption: "Layered Opera-style dessert prepared for plated service.", group: "Cakes & Chocolate", orientation: "landscape" },
   braided: { key: "braided", src: i13, caption: "Fresh braided loaves prepared in the pastry and bakery kitchen.", group: "Bread & Viennoiserie", orientation: "portrait" },
-  teamwork: { key: "teamwork", src: i14, caption: "The pastry team at The Pinnacle Kigali — teamwork behind the production.", group: "Chef & Pastry Team", orientation: "portrait" },
+  teamwork: { key: "teamwork", src: i14, caption: "The pastry team — teamwork behind the production.", group: "Chef & Pastry Team", orientation: "portrait" },
   opera: { key: "opera", src: i15, caption: "Blackberry Opera Cake — signature creation.", group: "Signature Creations", orientation: "portrait" },
   mousse: { key: "mousse", src: i16, caption: "Chocolate Mousse-Crémeux with Salted Caramel & Shortbread Crumbs.", group: "Signature Creations", orientation: "square" },
 } satisfies Record<string, Photo>;
@@ -155,7 +155,7 @@ export function recipeAsText(r: Recipe): string {
     else lines.push(b.text);
   }
   if (r.chefNotes.length) lines.push("", "CHEF'S NOTES", ...r.chefNotes);
-  lines.push("", "Chef Eric • The Pinnacle Kigali • Master Recipe Book 2026");
+  lines.push("", "Chef Eric • The Rolling Pin Bakery • Master Recipe Book 2026");
   return lines.join("\n");
 }
 

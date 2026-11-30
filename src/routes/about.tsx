@@ -7,10 +7,10 @@ import { photos } from "@/data/book";
 export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
-      { title: "About Chef Eric — Head of Pastry, The Pinnacle Kigali" },
-      { name: "description", content: "Chef Eric, Head of Pastry at The Pinnacle Kigali, and the pastry team behind the 2026 Master Recipe Book." },
-      { property: "og:title", content: "About Chef Eric — Head of Pastry" },
-      { property: "og:description", content: "The pastry kitchen at The Pinnacle Kigali and its 2026 Master Recipe Book." },
+      { title: "About Chef Eric — The Rolling Pin Bakery" },
+      { name: "description", content: "Chef Eric and the pastry team behind The Rolling Pin Bakery's 2026 Master Recipe Book." },
+      { property: "og:title", content: "About Chef Eric — The Rolling Pin Bakery" },
+      { property: "og:description", content: "The pastry team and the 2026 Master Recipe Book at The Rolling Pin Bakery." },
       { property: "og:type", content: "profile" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -30,7 +30,7 @@ const themes = [
 function About() {
   return (
     <>
-      <PageHero eyebrow="Head of Pastry — The Pinnacle Kigali" title={<>Chef Eric</>}>
+      <PageHero eyebrow="The Rolling Pin Bakery" title={<>Chef Eric</>}>
         2026 Master Recipe Book
       </PageHero>
       <section className="mx-auto grid max-w-7xl gap-6 px-5 md:grid-cols-[1.4fr_1fr] md:px-10">

@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/gallery")({
   head: () => ({
     meta: [
-      { title: "Gallery — Chef Eric's Pastry Kitchen at The Pinnacle Kigali" },
+      { title: "Gallery — Chef Eric's Pastry Kitchen | The Rolling Pin Bakery" },
       { name: "description", content: "Photographs from Chef Eric's Master Recipe Book: the pastry team, cakes and chocolate, plated desserts, bread and signature creations." },
       { property: "og:title", content: "Gallery — Chef Eric's Pastry Kitchen" },
-      { property: "og:description", content: "The pastry team, cakes, plated desserts and bread from The Pinnacle Kigali." },
+      { property: "og:description", content: "The pastry team, cakes, plated desserts and bread from Chef Eric's Master Recipe Book." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

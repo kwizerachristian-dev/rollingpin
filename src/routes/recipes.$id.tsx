@@ -16,7 +16,7 @@ export const Route = createFileRoute("/recipes/$id")({
   head: ({ loaderData }) => {
     const r = loaderData?.recipe;
     const title = r ? `${r.name} — Chef Eric's Master Recipe Book` : "Recipe — Chef Eric";
-    const desc = r ? `${r.name} from the ${getCategory(r.category)?.name} chapter of Chef Eric's 2026 Master Recipe Book, The Pinnacle Kigali.` : "";
+    const desc = r ? `${r.name} from the ${getCategory(r.category)?.name} chapter of Chef Eric's 2026 Master Recipe Book at The Rolling Pin Bakery.` : "";
     return {
       meta: [
         { title },
