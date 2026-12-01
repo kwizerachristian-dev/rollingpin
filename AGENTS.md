@@ -15,3 +15,4 @@
 - Share the uploaded bakery logo through `BakeryLogo` with a bundled import from `src/assets/branding/`; keep the resized favicon in `public/` so branding works on independent deployments.
 - Public catalogue, menu, enquiry, account, and order data uses Lovable Cloud through TanStack server functions; keep public reads narrowly scoped and all customer/admin data behind server-side checks.
 - Protected customer and administrator pages live under the integration-managed `_authenticated` layout; administrator privileges use the separate role table and server-side role checks.
+- After making and verifying changes in this repository, automatically commit and push them to `main` so GitHub and Lovable stay up to date (never rewrite pushed git history).
