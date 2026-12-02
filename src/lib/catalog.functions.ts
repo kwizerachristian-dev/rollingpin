@@ -21,7 +21,10 @@ function publicClient(url: string, key: string) {
 }
 
 export const listShopProducts = createServerFn({ method: "GET" }).handler(async (): Promise<Product[]> => {
-  const client = publicClient(process.env["SUPABASE_URL"]!, process.env["SUPABASE_PUBLISHABLE_KEY"]!);
+  const url = process.env["SUPABASE_URL"];
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !key) return [];
+  const client = publicClient(url, key);
   const { data, error } = await client
     .from("products")
     .select("id, slug, name, description, category, price_rwf, image_key, featured")
@@ -33,7 +36,10 @@ export const listShopProducts = createServerFn({ method: "GET" }).handler(async 
 });
 
 export const listMenuItems = createServerFn({ method: "GET" }).handler(async (): Promise<MenuItem[]> => {
-  const client = publicClient(process.env["SUPABASE_URL"]!, process.env["SUPABASE_PUBLISHABLE_KEY"]!);
+  const url = process.env["SUPABASE_URL"];
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !key) return [];
+  const client = publicClient(url, key);
   const { data, error } = await client
     .from("menu_items")
     .select("id, slug, name, description, category, price_rwf")
@@ -54,7 +60,7 @@ const enquirySchema = z.object({
 });
 
 export const submitContactEnquiry = createServerFn({ method: "POST" })
-  .inputValidator(enquirySchema)
+  .validator(enquirySchema)
   .handler(async ({ data }) => {
     if (data.company) return { ok: true as const };
     const client = publicClient(process.env["SUPABASE_URL"]!, process.env["SUPABASE_PUBLISHABLE_KEY"]!);

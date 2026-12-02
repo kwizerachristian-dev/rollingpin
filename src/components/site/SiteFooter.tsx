@@ -1,9 +1,16 @@
 import { Link } from "@tanstack/react-router";
-import { navItems } from "./SiteHeader";
+import { useSiteConfig } from "@/hooks/use-site-config";
 import { EMAIL, PHONE, PHONE_DISPLAY } from "@/lib/contact";
 import { BakeryLogo } from "./BakeryLogo";
+import { footerNavItems } from "./SiteHeader";
 
 export function SiteFooter() {
+  const { doc } = useSiteConfig(false);
+  const business = doc.business;
+  const email = business.email || EMAIL;
+  const phone = business.phone || PHONE;
+  const phoneDisplay = business.phoneDisplay || PHONE_DISPLAY;
+
   return (
     <footer className="no-print bg-cocoa text-cocoa-foreground">
       <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 md:grid-cols-[1.4fr_1fr] md:px-10">
@@ -11,29 +18,34 @@ export function SiteFooter() {
           <Link to="/" aria-label="The Rolling Pin Bakery — Home" className="inline-flex">
             <BakeryLogo className="h-32 w-[166px]" />
           </Link>
-          <p className="mt-5 font-display text-4xl md:text-5xl">The Rolling Pin Bakery</p>
-          <div className="mt-6 space-y-1 text-cocoa-foreground/70">
-            <p>Chef Eric · The Rolling Pin Bakery</p>
-            <p className="text-brass">2026 Master Recipe Book</p>
+          <p className="mt-5 font-display text-4xl md:text-5xl">{business.brandName}</p>
+          <div className="mt-6 space-y-1 text-cocoa-foreground/75">
+            <p>{business.chefName} · {business.brandName}</p>
+            <p className="text-brass">{business.address} · {business.city}</p>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-xs text-cocoa-foreground/65">
+            {business.openingHours.map((slot) => (
+              <span key={slot.days}>{slot.days}: {slot.hours}</span>
+            ))}
           </div>
           <div className="mt-8 flex flex-wrap gap-x-10 gap-y-3">
             <a
-              href={`mailto:${EMAIL}`}
+              href={`mailto:${email}`}
               className="eyebrow text-cocoa-foreground/70 transition-colors hover:text-brass"
             >
-              {EMAIL}
+              {email}
             </a>
             <a
-              href={`tel:${PHONE}`}
+              href={`tel:${phone}`}
               className="eyebrow text-cocoa-foreground/70 transition-colors hover:text-brass"
             >
-              {PHONE_DISPLAY}
+              {phoneDisplay}
             </a>
           </div>
         </div>
         <nav aria-label="Footer">
           <ul className="grid grid-cols-2 gap-x-8 gap-y-3">
-            {navItems.map((n) => (
+            {footerNavItems.map((n) => (
               <li key={n.to}>
                 <Link to={n.to} className="eyebrow text-cocoa-foreground/70 hover:text-brass">
                   {n.label}
@@ -44,9 +56,13 @@ export function SiteFooter() {
         </nav>
       </div>
       <div className="border-t border-cocoa-foreground/10">
-        <p className="mx-auto max-w-7xl px-5 py-6 text-xs text-cocoa-foreground/50 md:px-10">
-          © 2026 The Rolling Pin Bakery • Chef Eric’s Master Recipe Book
-        </p>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-6 text-xs text-cocoa-foreground/50 md:px-10">
+          <p>{business.footerNote}</p>
+          <div className="flex items-center gap-6">
+            <Link to="/admin/login" className="hover:text-brass">Admin Portal</Link>
+            <span>{business.instagramHandle}</span>
+          </div>
+        </div>
       </div>
     </footer>
   );

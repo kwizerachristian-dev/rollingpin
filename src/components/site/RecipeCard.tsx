@@ -16,6 +16,7 @@ export function Monogram({ text, number, className }: { text: string; number?: s
 
 export function RecipeCard({ recipe }: { recipe: Recipe }) {
   const img = recipeImage(recipe);
+  const src = recipe.image || img?.src;
   const cat = getCategory(recipe.category);
   const { isFav, toggle } = useFavorites();
   const fav = isFav(recipe.id);
@@ -24,8 +25,8 @@ export function RecipeCard({ recipe }: { recipe: Recipe }) {
     <article className="group relative flex flex-col animate-in fade-in slide-in-from-bottom-2 duration-500">
       <Link to="/recipes/$id" params={{ id: recipe.id }} className="block">
         <div className="aspect-[4/5] overflow-hidden">
-          {img ? (
-            <img src={img.src} alt={recipe.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-[1.2s] group-hover:scale-105" />
+          {src ? (
+            <img src={src} alt={recipe.name} loading="lazy" className="h-full w-full object-cover transition-transform duration-[1.2s] group-hover:scale-105" />
           ) : (
             <Monogram text={recipe.name} number={categoryNumber(recipe.category)} className="transition-colors duration-500 group-hover:bg-accent" />
           )}

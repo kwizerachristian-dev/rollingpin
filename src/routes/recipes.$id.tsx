@@ -7,11 +7,13 @@ import { categoryNumber, dietaryTags, getCategory, getRecipe, recipeAsText, reci
 import { useFavorites } from "@/hooks/use-favorites";
 import { cn } from "@/lib/utils";
 
+import { useSiteConfig } from "@/hooks/use-site-config";
+import { customEntryToRecipe } from "./recipes.index";
+
 export const Route = createFileRoute("/recipes/$id")({
   loader: ({ params }) => {
-    const recipe = getRecipe(params.id);
-    if (!recipe) throw notFound();
-    return { recipe };
+    const recipe = getRecipe(params.id) ?? null;
+    return { recipe, id: params.id };
   },
   head: ({ loaderData }) => {
     const r = loaderData?.recipe;
@@ -39,10 +41,25 @@ export const Route = createFileRoute("/recipes/$id")({
 });
 
 function RecipePage() {
-  const { recipe: r } = Route.useLoaderData();
-  const cat = getCategory(r.category)!;
-  const img = recipeImage(r);
+  const { recipe: bookRecipe, id } = Route.useLoaderData();
+  const { doc } = useSiteConfig(false);
   const { isFav, toggle } = useFavorites();
+  const customMatch = !bookRecipe ? doc.customRecipes.find((c) => c.id === id) : undefined;
+  const r = bookRecipe ?? (customMatch ? customEntryToRecipe(customMatch) : null);
+
+  if (!r) {
+    return (
+      <div className="mx-auto max-w-xl px-5 py-48 text-center">
+        <h1 className="text-5xl">Recipe not found</h1>
+        <p className="mt-4 text-muted-foreground">This recipe isn't in the Master Recipe Book.</p>
+        <Link to="/recipes" className="eyebrow mt-8 inline-block border-b border-brass pb-1">Back to the library</Link>
+      </div>
+    );
+  }
+
+  const cat = getCategory(r.category) ?? { id: r.category, name: r.category, count: 1, unit: "recipe" };
+  const img = recipeImage(r);
+  const heroSrc = r.image || img?.src;
   const fav = isFav(r.id);
   const idx = recipes.findIndex((x) => x.id === r.id);
   const prev = recipes[idx - 1];
@@ -91,7 +108,7 @@ function RecipePage() {
             </div>
           </div>
           <div className="aspect-[4/5] overflow-hidden md:max-h-[640px]">
-            {img ? <img src={img.src} alt={r.name} className="h-full w-full object-cover animate-hero-zoom" /> : <Monogram text={cat.name} number={categoryNumber(r.category)} />}
+            {heroSrc ? <img src={heroSrc} alt={r.name} className="h-full w-full object-cover animate-hero-zoom" /> : <Monogram text={cat.name} number={categoryNumber(r.category)} />}
           </div>
         </div>
       </header>
