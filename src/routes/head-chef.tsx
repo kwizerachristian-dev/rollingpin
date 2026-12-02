@@ -45,20 +45,37 @@ function HeadChef() {
       <PageHero
         eyebrow={hero?.eyebrow ?? "Head Chef · The Rolling Pin Bakery"}
         title={<>{hero?.heading ?? "Chef Eric"}</>}
+        meta={
+          <div className="space-y-1">
+            <p className="eyebrow text-brand">Culinary Atelier</p>
+            <p className="font-display text-2xl tabular-nums text-foreground">
+              {recipes.length + doc.customRecipes.length} Master Formulas · {categories.length} Chapters
+            </p>
+          </div>
+        }
       >
         {hero?.body ??
           "A professional pastry identity shaped by precise recipes, thoughtful presentation, bakery production, and teamwork."}
       </PageHero>
 
-      <section className="mx-auto grid max-w-7xl gap-6 px-5 md:grid-cols-[1.4fr_1fr] md:px-10">
-        <Reveal variant="img-reveal" as="figure" className="overflow-hidden">
-          <img src={heroImg.src} alt={hero?.imageAlt || heroImg.caption} className="w-full object-cover" />
+      <section className="mx-auto grid max-w-7xl gap-6 px-5 pt-12 md:grid-cols-[1.4fr_1fr] md:px-10">
+        <Reveal variant="img-reveal" as="figure" className="overflow-hidden bg-paper">
+          <img
+            src={heroImg.src}
+            alt={hero?.imageAlt || heroImg.caption}
+            className="aspect-[16/11] w-full object-cover object-top"
+          />
           <figcaption className="mt-3 text-sm italic text-muted-foreground">
             {hero?.imageCaption || photos.team.caption}
           </figcaption>
         </Reveal>
-        <Reveal variant="img-reveal" as="figure" delay={150} className="overflow-hidden">
-          <img src={photos.teamwork.src} alt={photos.teamwork.caption} loading="lazy" className="w-full object-cover" />
+        <Reveal variant="img-reveal" as="figure" delay={150} className="overflow-hidden bg-paper">
+          <img
+            src={photos.teamwork.src}
+            alt={photos.teamwork.caption}
+            loading="lazy"
+            className="aspect-[4/5] w-full object-cover object-top"
+          />
           <figcaption className="mt-3 text-sm italic text-muted-foreground">{photos.teamwork.caption}</figcaption>
         </Reveal>
       </section>
@@ -115,7 +132,7 @@ function HeadChef() {
           {[photos.viennoiserie, photos.chocolateCake, photos.pavlova, photos.teamGlazing].map((photo, index) => (
             <Reveal key={photo.key} as="figure" delay={index * 100}>
               <div className="aspect-[3/4] overflow-hidden">
-                <img src={photo.src} alt={photo.caption} loading="lazy" className="h-full w-full object-cover" />
+                <img src={photo.src} alt={photo.caption} loading="lazy" className="h-full w-full object-cover object-top" />
               </div>
               <figcaption className="mt-3 text-sm italic text-cocoa-foreground/70">{photo.caption}</figcaption>
             </Reveal>
@@ -124,19 +141,19 @@ function HeadChef() {
         <div className="flex flex-wrap justify-center gap-3 pb-24">
           <Link
             to="/creations"
-            className="eyebrow inline-flex items-center gap-3 bg-brass px-7 py-4 text-cocoa hover:bg-cocoa-foreground"
+            className="eyebrow inline-flex items-center gap-3 bg-brand px-7 py-4 text-white transition hover:bg-brand-hover"
           >
             Explore creations <ArrowRight className="size-4" />
           </Link>
           <Link
             to="/recipes"
-            className="eyebrow inline-flex items-center gap-3 border border-cocoa-foreground/30 px-7 py-4 hover:border-brass hover:text-brass"
+            className="eyebrow inline-flex items-center gap-3 border border-white/35 px-7 py-4 text-white transition hover:border-white hover:bg-white hover:text-cocoa"
           >
             Recipe library
           </Link>
           <Link
             to="/blog"
-            className="eyebrow inline-flex items-center gap-3 border border-cocoa-foreground/30 px-7 py-4 hover:border-brass hover:text-brass"
+            className="eyebrow inline-flex items-center gap-3 border border-white/35 px-7 py-4 text-white transition hover:border-white hover:bg-white hover:text-cocoa"
           >
             Chef’s Journal
           </Link>

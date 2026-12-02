@@ -217,7 +217,7 @@ export function RollingPinAiAgent({
                         key={link.to + link.label}
                         to={link.to}
                         onClick={() => setOpen(false)}
-                        className="border border-brass/50 bg-paper px-2.5 py-1 text-xs text-foreground transition hover:bg-brass hover:text-cocoa"
+                        className="border border-brand/50 bg-paper px-2.5 py-1 text-xs text-foreground transition hover:bg-brand hover:text-white"
                       >
                         {link.label}
                       </Link>
@@ -245,14 +245,14 @@ export function RollingPinAiAgent({
                         <button
                           type="button"
                           onClick={() => confirmProposal(m.id, true)}
-                          className="inline-flex items-center gap-1 bg-primary px-2.5 py-1.5 text-[0.65rem] uppercase tracking-wider text-primary-foreground hover:bg-brass hover:text-cocoa"
+                          className="inline-flex items-center gap-1 bg-primary px-2.5 py-1.5 text-[0.65rem] uppercase tracking-wider text-white transition hover:bg-brand"
                         >
                           <Check className="size-3" /> Apply & Publish
                         </button>
                         <button
                           type="button"
                           onClick={() => confirmProposal(m.id, false)}
-                          className="border border-brass px-2.5 py-1.5 text-[0.65rem] uppercase tracking-wider text-brass hover:bg-brass hover:text-cocoa"
+                          className="border border-brand px-2.5 py-1.5 text-[0.65rem] uppercase tracking-wider text-brand transition hover:bg-brand hover:text-white"
                         >
                           Save Draft
                         </button>
@@ -330,7 +330,7 @@ export function RollingPinAiAgent({
             <button
               type="submit"
               aria-label="Send message"
-              className="inline-flex size-9 items-center justify-center bg-primary text-primary-foreground transition hover:bg-brass hover:text-cocoa"
+              className="inline-flex size-9 items-center justify-center bg-primary text-white transition hover:bg-brand"
             >
               <Send className="size-4" />
             </button>

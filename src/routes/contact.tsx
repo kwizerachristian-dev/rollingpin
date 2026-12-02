@@ -132,7 +132,7 @@ function Contact() {
             </a>
             <a
               href={`mailto:${email}`}
-              className="eyebrow border border-brass px-6 py-3 text-brass hover:bg-brass hover:text-cocoa"
+              className="eyebrow border border-brand px-6 py-3 text-brand transition hover:bg-brand hover:text-white"
             >
               Email Chef Eric
             </a>
@@ -207,7 +207,7 @@ function Contact() {
                 <span className="eyebrow text-muted-foreground">Message</span>
                 <textarea required maxLength={3000} rows={5} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Tell us your preferred date, guest count, or question…" className="mt-2 w-full border hairline bg-background p-4 text-sm outline-none focus:border-brass" />
               </label>
-              <Button type="submit" disabled={sending} className="eyebrow h-auto w-full gap-2 bg-primary py-4 text-primary-foreground hover:bg-brass hover:text-cocoa">
+              <Button type="submit" disabled={sending} className="eyebrow h-auto w-full gap-2 bg-primary py-4 text-white transition hover:bg-brand">
                 <Send className="size-4" /> {sending ? "Sending…" : "Send Enquiry"}
               </Button>
             </form>

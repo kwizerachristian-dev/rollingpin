@@ -74,14 +74,14 @@ function Creations() {
               <Link
                 to="/recipes/$id"
                 params={{ id: opera.id }}
-                className="eyebrow inline-flex w-fit items-center gap-3 bg-brass px-7 py-4 text-cocoa hover:bg-cocoa-foreground"
+                className="eyebrow inline-flex w-fit items-center gap-3 bg-brand px-7 py-4 text-white transition hover:bg-brand-hover"
               >
                 Full recipe <ArrowRight className="size-4" />
               </Link>
               <Link
                 to="/shop/$slug"
                 params={{ slug: "blackberry-opera-cake" }}
-                className="eyebrow inline-flex w-fit items-center gap-3 border border-cocoa-foreground/30 px-7 py-4 hover:border-brass hover:text-brass"
+                className="eyebrow inline-flex w-fit items-center gap-3 border border-white/35 px-7 py-4 text-white transition hover:border-white hover:bg-white hover:text-cocoa"
               >
                 <ShoppingBag className="size-4" /> Order in Shop
               </Link>
@@ -108,14 +108,14 @@ function Creations() {
             <Link
               to="/recipes/$id"
               params={{ id: mousse.id }}
-              className="eyebrow inline-flex items-center gap-3 bg-primary px-7 py-4 text-primary-foreground hover:bg-brass hover:text-cocoa"
+              className="eyebrow inline-flex items-center gap-3 bg-primary px-7 py-4 text-white transition hover:bg-brand"
             >
               Full recipe <ArrowRight className="size-4" />
             </Link>
             <Link
               to="/shop/$slug"
               params={{ slug: "chocolate-mousse-cremeux" }}
-              className="eyebrow inline-flex items-center gap-3 border border-foreground/30 px-7 py-4 hover:border-brass hover:text-brass"
+              className="eyebrow inline-flex items-center gap-3 border border-foreground/30 px-7 py-4 transition hover:border-brand hover:text-brand"
             >
               <ShoppingBag className="size-4" /> Order Entremet
             </Link>

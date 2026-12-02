@@ -51,7 +51,7 @@ export function CustomSectionsRenderer({ sections }: { sections: PageSection[] }
                     {section.primaryCtaLabel && section.primaryCtaTo && (
                       <Link
                         to={section.primaryCtaTo}
-                        className="eyebrow inline-flex items-center gap-2 bg-brass px-6 py-3.5 text-cocoa transition hover:bg-cocoa-foreground"
+                        className="eyebrow inline-flex items-center gap-2 bg-brand px-6 py-3.5 text-white transition hover:bg-brand-hover"
                       >
                         {section.primaryCtaLabel} <ArrowRight className="size-4" />
                       </Link>

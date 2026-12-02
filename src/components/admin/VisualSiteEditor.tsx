@@ -270,7 +270,7 @@ export function VisualSiteEditor({ actorEmail }: { actorEmail: string }) {
               publish(actorEmail);
               toast.success("All visual edits published to the live website.");
             }}
-            className="eyebrow h-auto gap-2 bg-primary px-5 py-2.5 text-primary-foreground hover:bg-brass hover:text-cocoa"
+            className="eyebrow h-auto gap-2 bg-primary px-5 py-2.5 text-white transition hover:bg-brand"
           >
             <Check className="size-4" /> Publish Live
           </Button>
@@ -321,7 +321,7 @@ export function VisualSiteEditor({ actorEmail }: { actorEmail: string }) {
                   }}
                   className={cn(
                     "px-2.5 py-1 text-xs transition",
-                    selectedPage === p ? "bg-brass text-cocoa font-medium" : "hover:bg-paper",
+                    selectedPage === p ? "bg-brand text-white font-medium" : "hover:bg-paper",
                   )}
                 >
                   {PAGE_LABELS[p]}
@@ -372,7 +372,7 @@ export function VisualSiteEditor({ actorEmail }: { actorEmail: string }) {
                   <button
                     type="button"
                     onClick={addNewSection}
-                    className="eyebrow ml-2 inline-flex items-center gap-1 bg-brass px-3 py-1.5 text-[0.6rem] text-cocoa"
+                    className="eyebrow ml-2 inline-flex items-center gap-1 bg-brand px-3 py-1.5 text-[0.6rem] text-white"
                   >
                     <Plus className="size-3" /> Add Section
                   </button>
@@ -1000,7 +1000,7 @@ export function VisualSiteEditor({ actorEmail }: { actorEmail: string }) {
                             rollback(chk.id, "previous", actorEmail, true);
                             toast.success("Restored previous version & published.");
                           }}
-                          className="inline-flex items-center gap-1 border border-brass px-2.5 py-1 text-xs text-brass hover:bg-brass hover:text-cocoa"
+                          className="inline-flex items-center gap-1 border border-brand px-2.5 py-1 text-xs text-brand transition hover:bg-brand hover:text-white"
                         >
                           <RotateCcw className="size-3" /> Rollback
                         </button>

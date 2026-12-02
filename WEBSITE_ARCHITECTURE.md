@@ -3,7 +3,7 @@
 ## 1. Inspected Existing Foundation (Preserved)
 
 - **Framework & Build:** TanStack Start v1 (`@tanstack/react-start` 1.168, `@tanstack/react-router` 1.170), React 19, Vite 8, Nitro (Cloudflare target), Tailwind CSS v4 tokens in `src/styles.css`.
-- **Brand Identity & Design Tokens:** Warm parchment (`--background`), paper (`--paper`), dark cocoa (`--cocoa`), antique brass (`--brass`), Cormorant Garamond (`--font-display`), Hanken Grotesk (`--font-sans`), and the bundled `BakeryLogo` (`src/assets/branding/rolling-pin-logo.png`).
+- **Brand Identity, Design Tokens & Motion:** Brand Red (`--brand`: `#B81D24`, `--brand-foreground`: `#FFFFFF`), luminous White (`--background`: `#FFFFFF`, `--paper`: `#F7F5F3`), and Obsidian Black & neutrals (`--cocoa`: `#0E0C0C`, `--foreground`: `#121010`), paired with `Cormorant Garamond` display serif, `Hanken Grotesk` UI sans, tabular numerals, the bundled `BakeryLogo` (surface-aware contrast frame on dark bands), and GSAP (`gsap` + `ScrollTrigger`) motion helpers in `src/lib/motion.ts` honoring `prefers-reduced-motion`.
 - **Master Recipe Book Content:** `src/data/book.json` + `src/data/book.ts` exposing 44 verbatim recipes, 12 chapters, search, dietary tags, gallery metadata, and 14 bundled local photographs (`src/assets/book/image3.jpg`–`image16.jpg`).
 - **Backend & Database (Lovable Cloud / Supabase):**
   - Project `zyslvgshibhcsatpcrtg` with live tables: `profiles`, `user_roles` (`app_role`: `'admin' | 'customer'`), `products`, `menu_items`, `contact_enquiries`, `orders`, `order_items`.

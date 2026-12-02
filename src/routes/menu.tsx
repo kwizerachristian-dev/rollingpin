@@ -141,27 +141,35 @@ function MenuPage() {
       <PageHero
         eyebrow={hero?.eyebrow ?? "Restaurant & Café Menu"}
         title={<>{hero?.heading ?? "From the bakery to the table."}</>}
+        meta={
+          <div className="space-y-1">
+            <p className="eyebrow text-brand">Dine-In &amp; Takeaway</p>
+            <p className="font-display text-2xl tabular-nums text-foreground">
+              {MENU_CATEGORIES.length} Courses · Prepared Fresh Daily
+            </p>
+          </div>
+        }
       >
         {hero?.body ??
           "Breakfast, starters, main courses, bakery specials, plated desserts, and hot & cold beverages—available for dine-in or takeaway."}
       </PageHero>
 
       {/* Daily Specials & Quick Controls */}
-      <section className="mx-auto max-w-7xl px-5 pb-12 md:px-10">
+      <section className="mx-auto max-w-7xl px-5 pb-12 pt-8 md:px-10">
         <div className="flex flex-wrap items-center justify-between gap-4 border-y hairline py-4">
           <div className="flex items-center gap-2 text-sm">
-            <UtensilsCrossed className="size-4 text-brass" />
-            <span className="eyebrow text-brass">Dine-In & Takeaway</span>
+            <UtensilsCrossed className="size-4 text-brand" />
+            <span className="eyebrow text-brand">Dine-In &amp; Takeaway</span>
             <span className="hidden text-muted-foreground sm:inline">· Prepared fresh to order</span>
           </div>
           <div className="flex flex-wrap gap-3">
-            <a href="#reserve-table" className="eyebrow border hairline px-4 py-2.5 hover:border-brass">
+            <a href="#reserve-table" className="eyebrow border hairline px-4 py-2.5 transition hover:border-brand hover:text-brand">
               Reserve a Table
             </a>
             <Button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="eyebrow h-auto gap-2 bg-primary px-5 py-2.5 text-primary-foreground hover:bg-brass hover:text-cocoa"
+              className="eyebrow h-auto gap-2 bg-primary px-5 py-2.5 text-white transition hover:bg-brand"
             >
               <ShoppingBag className="size-4" /> Takeaway Basket · {cart.count}
             </Button>
@@ -178,7 +186,7 @@ function MenuPage() {
               aria-pressed={selectedCat === cat}
               className={cn(
                 "eyebrow shrink-0 border px-4 py-2 transition",
-                selectedCat === cat ? "border-primary bg-primary text-primary-foreground" : "hover:border-brass",
+                selectedCat === cat ? "border-brand bg-brand text-white" : "hover:border-brand hover:text-brand",
               )}
             >
               {cat}
@@ -226,7 +234,7 @@ function MenuPage() {
                           );
                           toast.success(`${special.name} added for takeaway.`);
                         }}
-                        className="eyebrow inline-flex items-center gap-1 border border-brass px-3 py-1.5 text-[0.62rem] text-brass hover:bg-brass hover:text-cocoa"
+                        className="eyebrow inline-flex items-center gap-1 border border-brass px-3 py-1.5 text-[0.62rem] text-brass transition hover:border-brand hover:bg-brand hover:text-white"
                       >
                         <Plus className="size-3" /> Takeaway
                       </button>
@@ -297,7 +305,7 @@ function MenuPage() {
                               );
                               toast.success(`${item.name} added to takeaway basket.`);
                             }}
-                            className="eyebrow ml-auto inline-flex items-center gap-1 border border-brass/60 px-3 py-1 text-[0.6rem] text-brass hover:bg-brass hover:text-cocoa"
+                            className="eyebrow ml-auto inline-flex items-center gap-1 border border-brand/60 px-3 py-1 text-[0.6rem] text-brand transition hover:border-brand hover:bg-brand hover:text-white"
                           >
                             <Plus className="size-3" /> Add takeaway
                           </button>
@@ -392,7 +400,7 @@ function MenuPage() {
                   <span className="eyebrow text-muted-foreground">Special requests</span>
                   <input value={resNotes} onChange={(e) => setResNotes(e.target.value)} placeholder="Dietary allergies, occasion…" className="mt-1 w-full border hairline bg-background px-3 py-2 text-sm outline-none focus:border-brass" />
                 </label>
-                <Button type="submit" disabled={reserving} className="eyebrow h-auto w-full gap-2 bg-primary py-3.5 text-primary-foreground hover:bg-brass hover:text-cocoa">
+                <Button type="submit" disabled={reserving} className="eyebrow h-auto w-full gap-2 bg-primary py-3.5 text-white transition hover:bg-brand">
                   <Calendar className="size-4" /> {reserving ? "Sending request…" : "Request Table Reservation"}
                 </Button>
               </form>

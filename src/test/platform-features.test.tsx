@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { BakeryLogo } from "@/components/site/BakeryLogo";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { applySiteMutation, rollbackSiteCheckpoint } from "@/hooks/use-site-config";
 import { processAiMessage } from "@/lib/ai-agent-engine";
@@ -19,6 +20,7 @@ import {
   MENU_CATEGORIES,
   SHOP_CATEGORIES,
 } from "@/lib/catalog";
+import { ensureGsap, prefersReducedMotion } from "@/lib/motion";
 import { createDefaultSiteDocument } from "@/lib/site-config";
 import { routeTree } from "@/routeTree.gen";
 
@@ -220,5 +222,20 @@ describe("Platform navigation, routes, commerce, and AI governance", () => {
     expect(chk2.nextState.business.brandName).toBe("Temp Name");
     const rolledBack = rollbackSiteCheckpoint(chk2.id, "previous", "admin@therollingpin.rw", true);
     expect(rolledBack).toBe(true);
+  });
+
+  it("frames BakeryLogo for light and dark surfaces and registers GSAP safely", () => {
+    const { container } = render(
+      <div>
+        <BakeryLogo surface="light" />
+        <BakeryLogo surface="dark" />
+      </div>,
+    );
+    const wrappers = container.querySelectorAll("span");
+    expect(wrappers[0]?.className).not.toContain("bg-white/95");
+    expect(wrappers[1]?.className).toContain("bg-white/95");
+
+    expect(typeof prefersReducedMotion()).toBe("boolean");
+    expect(ensureGsap()).toBe(true);
   });
 });

@@ -258,7 +258,10 @@ export function SiteHeader() {
               setChefMenuOpen(false);
             }}
           >
-            <BakeryLogo className="h-14 w-[74px] md:h-20 md:w-[104px]" />
+            <BakeryLogo
+              surface={onDark ? "dark" : "light"}
+              className="h-12 w-[64px] md:h-16 md:w-[86px]"
+            />
           </Link>
 
           <nav aria-label="Main" className="hidden lg:block">
@@ -315,7 +318,7 @@ export function SiteHeader() {
                   <div
                     role="menu"
                     aria-label="Head Chef submenu"
-                    className="absolute left-0 top-full z-[60] mt-2 w-72 border hairline bg-card/95 p-2 text-card-foreground shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-1 duration-200"
+                    className="absolute left-0 top-full z-[60] mt-2 w-72 border border-t-2 border-t-brand hairline bg-card/98 p-2 text-card-foreground shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-1 duration-200"
                   >
                     {headChefSubItems.map((item, idx) => (
                       <Link
@@ -355,8 +358,8 @@ export function SiteHeader() {
                   className={cn(
                     "eyebrow inline-flex items-center gap-2 border px-4 py-2 transition-colors",
                     onDark
-                      ? "border-cocoa-foreground/40 text-cocoa-foreground hover:border-brass hover:bg-brass hover:text-cocoa"
-                      : "border-foreground/30 text-foreground hover:border-brass hover:bg-brass hover:text-cocoa",
+                      ? "border-white/45 text-white hover:border-brand hover:bg-brand hover:text-white"
+                      : "border-foreground/30 text-foreground hover:border-brand hover:bg-brand hover:text-white",
                   )}
                 >
                   {user && <User className="size-3.5" />}

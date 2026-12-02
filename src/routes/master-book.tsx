@@ -43,20 +43,20 @@ function MasterBookGallery() {
           "Discover the 2026 edition, its twelve chapters, original photography, and the full page-by-page reading experience."}
       </PageHero>
 
-      <section className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 md:grid-cols-2 md:px-10 md:pb-28">
+      <section className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-12 md:grid-cols-2 md:px-10 md:pb-28">
         <Reveal variant="img-reveal" className="relative aspect-[4/3] overflow-hidden bg-cocoa">
           <img
             src={coverImg.src}
             alt={doc.masterBook.coverCaption || "Chef Eric's Master Recipe Book cover"}
             className="h-full w-full object-cover"
           />
-          <div className="absolute inset-x-0 bottom-0 bg-cocoa/85 p-6 text-cocoa-foreground backdrop-blur-sm">
+          <div className="absolute inset-x-0 bottom-0 border-t border-brand/60 bg-black/85 p-6 text-cocoa-foreground backdrop-blur-sm">
             <p className="eyebrow text-brass">{doc.masterBook.editionYear} Edition</p>
             <p className="mt-2 font-display text-3xl">{doc.masterBook.editionTitle}</p>
           </div>
         </Reveal>
         <Reveal>
-          <p className="eyebrow text-brass">The collection</p>
+          <p className="eyebrow editorial-rule text-brand">The collection</p>
           <h2 className="mt-4 text-5xl md:text-6xl">
             {recipes.length + doc.customRecipes.length} recipes. {categories.length} chapters.
           </h2>
@@ -66,27 +66,27 @@ function MasterBookGallery() {
           <dl className="mt-8 grid grid-cols-3 gap-4 border-t hairline pt-6">
             <div>
               <dt className="eyebrow text-muted-foreground">Edition</dt>
-              <dd className="mt-2 font-display text-4xl">{doc.masterBook.editionYear}</dd>
+              <dd className="mt-2 font-display text-4xl tabular-nums">{doc.masterBook.editionYear}</dd>
             </div>
             <div>
               <dt className="eyebrow text-muted-foreground">Recipes</dt>
-              <dd className="mt-2 font-display text-4xl">{recipes.length + doc.customRecipes.length}</dd>
+              <dd className="mt-2 font-display text-4xl tabular-nums">{recipes.length + doc.customRecipes.length}</dd>
             </div>
             <div>
               <dt className="eyebrow text-muted-foreground">Photographs</dt>
-              <dd className="mt-2 font-display text-4xl">{doc.mediaLibrary.length}</dd>
+              <dd className="mt-2 font-display text-4xl tabular-nums">{doc.mediaLibrary.length}</dd>
             </div>
           </dl>
           <div className="mt-10 flex flex-wrap gap-3">
             <Link
               to="/book"
-              className="eyebrow inline-flex items-center gap-3 bg-primary px-7 py-4 text-primary-foreground hover:bg-brass hover:text-cocoa"
+              className="eyebrow inline-flex items-center gap-3 bg-primary px-7 py-4 text-white transition hover:bg-brand"
             >
               <BookOpen className="size-4" /> Open the reader
             </Link>
             <Link
               to="/gallery"
-              className="eyebrow inline-flex items-center gap-3 border border-foreground/30 px-7 py-4 hover:border-brass hover:text-brass"
+              className="eyebrow inline-flex items-center gap-3 border border-foreground/30 px-7 py-4 transition hover:border-brand hover:text-brand"
             >
               <Images className="size-4" /> Photo gallery
             </Link>

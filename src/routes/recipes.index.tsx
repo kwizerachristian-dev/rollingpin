@@ -205,7 +205,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       aria-pressed={active}
       className={cn(
         "eyebrow shrink-0 border px-4 py-2 transition",
-        active ? "border-primary bg-primary text-primary-foreground" : "hover:border-brass",
+        active ? "border-brand bg-brand text-white" : "hover:border-brand hover:text-brand",
       )}
     >
       {children}

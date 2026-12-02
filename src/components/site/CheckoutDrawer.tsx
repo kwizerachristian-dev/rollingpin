@@ -243,7 +243,7 @@ export function CheckoutDrawer({
                   void navigator.clipboard?.writeText(receipt.summaryText);
                   toast.success("APOMA / ChatCash order summary copied.");
                 }}
-                className="eyebrow flex w-full items-center justify-center gap-2 border border-brass px-6 py-3.5 text-brass hover:bg-brass hover:text-cocoa"
+                className="eyebrow flex w-full items-center justify-center gap-2 border border-brand px-6 py-3.5 text-brand transition hover:bg-brand hover:text-white"
               >
                 <Sparkles className="size-4" /> Copy for APOMA / ChatCash (@{doc.business.apomaHandle})
               </button>
@@ -493,7 +493,7 @@ export function CheckoutDrawer({
               <Button
                 type="submit"
                 disabled={cart.lines.length === 0 || ordering || authLoading}
-                className="eyebrow mt-4 h-auto w-full bg-primary py-4 text-primary-foreground hover:bg-brass hover:text-cocoa"
+                className="eyebrow mt-4 h-auto w-full bg-primary py-4 text-white transition hover:bg-brand"
               >
                 {ordering ? "Confirming order…" : "Confirm & Place Order"}
               </Button>

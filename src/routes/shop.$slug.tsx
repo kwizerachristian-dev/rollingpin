@@ -122,7 +122,7 @@ function ProductDetailPage() {
                     onClick={() => setSizeIdx(idx)}
                     className={cn(
                       "flex items-center justify-between border px-4 py-3 text-left text-sm transition",
-                      sizeIdx === idx ? "border-primary bg-primary text-primary-foreground" : "hover:border-brass",
+                      sizeIdx === idx ? "border-brand bg-brand text-white" : "hover:border-brand",
                     )}
                   >
                     <span>{size.label}</span>
@@ -147,7 +147,7 @@ function ProductDetailPage() {
                     onClick={() => setFlavour(f)}
                     className={cn(
                       "inline-flex items-center gap-1.5 border px-4 py-2 text-xs transition",
-                      flavour === f ? "border-brass bg-brass text-cocoa" : "hover:border-brass",
+                      flavour === f ? "border-brand bg-brand text-white" : "hover:border-brand hover:text-brand",
                     )}
                   >
                     {flavour === f && <Check className="size-3.5" />}
@@ -168,7 +168,7 @@ function ProductDetailPage() {
                     onClick={() => setToppingIdx(idx)}
                     className={cn(
                       "border px-4 py-2 text-xs transition",
-                      toppingIdx === idx ? "border-primary bg-primary text-primary-foreground" : "hover:border-brass",
+                      toppingIdx === idx ? "border-brand bg-brand text-white" : "hover:border-brand",
                     )}
                   >
                     {t.label} {t.priceDeltaRwf > 0 ? `(+${formatRwf(t.priceDeltaRwf)})` : ""}
@@ -212,7 +212,7 @@ function ProductDetailPage() {
               <Button
                 type="button"
                 onClick={addToBasket}
-                className="eyebrow h-auto flex-1 gap-2 bg-primary px-8 py-4 text-primary-foreground hover:bg-brass hover:text-cocoa"
+                className="eyebrow h-auto flex-1 gap-2 bg-primary px-8 py-4 text-white transition hover:bg-brand"
               >
                 <Plus className="size-4" /> Add to Basket · {formatRwf(unitPrice * quantity)}
               </Button>

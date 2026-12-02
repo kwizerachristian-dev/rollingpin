@@ -16,7 +16,7 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 md:grid-cols-[1.4fr_1fr] md:px-10">
         <div>
           <Link to="/" aria-label="The Rolling Pin Bakery — Home" className="inline-flex">
-            <BakeryLogo className="h-32 w-[166px]" />
+            <BakeryLogo surface="dark" className="h-28 w-[148px]" />
           </Link>
           <p className="mt-5 font-display text-4xl md:text-5xl">{business.brandName}</p>
           <div className="mt-6 space-y-1 text-cocoa-foreground/75">

@@ -61,7 +61,7 @@ function BlogPage() {
           </div>
         )}
         <div className="mt-16 flex flex-wrap justify-center gap-4 border-t hairline pt-10">
-          <Link to="/recipes" className="eyebrow inline-flex items-center gap-2 bg-primary px-6 py-3.5 text-primary-foreground hover:bg-brass hover:text-cocoa">
+          <Link to="/recipes" className="eyebrow inline-flex items-center gap-2 bg-primary px-6 py-3.5 text-white transition hover:bg-brand">
             Explore 44 Recipes <ArrowRight className="size-4" />
           </Link>
           <Link to="/shop" className="eyebrow inline-flex items-center gap-2 border border-foreground/30 px-6 py-3.5 hover:border-brass hover:text-brass">

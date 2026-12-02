@@ -78,7 +78,7 @@ function BookMode() {
         <div className="no-print mt-8 flex items-center justify-between">
           <button disabled={page === 0} onClick={() => go(page - 1)} className="eyebrow inline-flex items-center gap-2 px-4 py-3 disabled:opacity-30 hover:text-brass"><ArrowLeft className="size-4" /> Previous</button>
           <span className="hidden text-xs text-muted-foreground md:block">Use ← → keys to turn pages</span>
-          <button disabled={page === TOTAL - 1} onClick={() => go(page + 1)} className="eyebrow inline-flex items-center gap-2 bg-primary px-5 py-3 text-primary-foreground disabled:opacity-30 hover:bg-brass hover:text-cocoa">Next <ArrowRight className="size-4" /></button>
+          <button disabled={page === TOTAL - 1} onClick={() => go(page + 1)} className="eyebrow inline-flex items-center gap-2 bg-primary px-5 py-3 text-white transition disabled:opacity-30 hover:bg-brand">Next <ArrowRight className="size-4" /></button>
         </div>
       </div>
 
@@ -137,7 +137,7 @@ function Cover({ onOpen }: { onOpen: () => void }) {
         <p className="mt-14 eyebrow text-brass">Signature creation</p>
         <p className="mt-2 font-display text-2xl">Blackberry Opera Cake</p>
         <p className="mt-6 font-display italic text-cocoa-foreground/70">Crafted with passion • Professional pastry standards</p>
-        <button onClick={onOpen} className="no-print eyebrow mt-10 border border-brass px-6 py-3 text-brass hover:bg-brass hover:text-cocoa">Open the book</button>
+        <button onClick={onOpen} className="no-print eyebrow mt-10 border border-brass px-6 py-3 text-brass transition hover:border-brand hover:bg-brand hover:text-white">Open the book</button>
       </div>
       <div className="aspect-[3/4] md:aspect-auto"><img src={img.src} alt="Blackberry Opera Cake" className="h-full w-full object-cover" /></div>
     </>

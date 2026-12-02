@@ -98,12 +98,20 @@ function ShopPage() {
       <PageHero
         eyebrow={hero?.eyebrow ?? "Bakery shop"}
         title={<>{hero?.heading ?? "Fresh from Chef Eric's kitchen."}</>}
+        meta={
+          <div className="space-y-1">
+            <p className="eyebrow text-brand">Artisan Patisserie</p>
+            <p className="font-display text-2xl tabular-nums text-foreground">
+              {products.length} Creations · Custom Cakes Available
+            </p>
+          </div>
+        }
       >
         {hero?.body ??
           "Browse celebration cakes, artisan breads, viennoiserie, cookies, savoury bakes, seasonal specials, and bespoke custom cake commissions."}
       </PageHero>
 
-      <section className="mx-auto max-w-7xl px-5 pb-24 md:px-10 md:pb-32">
+      <section className="mx-auto max-w-7xl px-5 pb-24 pt-8 md:px-10 md:pb-32">
         {activePromo && (
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border border-brass/50 bg-paper px-6 py-4">
             <div className="flex items-center gap-3">
@@ -147,14 +155,14 @@ function ShopPage() {
               type="button"
               variant="outline"
               onClick={() => setCustomOpen((o) => !o)}
-              className="eyebrow h-auto gap-2 border-brass px-5 py-3 text-brass hover:bg-brass hover:text-cocoa"
+              className="eyebrow h-auto gap-2 border-brand px-5 py-3 text-brand transition hover:bg-brand hover:text-white"
             >
               <Cake className="size-4" /> Custom Cake
             </Button>
             <Button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="eyebrow h-auto gap-3 bg-primary px-6 py-3 text-primary-foreground hover:bg-brass hover:text-cocoa"
+              className="eyebrow h-auto gap-3 bg-primary px-6 py-3 text-white transition hover:bg-brand"
             >
               <ShoppingBag className="size-4" /> Basket · {cart.count}
             </Button>
@@ -170,7 +178,7 @@ function ShopPage() {
               aria-pressed={category === item}
               className={cn(
                 "eyebrow shrink-0 border px-4 py-2 transition",
-                category === item ? "border-primary bg-primary text-primary-foreground" : "hover:border-brass",
+                category === item ? "border-brand bg-brand text-white" : "hover:border-brand hover:text-brand",
               )}
             >
               {item}
@@ -248,30 +256,30 @@ function ProductCard({
             <Monogram text={product.name} number={String(index + 1).padStart(2, "0")} />
           )}
           {product.featured && (
-            <span className="eyebrow absolute left-3 top-3 bg-cocoa/85 px-3 py-1 text-[0.6rem] text-brass backdrop-blur-sm">
+            <span className="eyebrow absolute left-3 top-3 bg-brand px-3 py-1 text-[0.6rem] text-white">
               Chef’s Pick
             </span>
           )}
         </div>
-        <p className="eyebrow mt-5 text-brass">{product.canonicalCategory}</p>
-        <h2 className="mt-2 text-2xl transition-colors group-hover:text-brass md:text-3xl">{product.name}</h2>
+        <p className="eyebrow mt-5 text-brand">{product.canonicalCategory}</p>
+        <h2 className="mt-2 text-2xl transition-colors group-hover:text-brand md:text-3xl">{product.name}</h2>
       </Link>
       <p className="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">{product.description}</p>
       <p className="mt-2 text-xs text-muted-foreground">{product.leadTime} · {product.sizes.length} sizes</p>
       <div className="mt-4 flex items-center justify-between gap-2 border-t hairline pt-4">
-        <span className="font-display text-2xl">{formatRwf(product.price_rwf)}</span>
+        <span className="font-display text-2xl tabular-nums">{formatRwf(product.price_rwf)}</span>
         <div className="flex items-center gap-2">
           <Link
             to="/shop/$slug"
             params={{ slug: product.slug }}
-            className="eyebrow border hairline px-3 py-2 text-[0.62rem] hover:border-brass"
+            className="eyebrow border hairline px-3 py-2 text-[0.62rem] transition hover:border-brand hover:text-brand"
           >
             Options
           </Link>
           <button
             type="button"
             onClick={onAdd}
-            className="eyebrow inline-flex items-center gap-1.5 border border-brass px-3.5 py-2 text-brass transition hover:bg-brass hover:text-cocoa"
+            className="eyebrow inline-flex items-center gap-1.5 border border-brand px-3.5 py-2 text-brand transition hover:bg-brand hover:text-white"
           >
             <Plus className="size-3.5" /> Add
           </button>
@@ -476,7 +484,7 @@ function CustomCakeBuilder({ onClose }: { onClose: () => void }) {
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Colours, florals, gluten-free/eggless notes, delivery timing…" className="mt-2 w-full border hairline bg-card p-4 text-sm outline-none focus:border-brass" />
           </label>
           <div className="md:col-span-2 flex justify-end">
-            <Button type="submit" disabled={submitting} className="eyebrow h-auto bg-primary px-8 py-4 text-primary-foreground hover:bg-brass hover:text-cocoa">
+            <Button type="submit" disabled={submitting} className="eyebrow h-auto bg-primary px-8 py-4 text-white transition hover:bg-brand">
               {submitting ? "Sending brief…" : "Submit Custom Cake Brief"}
             </Button>
           </div>

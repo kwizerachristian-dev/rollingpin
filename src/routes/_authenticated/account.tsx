@@ -84,7 +84,7 @@ function AccountPage() {
           {data.isAdmin && (
             <Link
               to="/admin"
-              className="eyebrow inline-flex items-center gap-1.5 border border-brass bg-brass/15 px-3 py-1 text-brass hover:bg-brass hover:text-cocoa"
+              className="eyebrow inline-flex items-center gap-1.5 border border-brand bg-brand/10 px-3 py-1 text-brand transition hover:bg-brand hover:text-white"
             >
               <ShieldCheck className="size-3.5" /> Open Admin Dashboard
             </Link>
@@ -170,7 +170,7 @@ function AccountPage() {
                 />
               </label>
 
-              <Button disabled={saving} className="eyebrow h-auto w-full bg-primary py-3.5 text-primary-foreground hover:bg-brass hover:text-cocoa">
+              <Button disabled={saving} className="eyebrow h-auto w-full bg-primary py-3.5 text-white transition hover:bg-brand">
                 {saving ? "Saving…" : "Save Profile & Address"}
               </Button>
             </form>
