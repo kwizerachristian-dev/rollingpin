@@ -12,22 +12,25 @@ export function PageHero({
   children?: ReactNode;
 }) {
   return (
-    <section className="relative overflow-hidden border-b hairline bg-background">
-      <div className="mx-auto max-w-7xl px-5 pb-12 pt-32 md:px-10 md:pb-16 md:pt-44">
+    <section className="relative overflow-hidden border-b border-border bg-cream/65">
+      <div className="mx-auto max-w-7xl px-5 pb-12 pt-28 md:px-10 md:pb-14 md:pt-36">
         <div className="grid items-end gap-8 lg:grid-cols-[1fr_auto]">
           <div>
-            <p className="eyebrow editorial-rule text-brand animate-hero-in">{eyebrow}</p>
-            <h1 className="mt-5 max-w-4xl text-5xl leading-[0.94] sm:text-6xl md:text-8xl animate-hero-in [animation-delay:110ms]">
+            <div className="flex items-center gap-3 animate-hero-in">
+              <span className="h-0.5 w-8 bg-gold" />
+              <p className="eyebrow text-burgundy">{eyebrow}</p>
+            </div>
+            <h1 className="mt-4 max-w-4xl font-display text-4xl leading-[0.98] text-[#281A17] sm:text-6xl md:text-7xl animate-hero-in [animation-delay:90ms]">
               {title}
             </h1>
             {children && (
-              <div className="mt-7 max-w-2xl text-lg leading-relaxed text-muted-foreground animate-hero-in [animation-delay:210ms]">
+              <div className="mt-5 max-w-2xl text-base leading-relaxed text-[#74645B] sm:text-lg animate-hero-in [animation-delay:170ms]">
                 {children}
               </div>
             )}
           </div>
           {meta && (
-            <div className="border-l-2 border-brand pl-5 text-sm text-muted-foreground animate-hero-in [animation-delay:280ms]">
+            <div className="border-l-2 border-gold pl-5 text-sm text-[#74645B] animate-hero-in [animation-delay:220ms]">
               {meta}
             </div>
           )}

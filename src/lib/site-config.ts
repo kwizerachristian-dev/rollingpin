@@ -1,3 +1,4 @@
+import { bakeryPhotos } from "@/assets/bakery";
 import { photos } from "@/data/book";
 import { EMAIL, HOURS_DEFAULT, LOCATION_DEFAULT, PHONE, PHONE_DISPLAY, WHATSAPP_URL } from "@/lib/contact";
 
@@ -9,7 +10,8 @@ export type PageKey =
   | "creations"
   | "recipes"
   | "master-book"
-  | "contact";
+  | "contact"
+  | "about";
 
 export type SectionLayout =
   | "hero"
@@ -54,6 +56,8 @@ export interface BusinessConfig {
   openingHours: Array<{ days: string; hours: string }>;
   instagramHandle: string;
   facebookUrl: string;
+  googleMapsUrl?: string | undefined;
+  deliveryFeeRwf?: number | undefined;
   footerNote: string;
   apomaHandle: string;
   paymentMethods: string[];
@@ -171,6 +175,7 @@ export interface SiteDocument {
   mediaLibrary: MediaAsset[];
   deliveries: DeliveryRecord[];
   staffMembers: StaffMember[];
+  translationOverrides?: Record<string, Record<string, string>> | undefined;
   operationalSettings: {
     requireOrderConfirmationEmail: boolean;
     whatsappNotifications: boolean;
@@ -213,6 +218,7 @@ export const PAGE_LABELS: Record<PageKey, string> = {
   recipes: "Recipes",
   "master-book": "Master Book Gallery",
   contact: "Contact",
+  about: "Our Story",
 };
 
 export function resolveSiteImage(imageKey?: string | null, imageUrl?: string | null): { src: string; caption: string } | undefined {
@@ -220,6 +226,8 @@ export function resolveSiteImage(imageKey?: string | null, imageUrl?: string | n
     return { src: imageUrl, caption: "" };
   }
   if (!imageKey) return undefined;
+  const fromBakery = Object.values(bakeryPhotos).find((p) => p.key === imageKey);
+  if (fromBakery) return { src: fromBakery.src, caption: fromBakery.caption };
   const found = Object.values(photos).find((p) => p.key === imageKey);
   return found ? { src: found.src, caption: found.caption } : undefined;
 }
@@ -239,7 +247,9 @@ export function createDefaultSiteDocument(): SiteDocument {
       openingHours: HOURS_DEFAULT.map((item) => ({ ...item })),
       instagramHandle: "@therollingpin.rw",
       facebookUrl: "https://therollingpin.rw",
-      footerNote: "© 2026 The Rolling Pin Bakery · Craft Bakery, Restaurant & Master Recipe Book",
+      googleMapsUrl: "https://maps.google.com/?q=The+Rolling+Pin+Bakery+Kigali+Rwanda",
+      deliveryFeeRwf: 2500,
+      footerNote: "© 2026 The Rolling Pin Bakery · Craft Bakery & Pâtisserie",
       apomaHandle: "therollingpin-rw",
       paymentMethods: ["MTN Mobile Money", "Airtel Money", "Card (Visa / Mastercard)", "APOMA / ChatCash", "Pay on Pickup"],
       navigationLabels: {
@@ -477,10 +487,23 @@ export function createDefaultSiteDocument(): SiteDocument {
         {
           id: "contact-hero",
           label: "Contact Page Header",
-          eyebrow: "Contact & Reservations",
-          heading: "Chef Eric at The Rolling Pin Bakery.",
-          body: "Reach the bakery for custom cake consultations, restaurant table bookings, catering, or press enquiries.",
+          eyebrow: "Contact & Customer Care",
+          heading: "Write to The Rolling Pin Bakery.",
+          body: "Reach our bakery concierge for custom cake consultations, catering, wholesale orders, or feedback.",
           imageKey: "teamGlazing",
+          layout: "hero",
+          visible: true,
+          order: 1,
+        },
+      ],
+      about: [
+        {
+          id: "about-hero",
+          label: "Our Story Header",
+          eyebrow: "Our Story",
+          heading: "The Art of Fine Baking in Kigali.",
+          body: "From morning sourdough and flaky croissants to celebratory tiered cakes crafted with passion, purpose, and quality ingredients.",
+          imageKey: "team",
           layout: "hero",
           visible: true,
           order: 1,
@@ -517,37 +540,37 @@ export function createDefaultSiteDocument(): SiteDocument {
       {
         id: "post-blackberry-opera",
         slug: "inside-the-blackberry-opera-cake",
-        title: "Inside the Blackberry Opera Cake: Balancing Acidity & Ganache",
-        excerpt: "How Chef Eric structures almond joconde, blackberry reduction, and dark chocolate glaze for crisp 25-piece service cuts.",
-        body: "At The Rolling Pin Bakery, the Blackberry Opera Cake begins with exact sponge aeration and a vibrant blackberry syrup that cuts cleanly through dark couverture ganache. Resting the assembled layers overnight under light compression ensures razor-sharp architectural slices.",
-        category: "Chef Eric Publications",
-        coverKey: "operaProduction",
-        author: "Chef Eric",
+        title: "Inside the Blackberry Opera Cake: Precision Layers & Glaze",
+        excerpt: "How our patisserie balances almond joconde sponge, blackberry reduction, and dark couverture ganache.",
+        body: "At The Rolling Pin Bakery, every signature celebration cake begins with exact sponge aeration, bright fruit acidity, and tempered dark chocolate glaze.\n\nResting the assembled opera layers overnight under balanced weight yields clean architectural cuts for weddings, anniversaries, and executive receptions.\n\nPair with espresso or fresh orchard berries for an unforgettable centerpiece.",
+        category: "Cakes & Celebrations",
+        coverKey: "subBirthdayCake",
+        author: "Chef Eric Murangwa",
         status: "published",
         publishedAt: "2026-11-18T09:00:00Z",
       },
       {
         id: "post-morning-viennoiserie",
         slug: "lamination-and-morning-bake-rhythm",
-        title: "Lamination & the 4:30 AM Bake Rhythm",
-        excerpt: "Why butter temperature, slow proofing, and gentle steam shape every croissant and braided milk loaf.",
-        body: "True viennoiserie cannot be rushed. Our pastry team laminates butter blocks at controlled bench temperatures before giving each tray a calm, humid proof so honeycomb crumb structure shines at morning service.",
-        category: "Culinary Stories",
-        coverKey: "viennoiserie",
-        author: "The Rolling Pin Pastry Team",
+        title: "Cultured Butter Lamination & Our 4:30 AM Bake Rhythm",
+        excerpt: "Why temperature control, patient proofing, and stone-hearth steam define our croissants and artisan loaves.",
+        body: "True viennoiserie cannot be rushed. Before dawn, our bakers fold chilled butter sheets into cold-fermented dough so every croissant bakes into dozens of crisp honeycombed layers.\n\nAlongside our viennoiserie racks, white milk loaves, multiseed brown bread, and whole-wheat boules enter the deck oven so customers wake up to warm crusts across Kigali.",
+        category: "Bread & Pastry",
+        coverKey: "collectionBreads",
+        author: "The Rolling Pin Bakery Team",
         status: "published",
         publishedAt: "2026-11-24T08:00:00Z",
       },
       {
-        id: "post-festive-menu-draft",
-        slug: "seasonal-mango-and-passionfruit-tasting",
-        title: "Seasonal Tropical Fruit Tasting Notes",
-        excerpt: "Previewing upcoming seasonal tarts and sorbets crafted from Rwandan orchard harvests.",
-        body: "Draft notes on balancing fresh mango purée with passionfruit acidity across our upcoming seasonal dessert menu.",
-        category: "Seasonal Notes",
-        coverKey: "pavlovaClose",
-        author: "Chef Eric",
-        status: "draft",
+        id: "post-vanilla-sable-guide",
+        slug: "perfecting-crisp-butter-sables-and-cupcakes",
+        title: "Five Baking Tips for Melt-in-the-Mouth Sablés & Cupcakes",
+        excerpt: "Temperature, flour sifting, and creaming ratios from our pastry kitchen for home and studio bakers.",
+        body: "Great biscuits and cupcakes depend on patient creaming rather than over-mixing. Keep salted cultured butter pliable at cool room temperature, sift dry ingredients twice, and chill your sablé dough before rolling.\n\nLook for golden edges—never overbake—to preserve a tender crumb with delicate vanilla aroma.",
+        category: "Baking Tips",
+        coverKey: "collectionPastries",
+        author: "Chef Eric Murangwa",
+        status: "published",
         publishedAt: "2026-12-01T10:00:00Z",
       },
     ],
@@ -575,15 +598,26 @@ export function createDefaultSiteDocument(): SiteDocument {
         bannerText: "Book custom celebration cakes 48 hours ahead for Kigali delivery or pickup",
       },
     ],
-    mediaLibrary: Object.values(photos).map((photo) => ({
-      id: `book-${photo.key}`,
-      name: photo.key,
-      url: photo.src,
-      caption: photo.caption,
-      alt: photo.caption,
-      source: "book" as const,
-      createdAt: "2026-01-01T00:00:00Z",
-    })),
+    mediaLibrary: [
+      ...Object.values(bakeryPhotos).map((photo) => ({
+        id: `bakery-${photo.key}`,
+        name: photo.key,
+        url: photo.src,
+        caption: photo.caption,
+        alt: photo.caption,
+        source: "book" as const,
+        createdAt: "2026-01-01T00:00:00Z",
+      })),
+      ...Object.values(photos).map((photo) => ({
+        id: `book-${photo.key}`,
+        name: photo.key,
+        url: photo.src,
+        caption: photo.caption,
+        alt: photo.caption,
+        source: "book" as const,
+        createdAt: "2026-01-01T00:00:00Z",
+      })),
+    ],
     deliveries: [
       {
         id: "del-sample-1",

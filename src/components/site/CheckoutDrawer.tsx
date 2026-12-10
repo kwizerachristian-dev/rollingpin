@@ -102,7 +102,7 @@ export function CheckoutDrawer({
     }
 
     const orderTypes = Array.from(
-      new Set(cart.lines.map((l) => (l.orderType === "restaurant_takeaway" ? "Restaurant Takeaway" : "Bakery"))),
+      new Set(cart.lines.map((l) => (l.orderType === "custom_cake" ? "Custom Cake" : "Bakery"))),
     ).join(" + ");
 
     const itemSummary = cart.lines
@@ -277,7 +277,7 @@ export function CheckoutDrawer({
                         <div className="flex items-start justify-between gap-4">
                           <div>
                             <span className="eyebrow text-[0.6rem] text-brass">
-                              {line.orderType === "restaurant_takeaway" ? "Restaurant Takeaway" : "Bakery Shop"}
+                              {line.orderType === "custom_cake" ? "Custom Cake" : "Bakery Shop"}
                             </span>
                             <h3 className="text-2xl">{line.name}</h3>
                             {(line.sizeLabel || line.flavour || line.toppingLabel) && (
@@ -490,13 +490,37 @@ export function CheckoutDrawer({
                   to save to your order history.
                 </p>
               )}
-              <Button
-                type="submit"
-                disabled={cart.lines.length === 0 || ordering || authLoading}
-                className="eyebrow mt-4 h-auto w-full bg-primary py-4 text-white transition hover:bg-brand"
-              >
-                {ordering ? "Confirming order…" : "Confirm & Place Order"}
-              </Button>
+              <div className="mt-4 flex flex-col gap-2">
+                <Button
+                  type="submit"
+                  disabled={cart.lines.length === 0 || ordering || authLoading}
+                  className="eyebrow h-auto w-full bg-burgundy py-4 text-white transition hover:bg-burgundy-dark"
+                >
+                  {ordering ? "Confirming order…" : "Confirm & Place Order"}
+                </Button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      void navigate({ to: "/cart" });
+                    }}
+                    className="rounded border border-border py-2.5 text-xs font-medium text-foreground hover:border-burgundy"
+                  >
+                    Full Cart Page
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      void navigate({ to: "/checkout" });
+                    }}
+                    className="rounded border border-burgundy py-2.5 text-xs font-medium text-burgundy hover:bg-burgundy hover:text-white"
+                  >
+                    Full Checkout
+                  </button>
+                </div>
+              </div>
             </div>
           </form>
         )}

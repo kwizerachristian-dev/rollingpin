@@ -1,65 +1,61 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { ChevronDown, Menu, ShoppingBag, User, X } from "lucide-react";
+import { ChevronDown, Globe, Menu, ShoppingBag, User, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "@/components/ui/button";
+import { bakeryPhotos } from "@/assets/bakery";
+import { CheckoutDrawer } from "@/components/site/CheckoutDrawer";
+import { BAKERY_COLLECTIONS } from "@/lib/catalog";
+import { LOCALES, useI18n } from "@/lib/i18n";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { useCart } from "@/hooks/use-cart";
 import { useSiteConfig } from "@/hooks/use-site-config";
 import { cn } from "@/lib/utils";
 import { BakeryLogo } from "./BakeryLogo";
 
-export const headChefSubItems = [
-  { to: "/creations", label: "Creations", description: "Signature cakes, pastries & plated entremets" },
-  { to: "/recipes", label: "Recipes", description: "44 searchable culinary formulas" },
-  { to: "/master-book", label: "Master Book Gallery", description: "Editions, covers, chapters & reader" },
-] as const;
+export const collectionSubItems = BAKERY_COLLECTIONS.map((col) => ({
+  to: `/collections/${col.slug}` as const,
+  slug: col.slug,
+  labelKey: col.translationKey as `col.${string}`,
+  defaultLabel: col.title,
+}));
 
 export const footerNavItems = [
   { to: "/", label: "Home" },
-  { to: "/shop", label: "Shop" },
+  { to: "/about", label: "Our Story" },
+  { to: "/collections", label: "Collections" },
   { to: "/menu", label: "Menu" },
-  { to: "/head-chef", label: "Head Chef" },
-  { to: "/creations", label: "Creations" },
-  { to: "/recipes", label: "Recipes" },
-  { to: "/master-book", label: "Master Book Gallery" },
-  { to: "/blog", label: "Journal" },
+  { to: "/custom-cake", label: "Custom Cakes" },
+  { to: "/blog", label: "Blog" },
   { to: "/contact", label: "Contact" },
-  { to: "/auth", label: "Login / Register" },
-] as const;
-
-// Preserved export for compatibility with any downstream imports
-export const navItems = [
-  { to: "/shop", label: "Shop" },
-  { to: "/menu", label: "Menu" },
-  { to: "/head-chef", label: "Head Chef" },
-  { to: "/contact", label: "Contact" },
+  { to: "/recipes", label: "Recipe Book" },
   { to: "/auth", label: "Login / Register" },
 ] as const;
 
 export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [chefMenuOpen, setChefMenuOpen] = useState(false);
-  const [mobileChefOpen, setMobileChefOpen] = useState(false);
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const [mobileCollectionsOpen, setMobileCollectionsOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mounted, setMounted] = useState(false);
+
   const dropdownRef = useRef<HTMLLIElement>(null);
+  const langRef = useRef<HTMLDivElement>(null);
   const hoverCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pathname = useLocation({ select: (l) => l.pathname });
-  const isHome = pathname === "/";
-  const onDark = isHome && !scrolled && !mobileOpen;
+  const isAdminPanel = pathname.startsWith("/admin") && pathname !== "/admin/login";
 
   const { user } = useAuthUser();
   const cart = useCart();
   const { doc } = useSiteConfig(false);
-  const labels = doc.business.navigationLabels;
+  const { lang, setLang, t } = useI18n();
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Track scroll position reliably without attaching CSS filters/transforms to <header>
   useEffect(() => {
     const updateScroll = () => setScrolled(window.scrollY > 24);
     updateScroll();
@@ -67,13 +63,12 @@ export function SiteHeader() {
     return () => window.removeEventListener("scroll", updateScroll);
   }, []);
 
-  // Close menus on route navigation
   useEffect(() => {
     setMobileOpen(false);
-    setChefMenuOpen(false);
+    setCollectionsOpen(false);
+    setLangOpen(false);
   }, [pathname]);
 
-  // Body scroll lock with proper cleanup on unmount
   useEffect(() => {
     if (!mobileOpen) return;
     const prevOverflow = document.body.style.overflow;
@@ -83,17 +78,21 @@ export function SiteHeader() {
     };
   }, [mobileOpen]);
 
-  // Close Head Chef dropdown & mobile drawer on Escape or outside click
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setChefMenuOpen(false);
+        setCollectionsOpen(false);
+        setLangOpen(false);
         setMobileOpen(false);
       }
     };
     const onPointerDown = (event: MouseEvent | TouchEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setChefMenuOpen(false);
+      const target = event.target as Node;
+      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
+        setCollectionsOpen(false);
+      }
+      if (langRef.current && !langRef.current.contains(target)) {
+        setLangOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -106,93 +105,113 @@ export function SiteHeader() {
     };
   }, []);
 
-  const openChefOnHover = () => {
+  const openCollectionsHover = () => {
     if (hoverCloseTimer.current) {
       clearTimeout(hoverCloseTimer.current);
       hoverCloseTimer.current = null;
     }
-    setChefMenuOpen(true);
+    setCollectionsOpen(true);
   };
 
-  const closeChefWithDelay = () => {
+  const closeCollectionsWithDelay = () => {
     if (hoverCloseTimer.current) clearTimeout(hoverCloseTimer.current);
-    hoverCloseTimer.current = setTimeout(() => setChefMenuOpen(false), 140);
+    hoverCloseTimer.current = setTimeout(() => setCollectionsOpen(false), 140);
   };
 
-  const isChefActive =
-    pathname === "/head-chef" ||
-    pathname === "/about" ||
-    pathname === "/creations" ||
-    pathname.startsWith("/recipes") ||
-    pathname === "/master-book" ||
-    pathname === "/book" ||
-    pathname === "/gallery";
+  const isCollectionActive = pathname.startsWith("/collections");
+
+  if (isAdminPanel) {
+    return (
+      <header className="no-print sticky top-0 z-50 border-b border-border bg-white text-foreground shadow-xs">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:px-10">
+          <div className="flex items-center gap-4">
+            <Link to="/" className="flex items-center gap-3">
+              <BakeryLogo className="h-11 w-[58px]" />
+            </Link>
+            <div className="hidden border-l border-border pl-4 sm:block">
+              <p className="eyebrow text-[0.65rem] text-burgundy">The Rolling Pin Bakery</p>
+              <p className="font-display text-lg">Administration Console (English)</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link
+              to="/"
+              className="eyebrow border border-border px-4 py-2 text-[0.65rem] text-foreground transition hover:border-burgundy hover:text-burgundy"
+            >
+              View Live Storefront
+            </Link>
+            <Link
+              to="/account"
+              className="eyebrow inline-flex items-center gap-1.5 bg-burgundy px-4 py-2 text-[0.65rem] text-white transition hover:bg-burgundy-dark"
+            >
+              <User className="size-3.5" /> Account
+            </Link>
+          </div>
+        </div>
+      </header>
+    );
+  }
 
   const mobileDrawerContent = (
     <div
       id="mobile-navigation-drawer"
       aria-hidden={!mobileOpen}
       className={cn(
-        "no-print fixed inset-x-0 bottom-0 top-16 z-[65] overflow-y-auto bg-cocoa text-cocoa-foreground transition-[opacity,visibility] duration-300 md:top-24 lg:hidden",
+        "no-print fixed inset-x-0 bottom-0 top-16 z-[65] overflow-y-auto bg-burgundy-dark text-ivory transition-[opacity,visibility] duration-300 md:top-20 lg:hidden",
         mobileOpen ? "visible opacity-100 pointer-events-auto" : "invisible opacity-0 pointer-events-none",
       )}
     >
       <nav aria-label="Mobile" className="mx-auto flex min-h-full max-w-2xl flex-col justify-between px-6 py-8 pb-24">
         <div className="space-y-1">
           <Link
-            to="/shop"
+            to="/"
             onClick={() => setMobileOpen(false)}
-            className="flex items-baseline justify-between border-b border-cocoa-foreground/15 py-4"
+            className="flex items-baseline gap-4 border-b border-ivory/15 py-3.5"
           >
-            <span className="flex items-baseline gap-4">
-              <span className="eyebrow text-brass">01</span>
-              <span className="font-display text-3xl sm:text-4xl">{labels.shop}</span>
-            </span>
-            {cart.count > 0 && <span className="eyebrow text-brass">{cart.count} in basket</span>}
+            <span className="eyebrow text-gold-warm">01</span>
+            <span className="font-display text-3xl">{t("nav.home")}</span>
           </Link>
 
           <Link
-            to="/menu"
+            to="/about"
             onClick={() => setMobileOpen(false)}
-            className="flex items-baseline gap-4 border-b border-cocoa-foreground/15 py-4"
+            className="flex items-baseline gap-4 border-b border-ivory/15 py-3.5"
           >
-            <span className="eyebrow text-brass">02</span>
-            <span className="font-display text-3xl sm:text-4xl">{labels.menu}</span>
+            <span className="eyebrow text-gold-warm">02</span>
+            <span className="font-display text-3xl">{t("nav.ourStory")}</span>
           </Link>
 
-          <div className="border-b border-cocoa-foreground/15 py-4">
+          <div className="border-b border-ivory/15 py-3.5">
             <div className="flex items-center justify-between gap-4">
               <Link
-                to="/head-chef"
+                to="/collections"
                 onClick={() => setMobileOpen(false)}
                 className="flex flex-1 items-baseline gap-4"
               >
-                <span className="eyebrow text-brass">03</span>
-                <span className="font-display text-3xl sm:text-4xl">{labels.headChef}</span>
+                <span className="eyebrow text-gold-warm">03</span>
+                <span className="font-display text-3xl">{t("nav.collections")}</span>
               </Link>
               <button
                 type="button"
-                aria-label="Toggle Head Chef submenu"
-                aria-expanded={mobileChefOpen}
-                onClick={() => setMobileChefOpen((open) => !open)}
-                className="inline-flex size-11 items-center justify-center rounded-sm border border-cocoa-foreground/20 text-brass transition hover:border-brass"
+                aria-label="Toggle Collections submenu"
+                aria-expanded={mobileCollectionsOpen}
+                onClick={() => setMobileCollectionsOpen((open) => !open)}
+                className="inline-flex size-10 items-center justify-center rounded border border-ivory/25 text-gold-warm"
               >
-                <ChevronDown className={cn("size-5 transition-transform duration-300", mobileChefOpen && "rotate-180")} />
+                <ChevronDown className={cn("size-5 transition-transform duration-300", mobileCollectionsOpen && "rotate-180")} />
               </button>
             </div>
-            {mobileChefOpen && (
-              <div className="mt-4 ml-8 space-y-3 border-l border-brass/40 pl-5">
-                {headChefSubItems.map((sub) => (
+            {mobileCollectionsOpen && (
+              <div className="mt-3 ml-8 space-y-2.5 border-l border-gold/40 pl-5">
+                {BAKERY_COLLECTIONS.map((col) => (
                   <Link
-                    key={sub.to}
-                    to={sub.to}
+                    key={col.slug}
+                    to="/collections/$slug"
+                    params={{ slug: col.slug }}
                     onClick={() => setMobileOpen(false)}
-                    className="block py-1.5"
+                    className="block py-1 font-display text-2xl text-ivory/90 hover:text-gold-warm"
                   >
-                    <span className="block font-display text-2xl text-cocoa-foreground hover:text-brass">
-                      {sub.label}
-                    </span>
-                    <span className="block text-xs text-cocoa-foreground/65">{sub.description}</span>
+                    {t(col.translationKey as keyof typeof import("@/lib/i18n").DEFAULT_TRANSLATIONS.en, col.title)}
                   </Link>
                 ))}
               </div>
@@ -200,28 +219,56 @@ export function SiteHeader() {
           </div>
 
           <Link
+            to="/menu"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-baseline gap-4 border-b border-ivory/15 py-3.5"
+          >
+            <span className="eyebrow text-gold-warm">04</span>
+            <span className="font-display text-3xl">{t("nav.menu")}</span>
+          </Link>
+
+          <Link
+            to="/blog"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-baseline gap-4 border-b border-ivory/15 py-3.5"
+          >
+            <span className="eyebrow text-gold-warm">05</span>
+            <span className="font-display text-3xl">{t("nav.blog")}</span>
+          </Link>
+
+          <Link
             to="/contact"
             onClick={() => setMobileOpen(false)}
-            className="flex items-baseline gap-4 border-b border-cocoa-foreground/15 py-4"
+            className="flex items-baseline gap-4 border-b border-ivory/15 py-3.5"
           >
-            <span className="eyebrow text-brass">04</span>
-            <span className="font-display text-3xl sm:text-4xl">{labels.contact}</span>
+            <span className="eyebrow text-gold-warm">06</span>
+            <span className="font-display text-3xl">{t("nav.contact")}</span>
           </Link>
 
           <Link
             to={user ? "/account" : "/auth"}
             onClick={() => setMobileOpen(false)}
-            className="flex items-baseline gap-4 border-b border-cocoa-foreground/15 py-4"
+            className="flex items-baseline gap-4 border-b border-ivory/15 py-3.5"
           >
-            <span className="eyebrow text-brass">05</span>
-            <span className="font-display text-3xl sm:text-4xl">
-              {user ? "My Account" : labels.loginRegister}
+            <span className="eyebrow text-gold-warm">07</span>
+            <span className="font-display text-3xl">
+              {user ? t("nav.account") : t("nav.loginRegister")}
             </span>
           </Link>
+
+          <div className="pt-5">
+            <Link
+              to="/menu"
+              onClick={() => setMobileOpen(false)}
+              className="eyebrow flex w-full items-center justify-center rounded bg-gold px-6 py-3.5 text-[#281A17] transition hover:bg-gold-warm"
+            >
+              {t("nav.orderOnline")}
+            </Link>
+          </div>
         </div>
 
-        <div className="mt-10 border-t border-cocoa-foreground/15 pt-6 text-xs text-cocoa-foreground/70">
-          <p className="eyebrow text-brass">{doc.business.brandName}</p>
+        <div className="mt-8 border-t border-ivory/15 pt-5 text-xs text-ivory/75">
+          <p className="eyebrow text-gold-warm">{doc.business.brandName}</p>
           <p className="mt-2">{doc.business.address} · {doc.business.phoneDisplay}</p>
         </div>
       </nav>
@@ -230,183 +277,301 @@ export function SiteHeader() {
 
   return (
     <>
-      <header
-        className={cn(
-          "no-print fixed inset-x-0 top-0 z-50 transition-colors duration-500",
-          onDark ? "text-cocoa-foreground" : "text-foreground",
-        )}
-        style={onDark ? ({ "--foreground": "var(--cocoa-foreground)" } as React.CSSProperties) : undefined}
-      >
-        {/* Separate backdrop element keeps backdrop-filter off <header> so fixed menus & dropdowns are never clipped */}
+      <header className="no-print fixed inset-x-0 top-0 z-50 text-white">
+        {/* Transparent blurred photographic background layer (separate from <header> so fixed mobile drawer is never clipped) */}
         <div
           aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute inset-0 -z-10 transition-all duration-500",
-            scrolled || mobileOpen
-              ? "border-b hairline bg-background/90 backdrop-blur-md shadow-sm"
-              : "bg-transparent",
-          )}
-        />
+          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden border-b border-gold/25"
+        >
+          <img
+            src={bakeryPhotos.heroAssortment.src}
+            alt=""
+            className="h-full w-full scale-105 object-cover object-center opacity-70"
+          />
+          <div
+            className={cn(
+              "absolute inset-0 backdrop-blur-md transition-colors duration-300",
+              scrolled || mobileOpen ? "bg-[#240606]/82" : "bg-[#240606]/64",
+            )}
+          />
+        </div>
 
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:h-24 md:px-10">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 md:h-20 md:px-8">
           <Link
             to="/"
             aria-label="The Rolling Pin Bakery — Home"
-            className="group flex items-center"
+            className="group flex shrink-0 items-center"
             onClick={() => {
               setMobileOpen(false);
-              setChefMenuOpen(false);
+              setCollectionsOpen(false);
             }}
           >
-            <BakeryLogo
-              surface={onDark ? "dark" : "light"}
-              className="h-12 w-[64px] md:h-16 md:w-[86px]"
-            />
+            <BakeryLogo surface="dark" className="h-11 w-[58px] md:h-14 md:w-[74px]" />
           </Link>
 
-          <nav aria-label="Main" className="hidden lg:block">
-            <ul className="flex items-center gap-7 xl:gap-9">
+          {/* Desktop Navigation */}
+          <nav aria-label="Main" className="hidden items-center gap-5 lg:flex xl:gap-7">
+            <ul className="flex items-center gap-5 xl:gap-6">
               <li>
                 <Link
-                  to="/shop"
-                  className="eyebrow relative py-2 text-foreground/80 transition-colors hover:text-foreground data-[status=active]:text-foreground after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-brass after:transition-transform hover:after:scale-x-100 data-[status=active]:after:scale-x-100"
+                  to="/"
+                  className="eyebrow text-[0.68rem] text-white/90 transition-colors hover:text-gold-warm data-[status=active]:text-gold-warm"
                 >
-                  {labels.shop}
+                  {t("nav.home")}
                 </Link>
               </li>
 
               <li>
                 <Link
-                  to="/menu"
-                  className="eyebrow relative py-2 text-foreground/80 transition-colors hover:text-foreground data-[status=active]:text-foreground after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-brass after:transition-transform hover:after:scale-x-100 data-[status=active]:after:scale-x-100"
+                  to="/about"
+                  className="eyebrow text-[0.68rem] text-white/90 transition-colors hover:text-gold-warm data-[status=active]:text-gold-warm"
                 >
-                  {labels.menu}
+                  {t("nav.ourStory")}
                 </Link>
               </li>
 
               <li
                 ref={dropdownRef}
                 className="relative"
-                onMouseEnter={openChefOnHover}
-                onMouseLeave={closeChefWithDelay}
+                onMouseEnter={openCollectionsHover}
+                onMouseLeave={closeCollectionsWithDelay}
               >
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-0.5">
                   <Link
-                    to="/head-chef"
+                    to="/collections"
                     className={cn(
-                      "eyebrow relative py-2 text-foreground/80 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-brass after:transition-transform hover:after:scale-x-100",
-                      isChefActive && "text-foreground after:scale-x-100",
+                      "eyebrow text-[0.68rem] text-white/90 transition-colors hover:text-gold-warm",
+                      isCollectionActive && "text-gold-warm",
                     )}
                   >
-                    {labels.headChef}
+                    {t("nav.collections")}
                   </Link>
                   <button
                     type="button"
-                    aria-label="Open Head Chef submenu"
-                    aria-expanded={chefMenuOpen}
+                    aria-label="Open Collections submenu"
+                    aria-expanded={collectionsOpen}
                     aria-haspopup="menu"
-                    onClick={() => setChefMenuOpen((open) => !open)}
-                    className="inline-flex size-7 items-center justify-center rounded-sm text-foreground/75 transition-colors hover:text-brass focus-visible:outline-2 focus-visible:outline-brass"
+                    onClick={() => setCollectionsOpen((open) => !open)}
+                    className="inline-flex size-6 items-center justify-center rounded text-white/85 hover:text-gold-warm"
                   >
                     <ChevronDown
-                      className={cn("size-3.5 transition-transform duration-300", chefMenuOpen && "rotate-180 text-brass")}
+                      className={cn("size-3.5 transition-transform duration-200", collectionsOpen && "rotate-180 text-gold-warm")}
                     />
                   </button>
                 </div>
 
-                {chefMenuOpen && (
+                {collectionsOpen && (
                   <div
                     role="menu"
-                    aria-label="Head Chef submenu"
-                    className="absolute left-0 top-full z-[60] mt-2 w-72 border border-t-2 border-t-brand hairline bg-card/98 p-2 text-card-foreground shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-1 duration-200"
+                    aria-label="Collections submenu"
+                    className="absolute left-0 top-full z-[60] mt-3 w-64 rounded-md border border-gold/30 bg-white p-2 text-[#281A17] shadow-2xl animate-in fade-in slide-in-from-top-1 duration-200"
                   >
-                    {headChefSubItems.map((item, idx) => (
+                    {BAKERY_COLLECTIONS.map((col, idx) => (
                       <Link
-                        key={item.to}
-                        to={item.to}
+                        key={col.slug}
+                        to="/collections/$slug"
+                        params={{ slug: col.slug }}
                         role="menuitem"
-                        onClick={() => setChefMenuOpen(false)}
-                        className="group block border-b hairline px-4 py-3 transition-colors last:border-b-0 hover:bg-paper"
+                        onClick={() => setCollectionsOpen(false)}
+                        className="group flex items-baseline justify-between rounded px-3.5 py-2.5 transition hover:bg-cream"
                       >
-                        <div className="flex items-baseline justify-between">
-                          <span className="font-display text-xl text-foreground group-hover:text-brass">
-                            {item.label}
-                          </span>
-                          <span className="eyebrow text-[0.6rem] text-brass">
-                            {String(idx + 1).padStart(2, "0")}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-xs text-muted-foreground">{item.description}</p>
+                        <span className="font-display text-lg font-medium text-[#281A17] group-hover:text-burgundy">
+                          {t(col.translationKey as keyof typeof import("@/lib/i18n").DEFAULT_TRANSLATIONS.en, col.title)}
+                        </span>
+                        <span className="eyebrow text-[0.58rem] text-[#8c6313]">
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
                       </Link>
                     ))}
+                    <div className="mt-1 border-t border-border pt-1">
+                      <Link
+                        to="/collections"
+                        role="menuitem"
+                        onClick={() => setCollectionsOpen(false)}
+                        className="block rounded px-3.5 py-2 text-xs font-medium text-burgundy hover:bg-cream"
+                      >
+                        {t("nav.allCollections")} →
+                      </Link>
+                    </div>
                   </div>
                 )}
               </li>
 
               <li>
                 <Link
-                  to="/contact"
-                  className="eyebrow relative py-2 text-foreground/80 transition-colors hover:text-foreground data-[status=active]:text-foreground after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-brass after:transition-transform hover:after:scale-x-100 data-[status=active]:after:scale-x-100"
+                  to="/menu"
+                  className="eyebrow text-[0.68rem] text-white/90 transition-colors hover:text-gold-warm data-[status=active]:text-gold-warm"
                 >
-                  {labels.contact}
+                  {t("nav.menu")}
                 </Link>
               </li>
 
               <li>
                 <Link
-                  to={user ? "/account" : "/auth"}
-                  className={cn(
-                    "eyebrow inline-flex items-center gap-2 border px-4 py-2 transition-colors",
-                    onDark
-                      ? "border-white/45 text-white hover:border-brand hover:bg-brand hover:text-white"
-                      : "border-foreground/30 text-foreground hover:border-brand hover:bg-brand hover:text-white",
-                  )}
+                  to="/blog"
+                  className="eyebrow text-[0.68rem] text-white/90 transition-colors hover:text-gold-warm data-[status=active]:text-gold-warm"
                 >
-                  {user && <User className="size-3.5" />}
-                  {user ? "Account" : labels.loginRegister}
+                  {t("nav.blog")}
                 </Link>
               </li>
 
-              {cart.count > 0 && (
-                <li>
-                  <Link
-                    to="/shop"
-                    search={{ basket: "open" }}
-                    aria-label={`View bakery basket (${cart.count} items)`}
-                    className="eyebrow inline-flex items-center gap-1.5 text-brass hover:text-foreground"
-                  >
-                    <ShoppingBag className="size-4" />
-                    <span>{cart.count}</span>
-                  </Link>
-                </li>
-              )}
+              <li>
+                <Link
+                  to="/contact"
+                  className="eyebrow text-[0.68rem] text-white/90 transition-colors hover:text-gold-warm data-[status=active]:text-gold-warm"
+                >
+                  {t("nav.contact")}
+                </Link>
+              </li>
             </ul>
-          </nav>
 
-          <div className="flex items-center gap-2 lg:hidden">
-            {cart.count > 0 && (
+            <div className="flex items-center gap-2.5 border-l border-white/20 pl-4">
+              {/* Language Selector */}
+              <div ref={langRef} className="relative">
+                <button
+                  type="button"
+                  aria-label={t("nav.language")}
+                  aria-expanded={langOpen}
+                  onClick={() => setLangOpen((o) => !o)}
+                  className="inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium text-white/90 transition hover:bg-white/10 hover:text-gold-warm"
+                >
+                  <Globe className="size-4" />
+                  <span className="uppercase">{lang}</span>
+                </button>
+                {langOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Select Language"
+                    className="absolute right-0 top-full z-[60] mt-2 w-40 rounded-md border border-gold/30 bg-white p-1.5 text-[#281A17] shadow-xl"
+                  >
+                    {LOCALES.map((loc) => (
+                      <button
+                        key={loc.code}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setLang(loc.code);
+                          setLangOpen(false);
+                        }}
+                        className={cn(
+                          "flex w-full items-center justify-between rounded px-3 py-2 text-left text-xs transition",
+                          lang === loc.code
+                            ? "bg-burgundy font-semibold text-white"
+                            : "hover:bg-cream text-[#281A17]",
+                        )}
+                      >
+                        <span>{loc.label}</span>
+                        <span className="uppercase opacity-75">{loc.short}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Account Icon */}
               <Link
-                to="/shop"
-                search={{ basket: "open" }}
-                aria-label={`Bakery basket (${cart.count} items)`}
-                className="inline-flex items-center gap-1 rounded-sm border border-brass/50 px-2.5 py-1.5 text-xs text-brass"
+                to={user ? "/account" : "/auth"}
+                aria-label={user ? t("nav.account") : t("nav.loginRegister")}
+                className="inline-flex size-9 items-center justify-center rounded text-white/90 transition hover:bg-white/10 hover:text-gold-warm"
+              >
+                <User className="size-4" />
+              </Link>
+
+              {/* Cart Icon */}
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label={`${t("nav.cart")} (${cart.count})`}
+                className="relative inline-flex size-9 items-center justify-center rounded text-white/90 transition hover:bg-white/10 hover:text-gold-warm"
               >
                 <ShoppingBag className="size-4" />
-                <span>{cart.count}</span>
+                {cart.count > 0 && (
+                  <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-gold text-[0.6rem] font-bold text-[#281A17]">
+                    {cart.count}
+                  </span>
+                )}
+              </button>
+
+              {/* Prominent Order Online Button */}
+              <Link
+                to="/menu"
+                className="eyebrow ml-1 rounded bg-gold px-4 py-2 text-[0.65rem] text-[#281A17] transition hover:bg-gold-warm"
+              >
+                {t("nav.orderOnline")}
               </Link>
-            )}
-            <Button
+            </div>
+          </nav>
+
+          {/* Compact Mobile Controls: Language + Account + Cart + Hamburger */}
+          <div className="flex items-center gap-1.5 lg:hidden">
+            <div ref={langRef} className="relative">
+              <button
+                type="button"
+                aria-label="Language"
+                onClick={() => setLangOpen((o) => !o)}
+                className="inline-flex h-9 items-center gap-1 rounded px-2 text-xs font-semibold text-white hover:bg-white/10"
+              >
+                <Globe className="size-4" />
+                <span className="uppercase">{lang}</span>
+              </button>
+              {langOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full z-[70] mt-2 w-36 rounded-md border border-gold/30 bg-white p-1 text-[#281A17] shadow-xl"
+                >
+                  {LOCALES.map((loc) => (
+                    <button
+                      key={loc.code}
+                      type="button"
+                      onClick={() => {
+                        setLang(loc.code);
+                        setLangOpen(false);
+                      }}
+                      className={cn(
+                        "flex w-full items-center justify-between rounded px-2.5 py-1.5 text-xs",
+                        lang === loc.code ? "bg-burgundy text-white" : "hover:bg-cream",
+                      )}
+                    >
+                      <span>{loc.label}</span>
+                      <span className="uppercase">{loc.short}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <Link
+              to={user ? "/account" : "/auth"}
+              aria-label={user ? t("nav.account") : t("nav.loginRegister")}
+              className="inline-flex size-9 items-center justify-center rounded text-white hover:bg-white/10"
+            >
+              <User className="size-4" />
+            </Link>
+
+            <button
               type="button"
-              variant="ghost"
-              size="icon"
-              className="-mr-2"
+              onClick={() => setDrawerOpen(true)}
+              aria-label={`${t("nav.cart")} (${cart.count})`}
+              className="relative inline-flex size-9 items-center justify-center rounded text-white hover:bg-white/10"
+            >
+              <ShoppingBag className="size-4" />
+              {cart.count > 0 && (
+                <span className="absolute right-0.5 top-0.5 flex size-4 items-center justify-center rounded-full bg-gold text-[0.58rem] font-bold text-[#281A17]">
+                  {cart.count}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               aria-label={mobileOpen ? "Close menu" : "Open menu"}
               aria-expanded={mobileOpen}
               aria-controls="mobile-navigation-drawer"
               onClick={() => setMobileOpen((open) => !open)}
+              className="inline-flex size-9 items-center justify-center rounded text-white hover:bg-white/10"
             >
-              {mobileOpen ? <X className="size-6" /> : <Menu className="size-6" />}
-            </Button>
+              {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+            </button>
           </div>
         </div>
       </header>
@@ -414,6 +579,8 @@ export function SiteHeader() {
       {mounted && typeof document !== "undefined"
         ? createPortal(mobileDrawerContent, document.body)
         : mobileDrawerContent}
+
+      <CheckoutDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </>
   );
 }

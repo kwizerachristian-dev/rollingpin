@@ -5,8 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-display: "Cormorant Garamond", "Times New Roman", serif;
-  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Playfair Display", "Cormorant Garamond", "Times New Roman", serif;
+  --font-sans: "Inter", "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-script: "Allura", "Playfair Display", cursive;
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
@@ -30,77 +31,69 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-brand: var(--brand);
-  --color-brand-hover: var(--brand-hover);
-  --color-brand-foreground: var(--brand-foreground);
+  --color-burgundy: var(--burgundy);
+  --color-burgundy-dark: var(--burgundy-dark);
+  --color-gold: var(--gold);
+  --color-gold-warm: var(--gold-warm);
+  --color-cream: var(--cream);
+  --color-ivory: var(--ivory);
+  /* Legacy token aliases mapped cleanly into the luxury burgundy/gold/ivory system */
+  --color-brand: var(--burgundy);
+  --color-brand-hover: var(--burgundy-dark);
+  --color-brand-foreground: #ffffff;
   --color-brass: var(--brass);
-  --color-cocoa: var(--cocoa);
-  --color-cocoa-foreground: var(--cocoa-foreground);
-  --color-paper: var(--paper);
+  --color-cocoa: var(--burgundy-dark);
+  --color-cocoa-foreground: #fff8ed;
+  --color-paper: var(--cream);
 }
 
 :root {
-  --radius: 0.2rem;
-  /* Pure luminous White background + soft alabaster architectural surface */
-  --background: #ffffff;
-  --paper: #f7f5f3;
-  --foreground: #121010;
+  --radius: 0.375rem;
+  /* Official The Rolling Pin Bakery Luxury Colour Palette */
+  --burgundy: #590b0b;
+  --burgundy-dark: #3b0908;
+  --gold: #d6a744;
+  --gold-warm: #f2c45b;
+  --ivory: #fff8ed;
+  --cream: #f5ebdd;
+
+  --background: #fff8ed;
+  --paper: #f5ebdd;
+  --foreground: #281a17;
   --card: #ffffff;
-  --card-foreground: #121010;
+  --card-foreground: #281a17;
   --popover: #ffffff;
-  --popover-foreground: #121010;
+  --popover-foreground: #281a17;
 
-  /* Supporting Black & crisp Neutrals */
-  --primary: #121010;
-  --primary-foreground: #ffffff;
-  --secondary: #f2efec;
-  --secondary-foreground: #121010;
-  --muted: #f2efec;
-  --muted-foreground: #585250;
-  --accent: #f7ecec;
-  --accent-foreground: #121010;
+  --primary: #590b0b;
+  --primary-foreground: #fff8ed;
+  --secondary: #f5ebdd;
+  --secondary-foreground: #281a17;
+  --muted: #f5ebdd;
+  --muted-foreground: #74645b;
+  --accent: #f2e1c7;
+  --accent-foreground: #281a17;
 
-  /* Brand Red Accent (Primary Brand Identity — WCAG AA 5.97:1 on white & with white text) */
-  --brand: #b81d24;
-  --brand-hover: #96161c;
+  --brand: #590b0b;
+  --brand-hover: #3b0908;
   --brand-foreground: #ffffff;
-  --brass: #b81d24;
+  --brass: #8c6313; /* Readable Champagne/Amber Gold on ivory & white */
 
-  --destructive: #b81d24;
+  --destructive: #991b1b;
   --destructive-foreground: #ffffff;
-  --border: #e5dfdc;
-  --input: #dfd8d4;
-  --ring: #b81d24;
+  --border: #e4d5c3;
+  --input: #dccab4;
+  --ring: #d6a744;
 
-  /* Supporting Obsidian Black surface for dramatic editorial contrast bands */
-  --cocoa: #0e0c0c;
-  --cocoa-foreground: #f8f6f4;
-  --bakery-hero-shade: linear-gradient(
-    90deg,
-    color-mix(in oklab, var(--cocoa) 95%, transparent),
-    color-mix(in oklab, var(--cocoa) 74%, transparent) 55%,
-    color-mix(in oklab, var(--cocoa) 30%, transparent)
-  );
+  --cocoa: #3b0908;
+  --cocoa-foreground: #fff8ed;
 }
 
-/* On obsidian dark bands, shift text-brass luminance up for crisp AA/AAA readability against #0e0c0c */
-.bg-cocoa {
-  --brass: #ef4b50;
-}
-
-.bakery-hero {
-  min-height: min(860px, calc(100svh - 24px));
-}
-.bakery-hero-shade {
-  background: var(--bakery-hero-shade);
-}
-@media (max-width: 767px) {
-  .bakery-hero {
-    min-height: calc(100svh - 16px);
-  }
-  .bakery-hero-shade {
-    background: color-mix(in oklab, var(--cocoa) 78%, transparent);
-  }
+/* On dark burgundy backgrounds, lighten gold highlight for strong contrast */
+.bg-cocoa,
+.bg-burgundy,
+.bg-burgundy-dark {
+  --brass: #f2c45b;
 }
 
 @layer base {
@@ -109,6 +102,7 @@
   }
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
   }
   body {
     background-color: var(--color-background);
@@ -116,6 +110,7 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    overflow-x: clip;
   }
   h1,
   h2,
@@ -123,45 +118,36 @@
   h4 {
     font-family: var(--font-display);
     font-weight: 500;
-    letter-spacing: -0.018em;
+    letter-spacing: -0.015em;
   }
   ::selection {
-    background: var(--brand);
-    color: var(--brand-foreground);
+    background: var(--gold);
+    color: var(--burgundy-dark);
   }
 }
 
 @utility eyebrow {
   font-family: var(--font-sans);
-  font-size: 0.7rem;
-  letter-spacing: 0.28em;
+  font-size: 0.72rem;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   font-weight: 600;
 }
 
-@utility hairline {
-  border-color: color-mix(in oklab, var(--foreground) 14%, transparent);
+@utility font-script {
+  font-family: var(--font-script);
 }
 
-.editorial-rule {
-  position: relative;
-}
-.editorial-rule::before {
-  content: "";
-  display: inline-block;
-  width: 2.25rem;
-  height: 2px;
-  background-color: var(--brand);
-  vertical-align: middle;
-  margin-right: 0.85rem;
+@utility hairline {
+  border-color: color-mix(in oklab, var(--gold) 38%, transparent);
 }
 
 .reveal {
   opacity: 0;
-  transform: translateY(24px);
+  transform: translateY(20px);
   transition:
-    opacity 0.85s ease,
-    transform 0.85s cubic-bezier(0.2, 0.7, 0.2, 1);
+    opacity 0.75s ease,
+    transform 0.75s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .reveal.is-visible {
   opacity: 1;
@@ -170,7 +156,7 @@
 
 .img-reveal {
   clip-path: inset(0 0 100% 0);
-  transition: clip-path 1.15s cubic-bezier(0.7, 0, 0.2, 1);
+  transition: clip-path 1s cubic-bezier(0.7, 0, 0.2, 1);
 }
 .img-reveal.is-visible {
   clip-path: inset(0 0 0 0);
@@ -179,25 +165,7 @@
 @keyframes hero-in {
   from {
     opacity: 0;
-    transform: translateY(28px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes hero-zoom {
-  from {
-    transform: scale(1.09);
-  }
-  to {
-    transform: scale(1);
-  }
-}
-@keyframes page-turn {
-  from {
-    opacity: 0;
-    transform: perspective(1400px) rotateY(-8deg) translateX(30px);
+    transform: translateY(22px);
   }
   to {
     opacity: 1;
@@ -206,18 +174,11 @@
 }
 
 .animate-hero-in {
-  animation: hero-in 1.05s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-.animate-hero-zoom {
-  animation: hero-zoom 2.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-.animate-page-turn {
-  animation: page-turn 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  transform-origin: left center;
+  animation: hero-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 .grain {
-  background-image: radial-gradient(color-mix(in oklab, var(--foreground) 11%, transparent) 1px, transparent 1px);
+  background-image: radial-gradient(color-mix(in oklab, var(--foreground) 9%, transparent) 1px, transparent 1px);
   background-size: 3px 3px;
 }
 
@@ -229,9 +190,7 @@
     clip-path: none !important;
     transition: none !important;
   }
-  .animate-hero-in,
-  .animate-hero-zoom,
-  .animate-page-turn {
+  .animate-hero-in {
     animation: none !important;
   }
 }

@@ -1,9 +1,8 @@
 import { categories, recipes, searchRecipes } from "@/data/book";
 import { applySiteMutation, publishSiteDraft, rollbackSiteCheckpoint } from "@/hooks/use-site-config";
 import {
+  BAKERY_COLLECTIONS,
   formatRwf,
-  SUPPLEMENTAL_MENU_ITEMS,
-  SUPPLEMENTAL_SHOP_PRODUCTS,
   type MenuItem,
   type Product,
 } from "@/lib/catalog";
@@ -451,25 +450,26 @@ export function processAiMessage(params: {
 
   if (/\b(custom cake|wedding|birthday|celebration cake)\b/.test(lower)) {
     return {
-      text: "You can commission a bespoke custom celebration cake (choosing tiers, servings, flavours like Blackberry Opera or Chocolate Mousse-Crémeux, inscription, preferred date, and reference photos) right in our Bakery Shop Custom Cake Builder.",
+      text: "You can request a bespoke wedding, birthday, corporate, or custom cake (choosing cake type, event date, guest count, tiers, flavour, filling, budget, and reference image) on our Custom Cake Request page.",
       suggestedLinks: [
-        { label: "Open Custom Cake Builder", to: "/shop?cat=Custom+Cakes" },
-        { label: "Signature Blackberry Opera", to: "/shop/blackberry-opera-cake" },
+        { label: "Request Custom Cake", to: "/custom-cake" },
+        { label: "Cakes Collection", to: "/collections/cakes" },
       ],
     };
   }
 
-  if (/\b(menu|breakfast|lunch|dinner|coffee|drink|reserve|table|restaurant)\b/.test(lower)) {
-    const allMenu = menuItems && menuItems.length > 0 ? menuItems : SUPPLEMENTAL_MENU_ITEMS;
-    const sample = allMenu
-      .slice(0, 4)
-      .map((m) => `${m.name} (${formatRwf(m.price_rwf)})`)
-      .join(", ");
+  if (/\b(menu|collection|cakes|bread|pastry|pastries|snack|samosa|cupcake|donut|muffin|croissant)\b/.test(lower)) {
+    const collectionsSummary = BAKERY_COLLECTIONS.map(
+      (c) => `${c.title} (${c.subcategories.map((s) => s.name).join(", ")})`,
+    ).join(" · ");
+    const liveMenu = menuItems && menuItems.length > 0
+      ? ` Menu items include: ${menuItems.slice(0, 4).map((m) => `${m.name} (${formatRwf(m.price_rwf)})`).join(", ")}.`
+      : "";
     return {
-      text: `Our restaurant serves Breakfast, Starters, Main Courses, Bakery Specials, Plated Desserts, Hot & Cold Beverages, and Seasonal Specials. Highlights include: ${sample}. You can order takeaway or submit a table reservation directly on the Menu page.`,
+      text: `Our bakery offers four signature collections: ${collectionsSummary}.${liveMenu}`,
       suggestedLinks: [
-        { label: "Explore Restaurant Menu", to: "/menu" },
-        { label: "Reserve a Table", to: "/menu#reserve-table" },
+        { label: "Browse Complete Menu", to: "/menu" },
+        { label: "Explore Collections", to: "/collections" },
       ],
     };
   }
@@ -502,20 +502,29 @@ export function processAiMessage(params: {
     };
   }
 
-  // Shop / product recommendation query
-  const catalog = shopProducts && shopProducts.length > 0 ? shopProducts : SUPPLEMENTAL_SHOP_PRODUCTS;
+  // Shop / product recommendation query from real DB products
+  const catalog = shopProducts && shopProducts.length > 0 ? shopProducts : [];
   const prodMatch = catalog.filter(
     (p) =>
       lower.includes(p.name.toLowerCase()) ||
       p.name.toLowerCase().split(" ").some((w) => w.length > 3 && lower.includes(w)),
   );
-  if (prodMatch.length > 0 || /\b(shop|buy|order|bread|cake|croissant|pastry|cookie|price|delivery)\b/.test(lower)) {
+  if (prodMatch.length > 0 || /\b(shop|buy|order|price|delivery)\b/.test(lower)) {
     const picked = (prodMatch.length > 0 ? prodMatch : catalog).slice(0, 3);
+    if (picked.length > 0) {
+      return {
+        text: `Available in our Bakery Menu: ${picked.map((p) => `${p.name} (${p.price_rwf > 0 ? formatRwf(p.price_rwf) : "Custom Quote"})`).join(" · ")}. We offer Kigali delivery and counter pickup.`,
+        suggestedLinks: [
+          ...picked.map((p) => ({ label: p.name, to: `/shop/${p.slug}` })),
+          { label: "Open Complete Menu", to: "/menu" },
+        ],
+      };
+    }
     return {
-      text: `Available in our Bakery Shop: ${picked.map((p) => `${p.name} (${formatRwf(p.price_rwf)})`).join(" · ")}. We support Kigali delivery and bakery pickup with Mobile Money, Card, or APOMA / ChatCash.`,
+      text: "Explore all four bakery collections (Cakes, Breads, Pastries & Treats, and Snacks & Savouries) or commission a bespoke custom cake directly online.",
       suggestedLinks: [
-        ...picked.map((p) => ({ label: p.name, to: `/shop/${p.slug}` })),
-        { label: "Open Bakery Shop", to: "/shop" },
+        { label: "Complete Bakery Menu", to: "/menu" },
+        { label: "Request Custom Cake", to: "/custom-cake" },
       ],
     };
   }
@@ -523,12 +532,12 @@ export function processAiMessage(params: {
   // Default helpful response
   return {
     text: isAdmin
-      ? `You're viewing ${PAGE_LABELS[activePage]} as an Administrator. Ask me about bakery/restaurant data or instruct me directly—for example: "Update the bakery contact number to +250 788 000 111", "Create a new homepage section featuring our seasonal creations", or "Change the Master Book Gallery cover to chocolateCake".`
-      : `Welcome to ${doc.business.brandName}! I can help you explore our Bakery Shop, browse the Restaurant Menu, commission a Custom Cake, search Chef Eric's ${recipes.length} recipes, or check opening hours and delivery details.`,
+      ? `You're viewing ${PAGE_LABELS[activePage]} as an Administrator. Ask me about bakery operations or instruct me directly—for example: "Update the bakery contact number to +250 788 000 111" or "Create a new homepage section".`
+      : `Welcome to ${doc.business.brandName}! Explore our four collections (Cakes, Breads, Pastries & Treats, Snacks & Savouries), request a custom cake, read our Bakery Journal, or browse Chef Eric's recipes.`,
     suggestedLinks: [
-      { label: "Bakery Shop", to: "/shop" },
-      { label: "Restaurant Menu", to: "/menu" },
-      { label: "Chef Eric's Recipes", to: "/recipes" },
+      { label: "Our Collections", to: "/collections" },
+      { label: "Complete Menu", to: "/menu" },
+      { label: "Request Custom Cake", to: "/custom-cake" },
     ],
   };
 }

@@ -3,6 +3,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   BarChart3,
   BookOpen,
+  FolderTree,
+  Globe,
   LayoutDashboard,
   Layers,
   Package,
@@ -10,16 +12,20 @@ import {
   ShoppingBag,
   Sparkles,
   Truck,
+  Users,
 } from "lucide-react";
 import { useState } from "react";
 import {
   AdminAnalyticsPanel,
   AdminBlogAndPromotionsPanel,
+  AdminCategoriesPanel,
+  AdminCustomersPanel,
   AdminDeliveriesPanel,
   AdminInventoryPanel,
   AdminOrdersAndEnquiriesPanel,
   AdminOverviewPanel,
   AdminSettingsPanel,
+  AdminTranslationsPanel,
 } from "@/components/admin/AdminDashboardModules";
 import { VisualSiteEditor } from "@/components/admin/VisualSiteEditor";
 import { PageHero } from "@/components/site/PageHero";
@@ -50,20 +56,26 @@ type AdminModule =
   | "orders"
   | "deliveries"
   | "inventory"
+  | "categories"
+  | "customers"
   | "blog"
   | "promotions"
+  | "translations"
   | "editor"
   | "settings";
 
 const ADMIN_TABS: Array<{ id: AdminModule; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { id: "analytics", label: "Analytics & Reports", icon: BarChart3 },
-  { id: "orders", label: "Orders & Enquiries", icon: ShoppingBag },
-  { id: "deliveries", label: "Deliveries", icon: Truck },
+  { id: "dashboard", label: "Overview", icon: LayoutDashboard },
   { id: "inventory", label: "Products / Inventory", icon: Package },
-  { id: "blog", label: "Blog", icon: BookOpen },
+  { id: "categories", label: "Categories", icon: FolderTree },
+  { id: "orders", label: "Orders & Cake Requests", icon: ShoppingBag },
+  { id: "customers", label: "Customers", icon: Users },
+  { id: "blog", label: "Blog Management", icon: BookOpen },
+  { id: "translations", label: "Translations (RW/EN/FR)", icon: Globe },
+  { id: "editor", label: "Website Content & Visual Editor", icon: Layers },
+  { id: "deliveries", label: "Deliveries", icon: Truck },
+  { id: "analytics", label: "Analytics & Reports", icon: BarChart3 },
   { id: "promotions", label: "Promotions", icon: Sparkles },
-  { id: "editor", label: "Site Configuration & Visual Editor", icon: Layers },
   { id: "settings", label: "Settings & Audit", icon: Settings },
 ];
 
@@ -159,8 +171,20 @@ function AdminPage() {
           <AdminInventoryPanel products={data.products} menuItems={data.menuItems} />
         )}
 
+        {activeModule === "categories" && (
+          <AdminCategoriesPanel products={data.products} />
+        )}
+
+        {activeModule === "customers" && (
+          <AdminCustomersPanel orders={data.orders} enquiries={data.enquiries} />
+        )}
+
         {activeModule === "blog" && (
           <AdminBlogAndPromotionsPanel mode="blog" actorEmail={actorEmail} />
+        )}
+
+        {activeModule === "translations" && (
+          <AdminTranslationsPanel actorEmail={actorEmail} />
         )}
 
         {activeModule === "promotions" && (

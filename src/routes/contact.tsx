@@ -1,15 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, Clock, MapPin, MessageCircle, Send } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, MapPin, MessageCircle, Send } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { BakeryBreadcrumbs } from "@/components/site/BakeryBreadcrumbs";
 import { CustomSectionsRenderer } from "@/components/site/CustomSections";
-import { PageHero } from "@/components/site/PageHero";
 import { Button } from "@/components/ui/button";
 import { photos } from "@/data/book";
 import { useSiteConfig } from "@/hooks/use-site-config";
 import { submitContactEnquiry } from "@/lib/catalog.functions";
 import { buildWhatsAppOrderUrl, EMAIL, PHONE, PHONE_DISPLAY } from "@/lib/contact";
+import { useI18n } from "@/lib/i18n";
 import { resolveSiteImage } from "@/lib/site-config";
 
 export const Route = createFileRoute("/contact")({
@@ -30,11 +31,12 @@ export const Route = createFileRoute("/contact")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: Contact,
+  component: ContactPage,
 });
 
-function Contact() {
+function ContactPage() {
   const { doc, getPageSections } = useSiteConfig(false);
+  const { t } = useI18n();
   const sections = getPageSections("contact");
   const hero = sections.find((s) => s.id === "contact-hero");
   const business = doc.business;
@@ -50,7 +52,7 @@ function Contact() {
   const [senderPhone, setSenderPhone] = useState("");
   const [subject, setSubject] = useState("Bakery / Celebration Cake Enquiry");
   const [message, setMessage] = useState("");
-  const [company, setCompany] = useState(""); // honeypot
+  const [company, setCompany] = useState("");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
 
@@ -70,7 +72,7 @@ function Contact() {
       });
       setSent(true);
       setMessage("");
-      toast.success("Your message has been delivered to Chef Eric's team.");
+      toast.success("Your message has been delivered to our bakery team.");
     } catch {
       toast.error("Could not send enquiry. Please email or call us directly.");
     } finally {
@@ -79,97 +81,117 @@ function Contact() {
   }
 
   return (
-    <>
-      <PageHero
-        eyebrow={hero?.eyebrow ?? "Contact & Reservations"}
-        title={<>{hero?.heading ?? "Chef Eric at The Rolling Pin Bakery."}</>}
-      >
-        {hero?.body ?? "Reach Chef Eric at The Rolling Pin Bakery directly by email, phone, WhatsApp, or the enquiry form below."}
-      </PageHero>
+    <div className="bg-ivory text-[#281A17]">
+      <section className="border-b border-border bg-cream/75 pt-28 pb-12 md:pt-36">
+        <div className="mx-auto max-w-7xl px-5 md:px-10">
+          <BakeryBreadcrumbs items={[{ label: t("nav.contact") }]} />
+          <p className="eyebrow text-[#8c6313]">{t("contact.eyebrow")}</p>
+          <h1 className="mt-3 font-display text-4xl text-[#281A17] sm:text-6xl">
+            {hero?.heading ?? t("contact.title")}
+          </h1>
+          <p className="mt-4 max-w-2xl text-base text-[#74645B] sm:text-lg">
+            {hero?.body ?? "Reach The Rolling Pin Bakery directly by phone, WhatsApp, email, or the enquiry form below."}
+          </p>
+        </div>
+      </section>
 
-      <section className="mx-auto grid max-w-7xl gap-12 px-5 pb-28 md:grid-cols-[0.95fr_1.05fr] md:px-10">
-        <div className="space-y-8 border-t hairline pt-8">
-          <div>
-            <p className="eyebrow text-brass">Email</p>
-            <a href={`mailto:${email}`} className="mt-2 inline-block font-display text-3xl hover:text-brass">
-              {email}
-            </a>
-          </div>
-          <div>
-            <p className="eyebrow text-brass">Phone</p>
-            <a href={`tel:${phone}`} className="mt-2 inline-block font-display text-3xl hover:text-brass">
-              {phoneDisplay}
-            </a>
-          </div>
-          <div>
-            <p className="eyebrow text-brass">Location</p>
-            <p className="mt-2 flex items-start gap-2 font-display text-2xl">
-              <MapPin className="mt-1 size-5 shrink-0 text-brass" />
-              <span>{business.address}, {business.city}</span>
-            </p>
-          </div>
-          <div>
-            <p className="eyebrow text-brass">Opening Hours</p>
-            <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
-              {business.openingHours.map((slot) => (
-                <li key={slot.days} className="flex items-center gap-3">
-                  <Clock className="size-4 text-brass" />
-                  <span className="font-medium text-foreground">{slot.days}:</span>
-                  <span>{slot.hours}</span>
-                </li>
-              ))}
-            </ul>
+      <section className="mx-auto grid max-w-7xl gap-12 px-5 py-16 md:grid-cols-[0.95fr_1.05fr] md:px-10">
+        <div className="space-y-7">
+          <div className="rounded-lg border border-border bg-white p-6 space-y-6">
+            <div>
+              <p className="eyebrow text-[#8c6313]">Email</p>
+              <a href={`mailto:${email}`} className="mt-1.5 inline-block font-display text-2xl text-[#281A17] hover:text-burgundy">
+                {email}
+              </a>
+            </div>
+            <div>
+              <p className="eyebrow text-[#8c6313]">Phone</p>
+              <a href={`tel:${phone}`} className="mt-1.5 inline-block font-display text-2xl tabular-nums text-[#281A17] hover:text-burgundy">
+                {phoneDisplay}
+              </a>
+            </div>
+            <div>
+              <p className="eyebrow text-[#8c6313]">Location</p>
+              <p className="mt-1.5 flex items-start gap-2 font-display text-xl text-[#281A17]">
+                <MapPin className="mt-1 size-5 shrink-0 text-burgundy" />
+                <span>{business.address}, {business.city}</span>
+              </p>
+              {business.googleMapsUrl && (
+                <a
+                  href={business.googleMapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-burgundy hover:underline"
+                >
+                  Open in Google Maps <ExternalLink className="size-3.5" />
+                </a>
+              )}
+            </div>
+            <div>
+              <p className="eyebrow text-[#8c6313]">{t("footer.hours")}</p>
+              <ul className="mt-2.5 space-y-1.5 text-sm text-[#74645B]">
+                {business.openingHours.map((slot) => (
+                  <li key={slot.days} className="flex items-center gap-2.5">
+                    <Clock className="size-4 text-burgundy" />
+                    <span className="font-medium text-[#281A17]">{slot.days}:</span>
+                    <span className="tabular-nums">{slot.hours}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="flex flex-wrap gap-3 border-t border-border pt-5">
+              <a
+                href={buildWhatsAppOrderUrl(`Hello ${business.brandName}! I would like to get in touch.`)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded bg-[#25D366] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-white hover:opacity-90"
+              >
+                <MessageCircle className="size-4" /> {t("contact.whatsapp")}
+              </a>
+              <Link
+                to="/custom-cake"
+                className="inline-flex items-center rounded border border-burgundy px-5 py-3 text-xs font-semibold uppercase tracking-wider text-burgundy hover:bg-burgundy hover:text-white"
+              >
+                {t("collection.requestCustomCake")}
+              </Link>
+            </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 pt-2">
-            <a
-              href={buildWhatsAppOrderUrl(`Hello ${business.brandName}! I would like to get in touch.`)}
-              target="_blank"
-              rel="noreferrer"
-              className="eyebrow inline-flex items-center gap-2 bg-[#25D366] px-6 py-3 text-white hover:opacity-90"
-            >
-              <MessageCircle className="size-4" /> WhatsApp Chat
-            </a>
-            <a
-              href={`mailto:${email}`}
-              className="eyebrow border border-brand px-6 py-3 text-brand transition hover:bg-brand hover:text-white"
-            >
-              Email Chef Eric
-            </a>
-            <Link to="/recipes" className="eyebrow inline-block border-b border-brass pb-1 pt-3">
-              Browse the recipes
-            </Link>
-          </div>
-
-          <div className="aspect-[16/10] overflow-hidden pt-4">
-            <img src={sideImg.src} alt={hero?.imageAlt || photos.teamGlazing.caption} loading="lazy" className="h-full w-full object-cover" />
+          <div className="overflow-hidden rounded-lg border border-border bg-white p-2">
+            <img
+              src={sideImg.src}
+              alt={hero?.imageAlt || photos.teamGlazing.caption}
+              loading="lazy"
+              className="aspect-[16/10] w-full rounded object-cover object-top"
+            />
           </div>
         </div>
 
-        <div className="border hairline bg-card p-6 md:p-10">
-          <p className="eyebrow text-brass">Send an Enquiry</p>
-          <h2 className="mt-2 text-4xl">Write to the bakery</h2>
-          <p className="mt-3 text-sm text-muted-foreground">
-            Whether you are planning a custom celebration cake, private dining, catering, or wholesale bread supply, we respond promptly.
+        <div className="rounded-lg border border-border bg-white p-6 shadow-xs md:p-10">
+          <p className="eyebrow text-[#8c6313]">Send an Enquiry</p>
+          <h2 className="mt-2 font-display text-4xl text-[#281A17]">Write to the Bakery</h2>
+          <p className="mt-2 text-sm text-[#74645B]">
+            Custom wedding cakes, catering platters, corporate orders, or general enquiries.
           </p>
 
           {sent ? (
-            <div className="mt-8 border border-brass/50 bg-paper p-8 text-center">
-              <CheckCircle2 className="mx-auto size-8 text-brass" />
-              <h3 className="mt-4 text-3xl">Message received</h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Thank you for reaching out. Chef Eric’s team will reply shortly via email or phone.
+            <div className="mt-8 rounded border border-gold/50 bg-cream/60 p-8 text-center">
+              <CheckCircle2 className="mx-auto size-10 text-burgundy" />
+              <h3 className="mt-3 font-display text-3xl text-[#281A17]">Message Received</h3>
+              <p className="mt-2 text-sm text-[#74645B]">
+                Thank you for reaching out. Our team will respond promptly.
               </p>
               <button
                 type="button"
                 onClick={() => setSent(false)}
-                className="eyebrow mt-6 border-b border-brass pb-1 text-brass"
+                className="mt-5 rounded bg-burgundy px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-white"
               >
-                Send another message
+                Send Another Message
               </button>
             </div>
           ) : (
-            <form onSubmit={(e) => void handleSubmit(e)} className="mt-8 space-y-5">
+            <form onSubmit={(e) => void handleSubmit(e)} className="mt-7 space-y-5">
               <input
                 type="text"
                 tabIndex={-1}
@@ -180,35 +202,66 @@ function Contact() {
                 aria-hidden="true"
               />
               <label className="block">
-                <span className="eyebrow text-muted-foreground">Your Name</span>
-                <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className="mt-2 w-full border hairline bg-background px-4 py-3 text-sm outline-none focus:border-brass" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#74645B]">Name</span>
+                <input
+                  required
+                  maxLength={80}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="mt-1.5 w-full rounded border border-border bg-ivory px-4 py-3 text-sm outline-none focus:border-burgundy"
+                />
               </label>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block">
-                  <span className="eyebrow text-muted-foreground">Email</span>
-                  <input required type="email" maxLength={254} value={senderEmail} onChange={(e) => setSenderEmail(e.target.value)} className="mt-2 w-full border hairline bg-background px-4 py-3 text-sm outline-none focus:border-brass" />
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#74645B]">Email</span>
+                  <input
+                    required
+                    type="email"
+                    maxLength={254}
+                    value={senderEmail}
+                    onChange={(e) => setSenderEmail(e.target.value)}
+                    className="mt-1.5 w-full rounded border border-border bg-ivory px-4 py-3 text-sm outline-none focus:border-burgundy"
+                  />
                 </label>
                 <label className="block">
-                  <span className="eyebrow text-muted-foreground">Phone (Optional)</span>
-                  <input maxLength={40} value={senderPhone} onChange={(e) => setSenderPhone(e.target.value)} placeholder="+250 7..." className="mt-2 w-full border hairline bg-background px-4 py-3 text-sm outline-none focus:border-brass" />
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#74645B]">Phone</span>
+                  <input
+                    maxLength={40}
+                    value={senderPhone}
+                    onChange={(e) => setSenderPhone(e.target.value)}
+                    placeholder="+250 7..."
+                    className="mt-1.5 w-full rounded border border-border bg-ivory px-4 py-3 text-sm outline-none focus:border-burgundy"
+                  />
                 </label>
               </div>
               <label className="block">
-                <span className="eyebrow text-muted-foreground">Topic / Subject</span>
-                <select value={subject} onChange={(e) => setSubject(e.target.value)} className="mt-2 w-full border hairline bg-background px-4 py-3 text-sm outline-none focus:border-brass">
-                  <option>Bakery / Celebration Cake Enquiry</option>
-                  <option>Restaurant Table Reservation</option>
-                  <option>Catering & Corporate Events</option>
-                  <option>Master Recipe Book & Workshops</option>
-                  <option>General Feedback</option>
-                </select>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#74645B]">Subject</span>
+                <input
+                  required
+                  maxLength={120}
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  className="mt-1.5 w-full rounded border border-border bg-ivory px-4 py-3 text-sm outline-none focus:border-burgundy"
+                />
               </label>
               <label className="block">
-                <span className="eyebrow text-muted-foreground">Message</span>
-                <textarea required maxLength={3000} rows={5} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Tell us your preferred date, guest count, or question…" className="mt-2 w-full border hairline bg-background p-4 text-sm outline-none focus:border-brass" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#74645B]">Message</span>
+                <textarea
+                  required
+                  maxLength={3000}
+                  rows={5}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Preferred date, product quantities, or question…"
+                  className="mt-1.5 w-full rounded border border-border bg-ivory p-4 text-sm outline-none focus:border-burgundy"
+                />
               </label>
-              <Button type="submit" disabled={sending} className="eyebrow h-auto w-full gap-2 bg-primary py-4 text-white transition hover:bg-brand">
-                <Send className="size-4" /> {sending ? "Sending…" : "Send Enquiry"}
+              <Button
+                type="submit"
+                disabled={sending}
+                className="h-auto w-full gap-2 bg-burgundy py-4 text-xs font-semibold uppercase tracking-[0.2em] text-white hover:bg-burgundy-dark"
+              >
+                <Send className="size-4 text-gold-warm" /> {sending ? "Sending…" : t("contact.send")}
               </Button>
             </form>
           )}
@@ -216,6 +269,6 @@ function Contact() {
       </section>
 
       <CustomSectionsRenderer sections={sections} />
-    </>
+    </div>
   );
 }

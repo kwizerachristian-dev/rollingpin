@@ -2,13 +2,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Download,
+  Globe,
+  Layers,
   Package,
   Plus,
+  Printer,
   ShieldCheck,
   Sparkles,
   Trash2,
   Truck,
   TrendingUp,
+  Users,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
@@ -31,7 +35,8 @@ import {
   upsertAdminMenuItem,
   upsertAdminProduct,
 } from "@/lib/account.functions";
-import { formatRwf, MENU_CATEGORIES, SHOP_CATEGORIES } from "@/lib/catalog";
+import { BAKERY_COLLECTIONS, formatRwf, MENU_CATEGORIES, resolveProductTaxonomy, SHOP_CATEGORIES } from "@/lib/catalog";
+import { DEFAULT_TRANSLATIONS, LOCALES, type Locale } from "@/lib/i18n";
 import type { DeliveryRecord, StaffMember } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 
@@ -621,7 +626,7 @@ export function AdminInventoryPanel({
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
-  const [category, setCategory] = useState<string>(SHOP_CATEGORIES[0]);
+  const [category, setCategory] = useState<string>(SHOP_CATEGORIES[0] ?? "Birthday & Celebration Cakes");
   const [priceRwf, setPriceRwf] = useState("12000");
   const [imageKey, setImageKey] = useState("opera");
   const [available, setAvailable] = useState(true);
@@ -638,7 +643,7 @@ export function AdminInventoryPanel({
     setName("");
     setSlug("");
     setDescription("");
-    setCategory(nextMode === "shop" ? SHOP_CATEGORIES[0] : MENU_CATEGORIES[0]);
+    setCategory((nextMode === "shop" ? SHOP_CATEGORIES[0] : MENU_CATEGORIES[0]) ?? "Birthday & Celebration Cakes");
     setPriceRwf("12000");
     setAvailable(true);
     setFeatured(false);
@@ -750,14 +755,27 @@ export function AdminInventoryPanel({
             <label className="block">
               <span className="eyebrow text-muted-foreground">Photo Key</span>
               <select value={imageKey} onChange={(e) => setImageKey(e.target.value)} className="mt-1 w-full border hairline bg-background px-3 py-2 text-sm">
-                <option value="opera">opera</option>
-                <option value="braided">braided</option>
-                <option value="brownBread">brownBread</option>
-                <option value="chocolateCake">chocolateCake</option>
-                <option value="mousse">mousse</option>
-                <option value="pavlova">pavlova</option>
-                <option value="viennoiserie">viennoiserie</option>
-                <option value="platedMousse">platedMousse</option>
+                <option value="subWeddingCake">Wedding Cake (subWeddingCake)</option>
+                <option value="subBirthdayCake">Birthday &amp; Celebration Cake (subBirthdayCake)</option>
+                <option value="subCustomCake">Custom Cake (subCustomCake)</option>
+                <option value="subWhiteBread">White Bread (subWhiteBread)</option>
+                <option value="brownBread">Brown Bread (brownBread)</option>
+                <option value="subWholeWheatBread">Whole Wheat Bread (subWholeWheatBread)</option>
+                <option value="subCupcakes">Cupcakes (subCupcakes)</option>
+                <option value="subMuffins">Muffins (subMuffins)</option>
+                <option value="subCroissants">Croissants (subCroissants)</option>
+                <option value="subCookies">Cookies (subCookies)</option>
+                <option value="subDonuts">Donuts (subDonuts)</option>
+                <option value="subSamosas">Samosas (subSamosas)</option>
+                <option value="subSausageRolls">Sausage Rolls (subSausageRolls)</option>
+                <option value="subMeatPies">Meat Pies (subMeatPies)</option>
+                <option value="opera">Blackberry Opera Cake (opera)</option>
+                <option value="braided">Braided Milk Loaf (braided)</option>
+                <option value="chocolateCake">Chocolate Cake (chocolateCake)</option>
+                <option value="mousse">Mousse-Crémeux (mousse)</option>
+                <option value="pavlova">Tropical Pavlova (pavlova)</option>
+                <option value="viennoiserie">Viennoiserie (viennoiserie)</option>
+                <option value="platedMousse">Chocolate Tart / Mousse (platedMousse)</option>
               </select>
             </label>
           )}
@@ -897,7 +915,14 @@ export function AdminBlogAndPromotionsPanel({
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
               <span className="eyebrow text-muted-foreground">Category</span>
-              <input value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1 w-full border hairline bg-background px-3 py-2 text-sm" />
+              <select value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1 w-full border hairline bg-background px-3 py-2 text-sm">
+                <option value="Baking Tips">Baking Tips</option>
+                <option value="Recipes">Recipes</option>
+                <option value="Cakes & Celebrations">Cakes &amp; Celebrations</option>
+                <option value="Bread & Pastry">Bread &amp; Pastry</option>
+                <option value="Bakery News">Bakery News</option>
+                <option value="Behind the Scenes">Behind the Scenes</option>
+              </select>
             </label>
             <label className="block">
               <span className="eyebrow text-muted-foreground">Status</span>
@@ -1147,6 +1172,230 @@ export function AdminSettingsPanel({ actorEmail }: { actorEmail: string }) {
               </div>
             ))
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AdminCategoriesPanel({ products }: { products: AdminProductRow[] }) {
+  return (
+    <div className="space-y-6">
+      <div className="border hairline bg-card p-6">
+        <div className="flex items-center gap-2 text-brass">
+          <Layers className="size-4" />
+          <span className="eyebrow">Strict Four-Collection Storefront Architecture</span>
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">
+          All storefront routes are organized into exactly four main collections and fourteen canonical subcategories to preserve clean brand navigation on desktop and mobile.
+        </p>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        {BAKERY_COLLECTIONS.map((col, idx) => {
+          const matchingProducts = products.filter(
+            (p) => resolveProductTaxonomy(p.category, p.slug).collectionSlug === col.slug,
+          );
+          return (
+            <div key={col.slug} className="border hairline bg-card p-6">
+              <div className="flex items-baseline justify-between border-b hairline pb-3">
+                <div>
+                  <span className="eyebrow text-brass">Collection 0{idx + 1}</span>
+                  <h2 className="mt-1 text-3xl">{col.title}</h2>
+                </div>
+                <span className="eyebrow text-muted-foreground">
+                  {matchingProducts.length} SKUs
+                </span>
+              </div>
+              <ul className="mt-4 divide-y divide-border/50 text-sm">
+                {col.subcategories.map((sub) => {
+                  const subCount = matchingProducts.filter(
+                    (p) => resolveProductTaxonomy(p.category, p.slug).subcategoryName === sub.name,
+                  ).length;
+                  return (
+                    <li key={sub.slug} className="flex items-center justify-between py-2.5">
+                      <span>{sub.name}</span>
+                      <span className="tabular-nums text-xs text-muted-foreground">{subCount} products</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function AdminCustomersPanel({
+  orders,
+  enquiries,
+}: {
+  orders: AdminOrderRow[];
+  enquiries: AdminEnquiryRow[];
+}) {
+  const summaries = useMemo(() => {
+    const map = new Map<
+      string,
+      { label: string; orders: number; totalRwf: number; enquiries: number; lastActivity: string }
+    >();
+    for (const o of orders) {
+      const key = o.user_id;
+      const cur = map.get(key) ?? {
+        label: `Customer ${key.slice(0, 8).toUpperCase()}`,
+        orders: 0,
+        totalRwf: 0,
+        enquiries: 0,
+        lastActivity: o.created_at,
+      };
+      cur.orders += 1;
+      cur.totalRwf += o.status !== "cancelled" ? o.total_rwf : 0;
+      if (o.created_at > cur.lastActivity) cur.lastActivity = o.created_at;
+      map.set(key, cur);
+    }
+    for (const e of enquiries) {
+      const key = e.email.toLowerCase();
+      const cur = map.get(key) ?? {
+        label: `${e.name} (${e.email})`,
+        orders: 0,
+        totalRwf: 0,
+        enquiries: 0,
+        lastActivity: e.created_at,
+      };
+      cur.enquiries += 1;
+      if (e.created_at > cur.lastActivity) cur.lastActivity = e.created_at;
+      map.set(key, cur);
+    }
+    return Array.from(map.entries()).map(([id, data]) => ({ id, ...data }));
+  }, [orders, enquiries]);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border hairline bg-card p-6">
+        <div className="flex items-center gap-2 text-brass">
+          <Users className="size-4" />
+          <span className="eyebrow">Customer Directory ({summaries.length})</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="eyebrow inline-flex items-center gap-2 border hairline px-4 py-2 hover:border-brass"
+        >
+          <Printer className="size-3.5" /> Print Summary
+        </button>
+      </div>
+
+      {summaries.length === 0 ? (
+        <div className="border hairline bg-card p-10 text-center text-muted-foreground">
+          No customer orders or enquiries recorded yet.
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {summaries.map((c) => (
+            <div key={c.id} className="border hairline bg-card p-5">
+              <h3 className="font-display text-2xl">{c.label}</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Last active: {new Date(c.lastActivity).toLocaleDateString()}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-6 border-t border-border/50 pt-3 text-xs">
+                <span>Orders: <strong>{c.orders}</strong></span>
+                <span>Spend: <strong className="tabular-nums">{formatRwf(c.totalRwf)}</strong></span>
+                <span>Enquiries / Custom Cakes: <strong>{c.enquiries}</strong></span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AdminTranslationsPanel({ actorEmail }: { actorEmail: string }) {
+  const { draft, mutate } = useSiteConfig(true);
+  const [targetLang, setTargetLang] = useState<Locale>("rw");
+  const [filterText, setFilterText] = useState("");
+
+  const keys = Object.keys(DEFAULT_TRANSLATIONS.en) as Array<keyof typeof DEFAULT_TRANSLATIONS.en>;
+  const filteredKeys = keys.filter(
+    (k) =>
+      !filterText.trim() ||
+      k.toLowerCase().includes(filterText.trim().toLowerCase()) ||
+      DEFAULT_TRANSLATIONS.en[k].toLowerCase().includes(filterText.trim().toLowerCase()),
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border hairline bg-card p-6">
+        <div>
+          <div className="flex items-center gap-2 text-brass">
+            <Globe className="size-4" />
+            <span className="eyebrow">Storefront Translation Management</span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Customize public storefront labels in Kinyarwanda (RW), English (EN), and French (FR). The Admin Dashboard itself always remains English-only.
+          </p>
+        </div>
+
+        <div className="flex gap-2">
+          {LOCALES.map((loc) => (
+            <button
+              key={loc.code}
+              type="button"
+              onClick={() => setTargetLang(loc.code)}
+              className={cn(
+                "eyebrow border px-4 py-2 text-xs transition",
+                targetLang === loc.code ? "border-primary bg-primary text-primary-foreground" : "hover:border-brass",
+              )}
+            >
+              {loc.label} ({loc.short})
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="border hairline bg-card p-6 space-y-4">
+        <input
+          value={filterText}
+          onChange={(e) => setFilterText(e.target.value)}
+          placeholder="Filter translation keys (e.g. home.hero, col.cakes, checkout)…"
+          className="w-full border hairline bg-background px-4 py-2.5 text-sm outline-none focus:border-brass"
+        />
+
+        <div className="max-h-[520px] space-y-3 overflow-y-auto pr-2">
+          {filteredKeys.slice(0, 60).map((key) => {
+            const baseDefault = DEFAULT_TRANSLATIONS[targetLang][key];
+            const currentOverride = draft.translationOverrides?.[targetLang]?.[key] ?? "";
+            return (
+              <div key={key} className="grid gap-3 border-b border-border/50 pb-3 md:grid-cols-[0.45fr_0.55fr] md:items-center">
+                <div>
+                  <p className="font-mono text-[0.68rem] text-brass">{key}</p>
+                  <p className="text-xs text-muted-foreground">Default EN: {DEFAULT_TRANSLATIONS.en[key]}</p>
+                </div>
+                <input
+                  value={currentOverride || baseDefault}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    mutate(
+                      (d) => {
+                        d.translationOverrides = d.translationOverrides ?? {};
+                        d.translationOverrides[targetLang] = d.translationOverrides[targetLang] ?? {};
+                        d.translationOverrides[targetLang]![key] = val;
+                      },
+                      {
+                        targetPage: "all",
+                        description: `Updated ${targetLang.toUpperCase()} translation for ${key}`,
+                        actor: actorEmail,
+                        actorType: "admin",
+                        autoPublish: true,
+                      },
+                    );
+                  }}
+                  className="w-full border hairline bg-background px-3 py-2 text-sm outline-none focus:border-brass"
+                />
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

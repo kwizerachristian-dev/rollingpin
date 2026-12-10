@@ -5,12 +5,14 @@ const STORAGE_KEY = "rolling-pin-cart";
 
 export interface AddCartOptions {
   quantity?: number | undefined;
-  orderType?: "bakery" | "restaurant_takeaway" | undefined;
+  orderType?: "bakery" | "custom_cake" | undefined;
   isSupabaseBacked?: boolean | undefined;
   unitPriceRwf?: number | undefined;
   sizeLabel?: string | undefined;
   flavour?: string | undefined;
   toppingLabel?: string | undefined;
+  tierLabel?: string | undefined;
+  eventDate?: string | undefined;
   customNote?: string | undefined;
 }
 
@@ -21,14 +23,17 @@ function buildLineKey(productId: string, opts?: AddCartOptions): string {
     opts?.sizeLabel ?? "",
     opts?.flavour ?? "",
     opts?.toppingLabel ?? "",
+    opts?.tierLabel ?? "",
+    opts?.eventDate ?? "",
     opts?.customNote ?? "",
   ].join("::");
 }
 
 function normalizeStoredLine(raw: Partial<CartLine> & { productId: string }): CartLine {
-  const orderType = raw.orderType ?? "bakery";
+  const rawType = raw.orderType as string | undefined;
+  const orderType: CartLine["orderType"] = rawType === "custom_cake" ? "custom_cake" : "bakery";
   return {
-    lineKey: raw.lineKey ?? buildLineKey(raw.productId, { orderType, sizeLabel: raw.sizeLabel, flavour: raw.flavour, toppingLabel: raw.toppingLabel, customNote: raw.customNote }),
+    lineKey: raw.lineKey ?? buildLineKey(raw.productId, { orderType, sizeLabel: raw.sizeLabel, flavour: raw.flavour, toppingLabel: raw.toppingLabel, tierLabel: raw.tierLabel, eventDate: raw.eventDate, customNote: raw.customNote }),
     productId: raw.productId,
     slug: raw.slug ?? raw.productId,
     name: raw.name ?? "Bakery item",
@@ -40,6 +45,8 @@ function normalizeStoredLine(raw: Partial<CartLine> & { productId: string }): Ca
     sizeLabel: raw.sizeLabel,
     flavour: raw.flavour,
     toppingLabel: raw.toppingLabel,
+    tierLabel: raw.tierLabel,
+    eventDate: raw.eventDate,
     customNote: raw.customNote,
   };
 }
@@ -111,6 +118,8 @@ export function useCart() {
           sizeLabel: opts?.sizeLabel,
           flavour: opts?.flavour,
           toppingLabel: opts?.toppingLabel,
+          tierLabel: opts?.tierLabel,
+          eventDate: opts?.eventDate,
           customNote: opts?.customNote,
         },
       ];

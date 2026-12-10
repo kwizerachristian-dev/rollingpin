@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { getMyAccount, updateMyProfile } from "@/lib/account.functions";
 import { formatRwf } from "@/lib/catalog";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const accountQueryOptions = queryOptions({
@@ -45,6 +46,7 @@ function AccountPage() {
   const updateProfile = useServerFn(updateMyProfile);
   const queryClient = useQueryClient();
   const signOut = useSignOut();
+  const { t } = useI18n();
 
   async function saveProfile(event: React.FormEvent) {
     event.preventDefault();
@@ -72,7 +74,7 @@ function AccountPage() {
   return (
     <>
       <PageHero
-        eyebrow="Customer Account"
+        eyebrow={t("nav.account")}
         title={
           <>
             Hello, <em className="text-brass">{data.profile?.display_name ?? "Customer"}.</em>
@@ -98,8 +100,8 @@ function AccountPage() {
           <div className="space-y-6">
             <form onSubmit={(event) => void saveProfile(event)} className="border hairline bg-card p-6 md:p-8 space-y-5">
               <div>
-                <p className="eyebrow text-brass">Account Settings</p>
-                <h2 className="mt-1 text-3xl">Profile & Delivery Details</h2>
+                <p className="eyebrow text-brass">{t("account.overview")}</p>
+                <h2 className="mt-1 text-3xl">{t("account.profile")}</h2>
               </div>
 
               <label className="block">

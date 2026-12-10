@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { supabase } from "@/integrations/supabase/client";
+import { useI18n } from "@/lib/i18n";
 import { safeAuthDestination } from "@/lib/auth";
 
 type AuthSearch = { redirect?: string | undefined };
@@ -41,6 +42,7 @@ function AuthPage() {
   const { user, isLoading } = useAuthUser();
   const navigate = useNavigate();
   const signOut = useSignOut();
+  const { t } = useI18n();
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -95,8 +97,8 @@ function AuthPage() {
         ) : (
           <div className="border hairline bg-card p-6 md:p-8">
             <div className="grid grid-cols-2 border hairline">
-              <button onClick={() => { setMode("login"); setError(""); setMessage(""); }} className={`eyebrow py-3 ${mode === "login" ? "bg-primary text-primary-foreground" : ""}`}>Login</button>
-              <button onClick={() => { setMode("register"); setError(""); setMessage(""); }} className={`eyebrow py-3 ${mode === "register" ? "bg-primary text-primary-foreground" : ""}`}>Register</button>
+              <button onClick={() => { setMode("login"); setError(""); setMessage(""); }} className={`eyebrow py-3 ${mode === "login" ? "bg-primary text-primary-foreground" : ""}`}>{t("auth.login")}</button>
+              <button onClick={() => { setMode("register"); setError(""); setMessage(""); }} className={`eyebrow py-3 ${mode === "register" ? "bg-primary text-primary-foreground" : ""}`}>{t("auth.register")}</button>
             </div>
             {mode !== "forgot" && <div className="mt-8"><AuthSocialButtons redirectPath={redirectPath} onError={setError} /><div className="my-7 flex items-center gap-4"><span className="h-px flex-1 bg-border" /><span className="eyebrow text-muted-foreground">Or email</span><span className="h-px flex-1 bg-border" /></div></div>}
             <form onSubmit={(event) => void submit(event)} className="space-y-5">
@@ -105,9 +107,9 @@ function AuthPage() {
               {mode !== "forgot" && <Field label="Password" type="password" value={password} onChange={setPassword} autoComplete={mode === "register" ? "new-password" : "current-password"} minLength={8} required />}
               {error && <p role="alert" className="border border-destructive/40 p-3 text-sm text-destructive">{error}</p>}
               {message && <p role="status" className="border border-brass p-3 text-sm text-muted-foreground">{message}</p>}
-              <Button disabled={pending} className="eyebrow h-auto w-full bg-primary py-4 text-white transition hover:bg-brand">{pending ? "Please wait…" : mode === "login" ? "Login" : mode === "register" ? "Create account" : "Send reset link"}</Button>
+              <Button disabled={pending} className="eyebrow h-auto w-full bg-primary py-4 text-white transition hover:bg-brand">{pending ? "Please wait…" : mode === "login" ? t("auth.login") : mode === "register" ? t("auth.register") : "Send reset link"}</Button>
             </form>
-            <button onClick={() => { setMode(mode === "forgot" ? "login" : "forgot"); setError(""); setMessage(""); }} className="eyebrow mt-6 text-muted-foreground underline decoration-brass underline-offset-4">{mode === "forgot" ? "Back to login" : "Forgot password?"}</button>
+            <button onClick={() => { setMode(mode === "forgot" ? "login" : "forgot"); setError(""); setMessage(""); }} className="eyebrow mt-6 text-muted-foreground underline decoration-brass underline-offset-4">{mode === "forgot" ? "Back to login" : t("auth.forgot")}</button>
             <p className="mt-8 text-center text-xs text-muted-foreground">Bakery team member? <Link to="/admin/login" className="underline decoration-brass underline-offset-4">Administrator login</Link></p>
           </div>
         )}

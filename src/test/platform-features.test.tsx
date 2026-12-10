@@ -15,11 +15,12 @@ import { SiteHeader } from "@/components/site/SiteHeader";
 import { applySiteMutation, rollbackSiteCheckpoint } from "@/hooks/use-site-config";
 import { processAiMessage } from "@/lib/ai-agent-engine";
 import {
-  enrichMenuItems,
+  ALL_SUBCATEGORIES,
+  BAKERY_COLLECTIONS,
   enrichProducts,
-  MENU_CATEGORIES,
-  SHOP_CATEGORIES,
+  resolveProductTaxonomy,
 } from "@/lib/catalog";
+import { I18nProvider } from "@/lib/i18n";
 import { ensureGsap, prefersReducedMotion } from "@/lib/motion";
 import { createDefaultSiteDocument } from "@/lib/site-config";
 import { routeTree } from "@/routeTree.gen";
@@ -29,33 +30,36 @@ async function renderHeaderOnly(initialPath = "/") {
   const root = createRootRoute({
     component: () => (
       <QueryClientProvider client={queryClient}>
-        <SiteHeader />
-        <main>
-          <Outlet />
-        </main>
+        <I18nProvider>
+          <SiteHeader />
+          <main>
+            <Outlet />
+          </main>
+        </I18nProvider>
       </QueryClientProvider>
     ),
   });
-  const indexRoute = createRoute({ getParentRoute: () => root, path: "/", component: () => <div>Home</div> });
-  const shopRoute = createRoute({ getParentRoute: () => root, path: "/shop", component: () => <div>Shop</div> });
-  const menuRoute = createRoute({ getParentRoute: () => root, path: "/menu", component: () => <div>Menu</div> });
-  const chefRoute = createRoute({ getParentRoute: () => root, path: "/head-chef", component: () => <div>Chef</div> });
-  const creationsRoute = createRoute({ getParentRoute: () => root, path: "/creations", component: () => <div>Creations</div> });
-  const recipesRoute = createRoute({ getParentRoute: () => root, path: "/recipes", component: () => <div>Recipes</div> });
-  const bookRoute = createRoute({ getParentRoute: () => root, path: "/master-book", component: () => <div>Book</div> });
-  const contactRoute = createRoute({ getParentRoute: () => root, path: "/contact", component: () => <div>Contact</div> });
-  const authRoute = createRoute({ getParentRoute: () => root, path: "/auth", component: () => <div>Auth</div> });
-  const testTree = root.addChildren([
-    indexRoute,
-    shopRoute,
-    menuRoute,
-    chefRoute,
-    creationsRoute,
-    recipesRoute,
-    bookRoute,
-    contactRoute,
-    authRoute,
-  ]);
+  const paths = [
+    "/",
+    "/about",
+    "/collections",
+    "/collections/$slug",
+    "/menu",
+    "/blog",
+    "/contact",
+    "/cart",
+    "/checkout",
+    "/auth",
+    "/account",
+  ];
+  const children = paths.map((p) =>
+    createRoute({
+      getParentRoute: () => root,
+      path: p,
+      component: () => <div>{p}</div>,
+    }),
+  );
+  const testTree = root.addChildren(children);
 
   const router = createRouter({
     routeTree: testTree,
@@ -65,10 +69,10 @@ async function renderHeaderOnly(initialPath = "/") {
   render(<RouterProvider router={router} />);
 }
 
-describe("Platform navigation, routes, commerce, and AI governance", () => {
+describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", () => {
   afterEach(cleanup);
 
-  it("matches every required public and protected route", () => {
+  it("matches every required public, collection, checkout, and admin route", () => {
     const router = createRouter({
       routeTree,
       history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -76,23 +80,33 @@ describe("Platform navigation, routes, commerce, and AI governance", () => {
     });
     const paths = [
       "/",
+      "/about",
+      "/collections",
+      "/collections/cakes",
+      "/collections/breads",
+      "/collections/pastries-treats",
+      "/collections/snacks-savouries",
+      "/menu",
       "/shop",
       "/shop/blackberry-opera-cake",
-      "/menu",
+      "/custom-cake",
+      "/blog",
+      "/blog/inside-the-blackberry-opera-cake",
+      "/contact",
+      "/cart",
+      "/checkout",
+      "/order-confirmation",
+      "/auth",
+      "/admin/login",
+      "/account",
+      "/admin",
       "/head-chef",
-      "/about",
       "/creations",
       "/recipes",
       "/recipes/blackberry-opera-cake",
       "/master-book",
       "/book",
       "/gallery",
-      "/blog",
-      "/contact",
-      "/auth",
-      "/admin/login",
-      "/account",
-      "/admin",
     ];
     for (const path of paths) {
       const matches = router.matchRoutes(path);
@@ -100,34 +114,42 @@ describe("Platform navigation, routes, commerce, and AI governance", () => {
     }
   });
 
-  it("renders the exact top-level navigation and interactive Head Chef dropdown", async () => {
+  it("renders blurred glass desktop nav, Collections dropdown, and RW/EN/FR language switcher", async () => {
     await renderHeaderOnly("/");
     const navEl = screen.getByLabelText("Main");
     const mainNav = within(navEl);
 
-    expect(navEl.querySelector('a[href="/shop"]')?.textContent).toContain("Shop");
+    expect(navEl.querySelector('a[href="/"]')?.textContent).toContain("Home");
+    expect(navEl.querySelector('a[href="/about"]')?.textContent).toContain("Our Story");
+    expect(navEl.querySelector('a[href="/collections"]')?.textContent).toContain("Collections");
     expect(navEl.querySelector('a[href="/menu"]')?.textContent).toContain("Menu");
-    expect(navEl.querySelector('a[href="/head-chef"]')?.textContent).toContain("Head Chef");
+    expect(navEl.querySelector('a[href="/blog"]')?.textContent).toContain("Blog");
     expect(navEl.querySelector('a[href="/contact"]')?.textContent).toContain("Contact");
-    expect(navEl.querySelector('a[href="/auth"]')?.textContent).toMatch(/Login \/ Register/i);
 
-    // Creations, Recipes, and Master Book Gallery must NOT be separate top-level items
-    expect(navEl.querySelector('a[href="/creations"]')).toBeNull();
-    expect(navEl.querySelector('a[href="/recipes"]')).toBeNull();
-    expect(navEl.querySelector('a[href="/master-book"]')).toBeNull();
+    // Collections dropdown reveals strictly 4 main collections
+    fireEvent.click(mainNav.getByLabelText("Open Collections submenu"));
+    const submenuEl = mainNav.getByLabelText("Collections submenu");
+    expect(submenuEl.querySelector('a[href="/collections/cakes"]')).not.toBeNull();
+    expect(submenuEl.querySelector('a[href="/collections/breads"]')).not.toBeNull();
+    expect(submenuEl.querySelector('a[href="/collections/pastries-treats"]')).not.toBeNull();
+    expect(submenuEl.querySelector('a[href="/collections/snacks-savouries"]')).not.toBeNull();
 
-    // Clicking dropdown chevron reveals the 3 Head Chef submenu links
-    const toggle = mainNav.getByLabelText("Open Head Chef submenu");
-    fireEvent.click(toggle);
+    // Switch language to French and verify customer UI updates immediately
+    fireEvent.click(mainNav.getByLabelText("Language"));
+    const langMenu = mainNav.getByLabelText("Select Language");
+    fireEvent.click(within(langMenu).getByText("Français"));
+    expect(navEl.querySelector('a[href="/"]')?.textContent).toContain("Accueil");
+    expect(navEl.querySelector('a[href="/about"]')?.textContent).toContain("Notre Histoire");
 
-    const submenuEl = mainNav.getByLabelText("Head Chef submenu");
-    expect(submenuEl.querySelector('a[href="/creations"]')).not.toBeNull();
-    expect(submenuEl.querySelector('a[href="/recipes"]')).not.toBeNull();
-    expect(submenuEl.querySelector('a[href="/master-book"]')).not.toBeNull();
+    // Switch to Kinyarwanda and verify translation updates immediately
+    fireEvent.click(mainNav.getByLabelText("Langue"));
+    fireEvent.click(within(mainNav.getByLabelText("Select Language")).getByText("Kinyarwanda"));
+    expect(navEl.querySelector('a[href="/"]')?.textContent).toContain("Ahabanza");
+    expect(navEl.querySelector('a[href="/contact"]')?.textContent).toContain("Tuvugishe");
 
-    // Pressing Escape dismisses the dropdown
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(mainNav.queryByLabelText("Head Chef submenu")).toBeNull();
+    // Switch back to English cleanly
+    fireEvent.click(mainNav.getByLabelText("Ururimi"));
+    fireEvent.click(within(mainNav.getByLabelText("Select Language")).getByText("English"));
   });
 
   it("opens the hamburger mobile drawer reliably at any scroll position outside <header>", async () => {
@@ -135,54 +157,65 @@ describe("Platform navigation, routes, commerce, and AI governance", () => {
     const header = document.querySelector("header")!;
     expect(header.className).not.toContain("backdrop-blur");
 
-    // Simulate scrolling down the page away from the top
     Object.defineProperty(window, "scrollY", { value: 650, writable: true, configurable: true });
     fireEvent.scroll(window);
 
-    const openBtn = screen.getByLabelText("Open menu");
-    fireEvent.click(openBtn);
-
+    fireEvent.click(screen.getByLabelText("Open menu"));
     const mobileNav = screen.getByLabelText("Mobile");
     const drawer = document.getElementById("mobile-navigation-drawer")!;
 
-    // Drawer is portaled outside <header> so scrolled backdrop-blur never traps fixed height
     expect(header.contains(drawer)).toBe(false);
     expect(drawer.getAttribute("aria-hidden")).toBe("false");
-    expect(mobileNav.querySelector('a[href="/shop"]')).not.toBeNull();
-    expect(mobileNav.querySelector('a[href="/menu"]')).not.toBeNull();
-    expect(mobileNav.querySelector('a[href="/head-chef"]')).not.toBeNull();
-    expect(mobileNav.querySelector('a[href="/contact"]')).not.toBeNull();
 
-    // Expand Head Chef submenu inside mobile drawer
-    fireEvent.click(within(mobileNav).getByLabelText("Toggle Head Chef submenu"));
-    expect(mobileNav.querySelector('a[href="/creations"]')).not.toBeNull();
-    expect(mobileNav.querySelector('a[href="/recipes"]')).not.toBeNull();
-    expect(mobileNav.querySelector('a[href="/master-book"]')).not.toBeNull();
+    fireEvent.click(within(mobileNav).getByLabelText("Toggle Collections submenu"));
+    expect(mobileNav.querySelector('a[href="/collections/cakes"]')).not.toBeNull();
+    expect(mobileNav.querySelector('a[href="/collections/snacks-savouries"]')).not.toBeNull();
 
-    // Selecting a destination closes the drawer
     fireEvent.click(mobileNav.querySelector('a[href="/contact"]')!);
     expect(drawer.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("maps all 8 shop categories and 8 restaurant menu categories cleanly", () => {
-    const shop = enrichProducts([]);
-    const shopCats = new Set(shop.map((p) => p.canonicalCategory));
-    expect(SHOP_CATEGORIES.length).toBe(8);
-    expect(shopCats.has("Cookies and Biscuits")).toBe(true);
-    expect(shopCats.has("Custom Cakes")).toBe(true);
+  it("enforces strictly 4 collections & 14 subcategories without inventing unbacked shop prices", () => {
+    expect(BAKERY_COLLECTIONS.length).toBe(4);
+    expect(ALL_SUBCATEGORIES.length).toBe(14);
+    expect(enrichProducts([])).toEqual([]);
 
-    const menu = enrichMenuItems([]);
-    const menuCats = new Set(menu.map((m) => m.canonicalCategory));
-    expect(MENU_CATEGORIES.length).toBe(8);
-    expect(menuCats.has("Starters")).toBe(true);
-    expect(menuCats.has("Main Courses")).toBe(true);
-    expect(menuCats.has("Cold Beverages")).toBe(true);
+    const seeded = enrichProducts([
+      {
+        id: "uuid-1",
+        slug: "blackberry-opera-cake",
+        name: "Blackberry Opera Cake",
+        description: "Layered signature cake",
+        category: "Celebration Cakes",
+        price_rwf: 45000,
+        image_key: "opera",
+        featured: true,
+      },
+      {
+        id: "uuid-2",
+        slug: "custom-wedding-creation",
+        name: "Three-Tier Wedding Cake",
+        description: "Priced per consultation",
+        category: "Wedding Cakes",
+        price_rwf: 0,
+        image_key: "subWeddingCake",
+        featured: false,
+      },
+    ]);
+    expect(seeded[0]?.collectionSlug).toBe("cakes");
+    expect(seeded[0]?.hasConfiguredPrice).toBe(true);
+    expect(seeded[1]?.collectionSlug).toBe("cakes");
+    expect(seeded[1]?.subcategoryName).toBe("Wedding Cakes");
+    expect(seeded[1]?.hasConfiguredPrice).toBe(false);
+
+    expect(resolveProductTaxonomy("Samosas").collectionSlug).toBe("snacks-savouries");
+    expect(resolveProductTaxonomy("Whole Wheat Bread").collectionSlug).toBe("breads");
+    expect(resolveProductTaxonomy("Croissants").collectionSlug).toBe("pastries-treats");
   });
 
   it("enforces AI admin vs public separation and supports checkpoint rollback", () => {
     const doc = createDefaultSiteDocument();
 
-    // Public user cannot execute website edits via AI
     const publicReply = processAiMessage({
       message: "Update the bakery contact number to +250 788 123 456",
       pathname: "/",
@@ -193,7 +226,6 @@ describe("Platform navigation, routes, commerce, and AI governance", () => {
     expect(publicReply.proposal).toBeUndefined();
     expect(publicReply.text).toMatch(/Administrator/i);
 
-    // Authenticated admin gets an actionable proposal + checkpoint + rollback
     const adminReply = processAiMessage({
       message: "Update the bakery contact number to +250 788 123 456",
       pathname: "/contact",
@@ -206,7 +238,6 @@ describe("Platform navigation, routes, commerce, and AI governance", () => {
     expect(chk).not.toBeNull();
     expect(chk!.nextState.business.phoneDisplay).toBe("+250 788 123 456");
 
-    // Manual mutation & rollback test
     const chk2 = applySiteMutation(
       (draft) => {
         draft.business.brandName = "Temp Name";
@@ -220,8 +251,7 @@ describe("Platform navigation, routes, commerce, and AI governance", () => {
       },
     );
     expect(chk2.nextState.business.brandName).toBe("Temp Name");
-    const rolledBack = rollbackSiteCheckpoint(chk2.id, "previous", "admin@therollingpin.rw", true);
-    expect(rolledBack).toBe(true);
+    expect(rollbackSiteCheckpoint(chk2.id, "previous", "admin@therollingpin.rw", true)).toBe(true);
   });
 
   it("frames BakeryLogo for light and dark surfaces and registers GSAP safely", () => {
