@@ -176,7 +176,7 @@ function AdminPage() {
         )}
 
         {activeModule === "customers" && (
-          <AdminCustomersPanel orders={data.orders} enquiries={data.enquiries} />
+          <AdminCustomersPanel orders={data.orders} enquiries={data.enquiries} profiles={data.profiles} />
         )}
 
         {activeModule === "blog" && (

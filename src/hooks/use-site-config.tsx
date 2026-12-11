@@ -1,117 +1,218 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   cloneSiteDocument,
   createDefaultSiteDocument,
   type AuditLogEntry,
   type PageKey,
-  type PageSection,
   type SiteCheckpoint,
   type SiteDocument,
 } from "@/lib/site-config";
+import {
+  getAdminSiteState,
+  getPublicSiteConfig,
+  recordAdminAuditLog,
+  saveAdminSiteConfig,
+} from "@/lib/site-config.functions";
 
 const STORAGE_KEY = "rolling-pin-site-cms-v1";
-const listeners = new Set<() => void>();
+const MAX_CHECKPOINTS = 35;
 
 export interface SiteCmsStore {
-  published: SiteDocument;
   draft: SiteDocument;
+  published: SiteDocument;
   checkpoints: SiteCheckpoint[];
   auditLogs: AuditLogEntry[];
-  lastSavedAt: string | null;
+  lastSavedAt: string;
   lastPublishedAt: string | null;
-  hasUnpublishedChanges: boolean;
 }
+
+export type DbSyncStatus = "idle" | "syncing" | "synced" | "offline";
 
 function createInitialStore(): SiteCmsStore {
   const base = createDefaultSiteDocument();
+  const now = new Date().toISOString();
   return {
-    published: cloneSiteDocument(base),
     draft: cloneSiteDocument(base),
+    published: cloneSiteDocument(base),
     checkpoints: [],
     auditLogs: [],
-    lastSavedAt: null,
-    lastPublishedAt: null,
-    hasUnpublishedChanges: false,
+    lastSavedAt: now,
+    lastPublishedAt: now,
   };
 }
 
 let memoryStore: SiteCmsStore = createInitialStore();
 let hydrated = false;
+let remotePublicFetched = false;
+let remoteAdminFetched = false;
+let currentSyncStatus: DbSyncStatus = "idle";
+let currentRemoteTablesReady: boolean | null = null;
+const listeners = new Set<() => void>();
 
-function hasStorage(): boolean {
-  try {
-    return (
-      typeof window !== "undefined" &&
-      typeof window.localStorage !== "undefined" &&
-      typeof window.localStorage.getItem === "function" &&
-      typeof window.localStorage.setItem === "function"
-    );
-  } catch {
-    return false;
+function notify() {
+  for (const listener of listeners) {
+    listener();
   }
+}
+
+function isRealBrowser(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.localStorage !== "undefined" &&
+    typeof window.navigator !== "undefined" &&
+    !window.navigator.userAgent.includes("jsdom")
+  );
+}
+
+function mergeDocWithDefaults(partial?: Partial<SiteDocument> | null): SiteDocument {
+  const base = createDefaultSiteDocument();
+  if (!partial) return base;
+  return {
+    ...base,
+    ...partial,
+    business: { ...base.business, ...(partial.business ?? {}) },
+    pages: { ...base.pages, ...(partial.pages ?? {}) },
+    masterBook: { ...base.masterBook, ...(partial.masterBook ?? {}) },
+    operationalSettings: { ...base.operationalSettings, ...(partial.operationalSettings ?? {}) },
+  };
 }
 
 function loadFromStorage(): SiteCmsStore {
   if (hydrated) return memoryStore;
-  if (!hasStorage()) return memoryStore;
+  if (typeof window === "undefined") return memoryStore;
   hydrated = true;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return memoryStore;
     const parsed = JSON.parse(raw) as Partial<SiteCmsStore>;
-    if (parsed && parsed.published && parsed.draft) {
-      const defaults = createDefaultSiteDocument();
-      memoryStore = {
-        published: { ...defaults, ...parsed.published, pages: { ...defaults.pages, ...parsed.published.pages }, business: { ...defaults.business, ...parsed.published.business } },
-        draft: { ...defaults, ...parsed.draft, pages: { ...defaults.pages, ...parsed.draft.pages }, business: { ...defaults.business, ...parsed.draft.business } },
-        checkpoints: Array.isArray(parsed.checkpoints) ? parsed.checkpoints : [],
-        auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
-        lastSavedAt: parsed.lastSavedAt ?? null,
-        lastPublishedAt: parsed.lastPublishedAt ?? null,
-        hasUnpublishedChanges: Boolean(parsed.hasUnpublishedChanges),
-      };
-    }
+    const defaults = createInitialStore();
+    memoryStore = {
+      draft: mergeDocWithDefaults(parsed.draft),
+      published: mergeDocWithDefaults(parsed.published),
+      checkpoints: Array.isArray(parsed.checkpoints) ? parsed.checkpoints : defaults.checkpoints,
+      auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : defaults.auditLogs,
+      lastSavedAt: parsed.lastSavedAt ?? defaults.lastSavedAt,
+      lastPublishedAt: parsed.lastPublishedAt ?? defaults.lastPublishedAt,
+    };
   } catch {
     memoryStore = createInitialStore();
   }
   return memoryStore;
 }
 
-function persist(next: SiteCmsStore) {
+function persistLocal(next: SiteCmsStore) {
   memoryStore = next;
   hydrated = true;
-  if (hasStorage()) {
+  if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch {
-      // Quota exceeded or private mode — keep in-memory store active.
+      // Ignore storage quota errors
     }
   }
-  listeners.forEach((listener) => listener());
+  notify();
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  if (typeof window === "undefined") {
-    return () => {
-      listeners.delete(listener);
-    };
+async function syncStoreToSupabase(
+  store: SiteCmsStore,
+  checkpoint?: SiteCheckpoint,
+) {
+  if (!isRealBrowser()) return;
+  currentSyncStatus = "syncing";
+  notify();
+  try {
+    const res = await saveAdminSiteConfig({
+      data: {
+        draftJson: store.draft,
+        publishedJson: store.published,
+        publishedAt: store.lastPublishedAt,
+        checkpoint: checkpoint
+          ? {
+              targetPage: checkpoint.targetPage,
+              targetSection: checkpoint.targetSection,
+              description: checkpoint.description,
+              actorName: checkpoint.actor,
+              actorType: checkpoint.actorType,
+              previousState: checkpoint.previousState,
+              nextState: checkpoint.nextState,
+            }
+          : undefined,
+      },
+    });
+    currentRemoteTablesReady = res.synced;
+    currentSyncStatus = res.synced ? "synced" : "offline";
+  } catch {
+    currentSyncStatus = "offline";
   }
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY) {
+  notify();
+}
+
+export async function hydrateSiteConfigFromSupabase(isAdminMode: boolean): Promise<void> {
+  if (!isRealBrowser()) return;
+
+  if (isAdminMode) {
+    if (remoteAdminFetched) return;
+    remoteAdminFetched = true;
+    try {
+      const adminState = await getAdminSiteState();
+      currentRemoteTablesReady = adminState.tablesReady;
+      if (adminState.tablesReady) {
+        currentSyncStatus = "synced";
+        const cur = loadFromStorage();
+        if (adminState.draftJson || adminState.publishedJson) {
+          persistLocal({
+            ...cur,
+            draft: adminState.draftJson ? mergeDocWithDefaults(adminState.draftJson) : cur.draft,
+            published: adminState.publishedJson ? mergeDocWithDefaults(adminState.publishedJson) : cur.published,
+            checkpoints:
+              adminState.checkpoints.length > 0 ? adminState.checkpoints : cur.checkpoints,
+            auditLogs:
+              adminState.auditLogs.length > 0 ? adminState.auditLogs : cur.auditLogs,
+            lastSavedAt: adminState.updatedAt ?? cur.lastSavedAt,
+            lastPublishedAt: adminState.publishedAt ?? cur.lastPublishedAt,
+          });
+        } else {
+          notify();
+        }
+      } else {
+        currentSyncStatus = "offline";
+        notify();
+      }
+    } catch {
+      currentSyncStatus = "offline";
+      notify();
+    }
+    return;
+  }
+
+  if (remotePublicFetched) return;
+  remotePublicFetched = true;
+  try {
+    const pub = await getPublicSiteConfig();
+    if (pub.dbConnected && pub.publishedDoc) {
+      const cur = loadFromStorage();
+      const mergedPub = mergeDocWithDefaults(pub.publishedDoc);
+      persistLocal({
+        ...cur,
+        published: mergedPub,
+        draft: cur.lastSavedAt <= (pub.publishedAt ?? "") ? cloneSiteDocument(mergedPub) : cur.draft,
+        lastPublishedAt: pub.publishedAt ?? cur.lastPublishedAt,
+      });
+    }
+  } catch {
+    // Public SSR / fallback stays responsive
+  }
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === STORAGE_KEY) {
       hydrated = false;
       loadFromStorage();
-      listener();
+      notify();
     }
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
-  };
+  });
 }
-
-const serverSnapshot = createInitialStore();
 
 export interface MutationMeta {
   targetPage: string;
@@ -120,173 +221,220 @@ export interface MutationMeta {
   actor: string;
   actorType: "admin" | "ai_agent";
   autoPublish?: boolean | undefined;
-  confirmed?: boolean | undefined;
 }
 
 export function applySiteMutation(
   mutator: (draft: SiteDocument) => void,
   meta: MutationMeta,
 ): SiteCheckpoint {
-  const current = loadFromStorage();
-  const previousState = cloneSiteDocument(current.draft);
-  const nextDraft = cloneSiteDocument(current.draft);
+  const cur = loadFromStorage();
+  const prevSnapshot = cloneSiteDocument(cur.draft);
+  const nextDraft = cloneSiteDocument(cur.draft);
   mutator(nextDraft);
-  const timestamp = new Date().toISOString();
 
+  const now = new Date().toISOString();
   const checkpoint: SiteCheckpoint = {
-    id: `chk-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    timestamp,
+    id: `chk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    timestamp: now,
     actor: meta.actor,
     actorType: meta.actorType,
     targetPage: meta.targetPage,
     targetSection: meta.targetSection,
     description: meta.description,
-    previousState,
+    previousState: prevSnapshot,
     nextState: cloneSiteDocument(nextDraft),
   };
 
+  const shouldPublish = Boolean(meta.autoPublish);
   const auditEntry: AuditLogEntry = {
-    id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    timestamp,
+    id: `audit-${Date.now()}`,
+    timestamp: now,
     actor: meta.actor,
-    actorRole: meta.actorType === "ai_agent" ? "ai_agent" : "admin",
-    action: meta.autoPublish ? "mutate_and_publish" : "mutate_draft",
+    actorRole: meta.actorType === "ai_agent" ? "AI Agent (Admin Assisted)" : "Administrator",
+    action: shouldPublish ? "edit_and_publish" : "edit_draft",
     targetPage: meta.targetPage,
     targetSection: meta.targetSection,
     summary: meta.description,
-    confirmed: meta.confirmed ?? true,
+    confirmed: true,
   };
 
-  const nextPublished = meta.autoPublish ? cloneSiteDocument(nextDraft) : current.published;
-
-  persist({
-    published: nextPublished,
+  const nextStore: SiteCmsStore = {
     draft: nextDraft,
-    checkpoints: [checkpoint, ...current.checkpoints].slice(0, 40),
-    auditLogs: [auditEntry, ...current.auditLogs].slice(0, 80),
-    lastSavedAt: timestamp,
-    lastPublishedAt: meta.autoPublish ? timestamp : current.lastPublishedAt,
-    hasUnpublishedChanges: !meta.autoPublish,
-  });
+    published: shouldPublish ? cloneSiteDocument(nextDraft) : cur.published,
+    checkpoints: [checkpoint, ...cur.checkpoints].slice(0, MAX_CHECKPOINTS),
+    auditLogs: [auditEntry, ...cur.auditLogs].slice(0, 60),
+    lastSavedAt: now,
+    lastPublishedAt: shouldPublish ? now : cur.lastPublishedAt,
+  };
 
+  persistLocal(nextStore);
+  void syncStoreToSupabase(nextStore, checkpoint);
+  if (isRealBrowser()) {
+    void recordAdminAuditLog({
+      data: {
+        actorRole: auditEntry.actorRole,
+        action: auditEntry.action,
+        targetPage: meta.targetPage,
+        targetSection: meta.targetSection,
+        summary: meta.description,
+        confirmed: true,
+      },
+    }).catch(() => {});
+  }
   return checkpoint;
 }
 
 export function publishSiteDraft(actor = "Administrator"): SiteCheckpoint {
-  const current = loadFromStorage();
-  const timestamp = new Date().toISOString();
+  const cur = loadFromStorage();
+  const now = new Date().toISOString();
   const checkpoint: SiteCheckpoint = {
-    id: `chk-pub-${Date.now()}`,
-    timestamp,
+    id: `pub-${Date.now()}`,
+    timestamp: now,
     actor,
     actorType: "admin",
     targetPage: "all",
-    description: "Published visual editor draft to live public website",
-    previousState: cloneSiteDocument(current.published),
-    nextState: cloneSiteDocument(current.draft),
+    description: "Published staged website changes live",
+    previousState: cloneSiteDocument(cur.published),
+    nextState: cloneSiteDocument(cur.draft),
   };
+
   const auditEntry: AuditLogEntry = {
-    id: `aud-pub-${Date.now()}`,
-    timestamp,
+    id: `audit-${Date.now()}`,
+    timestamp: now,
     actor,
-    actorRole: "admin",
-    action: "publish_site",
-    targetPage: "all",
-    summary: "Published draft configuration to live website",
+    actorRole: "Administrator",
+    action: "publish_live",
+    summary: "Published staged draft to live public website",
     confirmed: true,
   };
-  persist({
-    published: cloneSiteDocument(current.draft),
-    draft: cloneSiteDocument(current.draft),
-    checkpoints: [checkpoint, ...current.checkpoints].slice(0, 40),
-    auditLogs: [auditEntry, ...current.auditLogs].slice(0, 80),
-    lastSavedAt: timestamp,
-    lastPublishedAt: timestamp,
-    hasUnpublishedChanges: false,
-  });
+
+  const nextStore: SiteCmsStore = {
+    ...cur,
+    published: cloneSiteDocument(cur.draft),
+    checkpoints: [checkpoint, ...cur.checkpoints].slice(0, MAX_CHECKPOINTS),
+    auditLogs: [auditEntry, ...cur.auditLogs].slice(0, 60),
+    lastPublishedAt: now,
+  };
+
+  persistLocal(nextStore);
+  void syncStoreToSupabase(nextStore, checkpoint);
   return checkpoint;
 }
 
-export function rollbackSiteCheckpoint(checkpointId: string, mode: "previous" | "next" = "previous", actor = "Administrator", publishImmediately = true): boolean {
-  const current = loadFromStorage();
-  const target = current.checkpoints.find((item) => item.id === checkpointId);
+export function rollbackSiteCheckpoint(
+  checkpointId: string,
+  mode: "previous" | "next" = "previous",
+  actor = "Administrator",
+  publishImmediately = true,
+): boolean {
+  const cur = loadFromStorage();
+  const target = cur.checkpoints.find((c) => c.id === checkpointId);
   if (!target) return false;
-  const restoredDoc = cloneSiteDocument(mode === "previous" ? target.previousState : target.nextState);
-  const timestamp = new Date().toISOString();
-  const rollbackCheckpoint: SiteCheckpoint = {
-    id: `chk-rb-${Date.now()}`,
-    timestamp,
+
+  const restored = cloneSiteDocument(mode === "previous" ? target.previousState : target.nextState);
+  const now = new Date().toISOString();
+
+  const rollbackCp: SiteCheckpoint = {
+    id: `rb-${Date.now()}`,
+    timestamp: now,
     actor,
     actorType: "admin",
     targetPage: target.targetPage,
-    targetSection: target.targetSection,
-    description: `Rolled back "${target.description}" (${mode === "previous" ? "restored previous version" : "re-applied version"})`,
-    previousState: cloneSiteDocument(current.draft),
-    nextState: cloneSiteDocument(restoredDoc),
+    description: `Restored checkpoint (${mode === "previous" ? "Before" : "After"} "${target.description}")`,
+    previousState: cloneSiteDocument(cur.draft),
+    nextState: cloneSiteDocument(restored),
   };
+
   const auditEntry: AuditLogEntry = {
-    id: `aud-rb-${Date.now()}`,
-    timestamp,
+    id: `audit-${Date.now()}`,
+    timestamp: now,
     actor,
-    actorRole: "admin",
-    action: "rollback_checkpoint",
+    actorRole: "Administrator",
+    action: "rollback",
     targetPage: target.targetPage,
-    targetSection: target.targetSection,
-    summary: rollbackCheckpoint.description,
+    summary: rollbackCp.description,
     confirmed: true,
   };
-  persist({
-    published: publishImmediately ? cloneSiteDocument(restoredDoc) : current.published,
-    draft: restoredDoc,
-    checkpoints: [rollbackCheckpoint, ...current.checkpoints].slice(0, 40),
-    auditLogs: [auditEntry, ...current.auditLogs].slice(0, 80),
-    lastSavedAt: timestamp,
-    lastPublishedAt: publishImmediately ? timestamp : current.lastPublishedAt,
-    hasUnpublishedChanges: !publishImmediately,
-  });
+
+  const nextStore: SiteCmsStore = {
+    draft: restored,
+    published: publishImmediately ? cloneSiteDocument(restored) : cur.published,
+    checkpoints: [rollbackCp, ...cur.checkpoints].slice(0, MAX_CHECKPOINTS),
+    auditLogs: [auditEntry, ...cur.auditLogs].slice(0, 60),
+    lastSavedAt: now,
+    lastPublishedAt: publishImmediately ? now : cur.lastPublishedAt,
+  };
+
+  persistLocal(nextStore);
+  void syncStoreToSupabase(nextStore, rollbackCp);
   return true;
 }
 
 export function recordSiteAuditLog(entry: Omit<AuditLogEntry, "id" | "timestamp">) {
-  const current = loadFromStorage();
-  const timestamp = new Date().toISOString();
-  persist({
-    ...current,
-    auditLogs: [
-      { ...entry, id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, timestamp },
-      ...current.auditLogs,
-    ].slice(0, 80),
+  const cur = loadFromStorage();
+  const nextEntry: AuditLogEntry = {
+    ...entry,
+    id: `audit-${Date.now()}`,
+    timestamp: new Date().toISOString(),
+  };
+  persistLocal({
+    ...cur,
+    auditLogs: [nextEntry, ...cur.auditLogs].slice(0, 60),
   });
+  if (isRealBrowser()) {
+    void recordAdminAuditLog({
+      data: {
+        actorRole: entry.actorRole,
+        action: entry.action,
+        targetPage: entry.targetPage,
+        targetSection: entry.targetSection,
+        summary: entry.summary,
+        confirmed: entry.confirmed,
+      },
+    }).catch(() => {});
+  }
 }
 
 export function useSiteConfig(useDraft = false) {
-  const store = useSyncExternalStore(subscribe, loadFromStorage, () => serverSnapshot);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    loadFromStorage();
+    setTick((n) => n + 1);
+    const listener = () => setTick((n) => n + 1);
+    listeners.add(listener);
+    void hydrateSiteConfigFromSupabase(useDraft);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, [useDraft]);
+
+  const store = loadFromStorage();
   const doc = useDraft ? store.draft : store.published;
 
   const getPageSections = useCallback(
-    (page: PageKey): PageSection[] =>
-      [...(doc.pages[page] ?? [])].sort((a, b) => a.order - b.order),
-    [doc.pages],
+    (page: PageKey) =>
+      [...(doc.pages[page] ?? [])]
+        .filter((s) => (useDraft ? true : s.visible))
+        .sort((a, b) => a.order - b.order),
+    [doc.pages, useDraft],
   );
 
-  const getSection = useCallback(
-    (page: PageKey, sectionId: string): PageSection | undefined =>
-      (doc.pages[page] ?? []).find((s) => s.id === sectionId),
-    [doc.pages],
-  );
+  const hasUnpublishedChanges =
+    JSON.stringify(store.draft) !== JSON.stringify(store.published);
 
   return {
-    store,
     doc,
-    published: store.published,
     draft: store.draft,
+    published: store.published,
     checkpoints: store.checkpoints,
     auditLogs: store.auditLogs,
-    hasUnpublishedChanges: store.hasUnpublishedChanges,
     lastSavedAt: store.lastSavedAt,
     lastPublishedAt: store.lastPublishedAt,
+    hasUnpublishedChanges,
+    dbSyncStatus: currentSyncStatus,
+    remoteTablesReady: currentRemoteTablesReady,
     getPageSections,
-    getSection,
     mutate: applySiteMutation,
     publish: publishSiteDraft,
     rollback: rollbackSiteCheckpoint,

@@ -149,12 +149,13 @@ export const getAdminOverview = createServerFn({ method: "GET" })
         enquiries: [],
         products: [],
         menuItems: [],
+        profiles: [],
         orderCount: 0,
         enquiryCount: 0,
       };
     }
 
-    const [orders, enquiries, products, menuItems, orderCount, enquiryCount] = await Promise.all([
+    const [orders, enquiries, products, menuItems, profiles, orderCount, enquiryCount] = await Promise.all([
       context.supabase
         .from("orders")
         .select("id, user_id, status, total_rwf, customer_note, created_at, order_items(product_name, quantity, unit_price_rwf, line_total_rwf)")
@@ -175,6 +176,11 @@ export const getAdminOverview = createServerFn({ method: "GET" })
         .select("id, slug, name, description, category, price_rwf, available, sort_order, created_at")
         .order("sort_order")
         .limit(150),
+      context.supabase
+        .from("profiles")
+        .select("id, display_name, created_at")
+        .order("created_at", { ascending: false })
+        .limit(200),
       context.supabase.from("orders").select("id", { count: "exact", head: true }),
       context.supabase.from("contact_enquiries").select("id", { count: "exact", head: true }),
     ]);
@@ -189,6 +195,7 @@ export const getAdminOverview = createServerFn({ method: "GET" })
       enquiries: enquiries.data,
       products: products.data,
       menuItems: menuItems.data,
+      profiles: profiles.data ?? [],
       orderCount: orderCount.count ?? 0,
       enquiryCount: enquiryCount.count ?? 0,
     };

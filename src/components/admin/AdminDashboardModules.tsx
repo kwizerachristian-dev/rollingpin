@@ -1,12 +1,17 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  CheckCircle2,
+  Database,
   Download,
   Globe,
   Layers,
+  MessageCircle,
   Package,
   Plus,
   Printer,
+  RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -36,8 +41,10 @@ import {
   upsertAdminProduct,
 } from "@/lib/account.functions";
 import { BAKERY_COLLECTIONS, formatRwf, MENU_CATEGORIES, resolveProductTaxonomy, SHOP_CATEGORIES } from "@/lib/catalog";
+import { buildWhatsAppOrderUrl } from "@/lib/contact";
 import { DEFAULT_TRANSLATIONS, LOCALES, type Locale } from "@/lib/i18n";
 import type { DeliveryRecord, StaffMember } from "@/lib/site-config";
+import { checkSupabaseHealth } from "@/lib/site-config.functions";
 import { cn } from "@/lib/utils";
 
 export interface AdminOrderRow {
@@ -327,13 +334,14 @@ export function AdminOrdersAndEnquiriesPanel({
   orders: AdminOrderRow[];
   enquiries: AdminEnquiryRow[];
 }) {
-  const [filterType, setFilterType] = useState<"all" | "bakery" | "restaurant" | "custom_cake">("all");
+  const [filterType, setFilterType] = useState<"all" | "bakery" | "restaurant" | "custom_cake" | "newsletter">("all");
   const updateOrderFn = useServerFn(updateAdminOrderStatus);
   const updateEnquiryFn = useServerFn(updateAdminEnquiryStatus);
   const queryClient = useQueryClient();
 
   const filteredOrders = orders.filter((o) => {
     const note = o.customer_note.toLowerCase();
+    if (filterType === "newsletter") return false;
     if (filterType === "restaurant") return note.includes("restaurant");
     if (filterType === "custom_cake") return note.includes("custom cake");
     if (filterType === "bakery") return !note.includes("restaurant") || note.includes("bakery");
@@ -342,6 +350,7 @@ export function AdminOrdersAndEnquiriesPanel({
 
   const filteredEnquiries = enquiries.filter((e) => {
     const subj = e.subject.toLowerCase();
+    if (filterType === "newsletter") return subj.includes("newsletter");
     if (filterType === "restaurant") return subj.includes("restaurant") || subj.includes("reservation");
     if (filterType === "custom_cake") return subj.includes("custom cake");
     if (filterType === "bakery") return subj.includes("bakery");
@@ -370,25 +379,35 @@ export function AdminOrdersAndEnquiriesPanel({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        {[
-          { id: "all", label: "All Channels" },
-          { id: "bakery", label: "Bakery Orders" },
-          { id: "restaurant", label: "Restaurant & Tables" },
-          { id: "custom_cake", label: "Custom Cake Requests" },
-        ].map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setFilterType(f.id as typeof filterType)}
-            className={cn(
-              "eyebrow border px-4 py-2",
-              filterType === f.id ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-brass",
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {[
+            { id: "all", label: "All Channels" },
+            { id: "bakery", label: "Bakery Orders" },
+            { id: "restaurant", label: "Menu & Tables" },
+            { id: "custom_cake", label: "Custom Cake Requests" },
+            { id: "newsletter", label: "Newsletter Subscribers" },
+          ].map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFilterType(f.id as typeof filterType)}
+              className={cn(
+                "eyebrow border px-4 py-2",
+                filterType === f.id ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-brass",
+              )}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="no-print eyebrow inline-flex items-center gap-2 border hairline bg-card px-4 py-2 hover:border-brass"
+        >
+          <Printer className="size-3.5" /> Print Orders Sheet
+        </button>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-2">
@@ -408,7 +427,7 @@ export function AdminOrdersAndEnquiriesPanel({
                       )}
                     </p>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5">
                     <span className="font-display text-2xl">{formatRwf(order.total_rwf)}</span>
                     <select
                       aria-label="Order status"
@@ -445,7 +464,7 @@ export function AdminOrdersAndEnquiriesPanel({
 
         <div className="space-y-4">
           <h2 className="border-b hairline pb-3 text-3xl">
-            Enquiries, Custom Cakes & Reservations ({filteredEnquiries.length})
+            Enquiries, Custom Cakes &amp; Subscribers ({filteredEnquiries.length})
           </h2>
           {filteredEnquiries.length === 0 ? (
             <p className="py-10 text-sm text-muted-foreground">No enquiries in this category.</p>
@@ -470,9 +489,21 @@ export function AdminOrdersAndEnquiriesPanel({
                     <option value="archived">Archived</option>
                   </select>
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  <a href={`mailto:${enquiry.email}`} className="underline decoration-brass">{enquiry.email}</a>
-                  {enquiry.phone && <span className="ml-3">{enquiry.phone}</span>}
+                <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                  <a href={`mailto:${enquiry.email}?subject=Re: ${encodeURIComponent(enquiry.subject)}`} className="underline decoration-brass">
+                    {enquiry.email}
+                  </a>
+                  {enquiry.phone && <span>{enquiry.phone}</span>}
+                  {enquiry.subject.toLowerCase().includes("cake") && (
+                    <a
+                      href={buildWhatsAppOrderUrl(`Hello ${enquiry.name}, regarding your custom cake request at The Rolling Pin Bakery:`)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded border border-brass/50 px-2 py-0.5 text-[0.65rem] font-medium text-burgundy hover:bg-brass/15"
+                    >
+                      <MessageCircle className="size-3" /> Send Quote via WhatsApp
+                    </a>
+                  )}
                 </div>
                 <p className="whitespace-pre-wrap pt-2 text-sm text-muted-foreground">{enquiry.message}</p>
               </article>
@@ -836,10 +867,15 @@ export function AdminInventoryPanel({
                   aria-label={`Delete ${item.name}`}
                   onClick={async () => {
                     try {
-                      if (mode === "shop") await deleteProdFn({ data: { id: item.id } });
-                      else await deleteMenuFn({ data: { id: item.id } });
+                      if (mode === "shop") {
+                        await deleteProdFn({ data: { id: item.id } });
+                        await queryClient.invalidateQueries({ queryKey: ["shop-products"] });
+                      } else {
+                        await deleteMenuFn({ data: { id: item.id } });
+                        await queryClient.invalidateQueries({ queryKey: ["restaurant-menu"] });
+                      }
                       await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
-                      toast.success("Item deleted.");
+                      toast.success("Item deleted from Supabase.");
                     } catch {
                       toast.error("Cannot delete item referenced by an existing order; mark unavailable instead.");
                     }
@@ -865,16 +901,28 @@ export function AdminBlogAndPromotionsPanel({
   actorEmail: string;
 }) {
   const { draft, mutate } = useSiteConfig(true);
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [excerpt, setExcerpt] = useState("");
   const [body, setBody] = useState("");
-  const [category, setCategory] = useState("Chef Eric Publications");
+  const [category, setCategory] = useState("Baking Tips");
+  const [coverKey, setCoverKey] = useState("operaProduction");
   const [status, setStatus] = useState<"draft" | "published">("published");
 
   const [promoTitle, setPromoTitle] = useState("");
   const [promoCode, setPromoCode] = useState("");
   const [discountPercent, setDiscountPercent] = useState("10");
   const [placement, setPlacement] = useState<"homepage" | "shop" | "menu">("homepage");
+
+  function resetBlogForm() {
+    setEditingPostId(null);
+    setTitle("");
+    setExcerpt("");
+    setBody("");
+    setCategory("Baking Tips");
+    setCoverKey("operaProduction");
+    setStatus("published");
+  }
 
   if (mode === "blog") {
     return (
@@ -883,31 +931,63 @@ export function AdminBlogAndPromotionsPanel({
           onSubmit={(e) => {
             e.preventDefault();
             if (!title.trim()) return;
+            const slug = title
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/(^-|-$)/g, "");
             mutate(
               (d) => {
+                if (editingPostId) {
+                  const existing = d.blogPosts.find((p) => p.id === editingPostId);
+                  if (existing) {
+                    existing.title = title.trim();
+                    existing.slug = slug || existing.slug;
+                    existing.excerpt = excerpt.trim();
+                    existing.body = body.trim();
+                    existing.category = category;
+                    existing.coverKey = coverKey;
+                    existing.status = status;
+                    return;
+                  }
+                }
                 d.blogPosts.unshift({
                   id: `post-${Date.now()}`,
-                  slug: title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+                  slug: slug || `article-${Date.now()}`,
                   title: title.trim(),
                   excerpt: excerpt.trim(),
                   body: body.trim(),
                   category,
-                  coverKey: "operaProduction",
+                  coverKey,
                   author: "Chef Eric",
                   status,
                   publishedAt: new Date().toISOString(),
                 });
               },
-              { targetPage: "head-chef", description: `Published blog post "${title}"`, actor: actorEmail, actorType: "admin", autoPublish: true },
+              {
+                targetPage: "head-chef",
+                description: editingPostId
+                  ? `Updated blog article "${title}"`
+                  : `Published blog post "${title}"`,
+                actor: actorEmail,
+                actorType: "admin",
+                autoPublish: true,
+              },
             );
-            setTitle("");
-            setExcerpt("");
-            setBody("");
+            resetBlogForm();
             toast.success("Article saved & synced to Culinary Journal.");
           }}
           className="border hairline bg-card p-6 space-y-4"
         >
-          <p className="eyebrow text-brass">Write Culinary Story / Publication</p>
+          <div className="flex items-center justify-between">
+            <p className="eyebrow text-brass">
+              {editingPostId ? "Edit Journal Article" : "Write Culinary Story / Publication"}
+            </p>
+            {editingPostId && (
+              <button type="button" onClick={resetBlogForm} className="text-xs underline">
+                Cancel edit
+              </button>
+            )}
+          </div>
           <label className="block">
             <span className="eyebrow text-muted-foreground">Title</span>
             <input required value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full border hairline bg-background px-3 py-2 text-sm" />
@@ -933,6 +1013,18 @@ export function AdminBlogAndPromotionsPanel({
             </label>
           </div>
           <label className="block">
+            <span className="eyebrow text-muted-foreground">Cover Image</span>
+            <select value={coverKey} onChange={(e) => setCoverKey(e.target.value)} className="mt-1 w-full border hairline bg-background px-3 py-2 text-sm">
+              <option value="operaProduction">Pastry Production Kitchen</option>
+              <option value="collectionCakes">Celebration Cakes</option>
+              <option value="collectionBreads">Artisan Breads</option>
+              <option value="collectionPastries">Viennoiserie &amp; Pastries</option>
+              <option value="subWeddingCake">Wedding Cakes</option>
+              <option value="chefPortrait">Chef Eric Portrait</option>
+              <option value="teamGlazing">Team Finishing</option>
+            </select>
+          </label>
+          <label className="block">
             <span className="eyebrow text-muted-foreground">Excerpt</span>
             <input required value={excerpt} onChange={(e) => setExcerpt(e.target.value)} className="mt-1 w-full border hairline bg-background px-3 py-2 text-sm" />
           </label>
@@ -941,7 +1033,7 @@ export function AdminBlogAndPromotionsPanel({
             <textarea required rows={5} value={body} onChange={(e) => setBody(e.target.value)} className="mt-1 w-full border hairline bg-background p-3 text-sm" />
           </label>
           <Button type="submit" className="eyebrow h-auto w-full bg-primary py-3.5 text-primary-foreground">
-            Save Article
+            {editingPostId ? "Update Article" : "Save Article"}
           </Button>
         </form>
 
@@ -954,7 +1046,22 @@ export function AdminBlogAndPromotionsPanel({
                 <h3 className="mt-1 text-2xl">{post.title}</h3>
                 <p className="mt-1 text-xs text-muted-foreground">{post.excerpt}</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingPostId(post.id);
+                    setTitle(post.title);
+                    setExcerpt(post.excerpt);
+                    setBody(post.body);
+                    setCategory(post.category);
+                    setCoverKey(post.coverKey || "operaProduction");
+                    setStatus(post.status);
+                  }}
+                  className="border hairline px-3 py-1 text-xs hover:border-brass"
+                >
+                  Edit
+                </button>
                 <button
                   type="button"
                   onClick={() =>
@@ -969,6 +1076,23 @@ export function AdminBlogAndPromotionsPanel({
                   className="border hairline px-3 py-1 text-xs hover:border-brass"
                 >
                   {post.status === "published" ? "Unpublish" : "Publish"}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete ${post.title}`}
+                  onClick={() => {
+                    mutate(
+                      (d) => {
+                        d.blogPosts = d.blogPosts.filter((p) => p.id !== post.id);
+                      },
+                      { targetPage: "head-chef", description: `Deleted blog article "${post.title}"`, actor: actorEmail, actorType: "admin", autoPublish: true },
+                    );
+                    if (editingPostId === post.id) resetBlogForm();
+                    toast.success("Article removed.");
+                  }}
+                  className="border border-destructive/40 p-1.5 text-destructive hover:bg-destructive hover:text-white"
+                >
+                  <Trash2 className="size-3.5" />
                 </button>
               </div>
             </div>
@@ -1038,7 +1162,7 @@ export function AdminBlogAndPromotionsPanel({
       </form>
 
       <div className="space-y-4">
-        <h2 className="border-b hairline pb-3 text-3xl">Active & Scheduled Campaigns</h2>
+        <h2 className="border-b hairline pb-3 text-3xl">Active &amp; Scheduled Campaigns</h2>
         {draft.promotions.map((promo) => (
           <div key={promo.id} className="border hairline bg-card p-5 flex items-center justify-between gap-4">
             <div>
@@ -1046,21 +1170,39 @@ export function AdminBlogAndPromotionsPanel({
               <h3 className="mt-1 text-2xl">{promo.title}</h3>
               <p className="text-xs text-muted-foreground">{promo.bannerText}</p>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                mutate(
-                  (d) => {
-                    const t = d.promotions.find((x) => x.id === promo.id);
-                    if (t) t.active = !t.active;
-                  },
-                  { targetPage: promo.placement, description: `Toggled promotion ${promo.title}`, actor: actorEmail, actorType: "admin", autoPublish: true },
-                )
-              }
-              className="border hairline px-3 py-1.5 text-xs hover:border-brass"
-            >
-              {promo.active ? "Active" : "Paused"}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  mutate(
+                    (d) => {
+                      const t = d.promotions.find((x) => x.id === promo.id);
+                      if (t) t.active = !t.active;
+                    },
+                    { targetPage: promo.placement, description: `Toggled promotion ${promo.title}`, actor: actorEmail, actorType: "admin", autoPublish: true },
+                  )
+                }
+                className="border hairline px-3 py-1.5 text-xs hover:border-brass"
+              >
+                {promo.active ? "Active" : "Paused"}
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete ${promo.title}`}
+                onClick={() => {
+                  mutate(
+                    (d) => {
+                      d.promotions = d.promotions.filter((x) => x.id !== promo.id);
+                    },
+                    { targetPage: promo.placement, description: `Deleted promotion ${promo.title}`, actor: actorEmail, actorType: "admin", autoPublish: true },
+                  );
+                  toast.success("Campaign deleted.");
+                }}
+                className="border border-destructive/40 p-1.5 text-destructive hover:bg-destructive hover:text-white"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+            </div>
           </div>
         ))}
       </div>
@@ -1069,109 +1211,178 @@ export function AdminBlogAndPromotionsPanel({
 }
 
 export function AdminSettingsPanel({ actorEmail }: { actorEmail: string }) {
-  const { draft, auditLogs, mutate } = useSiteConfig(true);
+  const { draft, auditLogs, dbSyncStatus, mutate } = useSiteConfig(true);
   const [staffName, setStaffName] = useState("");
   const [staffEmail, setStaffEmail] = useState("");
   const [staffRole, setStaffRole] = useState<StaffMember["role"]>("pastry_staff");
+  const healthQuery = useQuery({
+    queryKey: ["supabase-health"],
+    queryFn: () => checkSupabaseHealth(),
+    retry: false,
+  });
 
   return (
-    <div className="grid gap-8 lg:grid-cols-2">
-      <div className="space-y-6">
-        <div className="border hairline bg-card p-6 space-y-4">
+    <div className="space-y-8">
+      {/* Supabase Connection & Schema Health */}
+      <div className="border hairline bg-card p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b hairline pb-4">
           <div className="flex items-center gap-2 text-brass">
-            <ShieldCheck className="size-4" />
-            <span className="eyebrow">Staff Roles & Permissions</span>
+            <Database className="size-4" />
+            <div>
+              <span className="eyebrow">Supabase Database &amp; Auth Connection</span>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                CMS Sync: <strong>{dbSyncStatus}</strong> · Endpoint: {healthQuery.data?.supabaseUrl ?? "Checking…"}
+              </p>
+            </div>
           </div>
-          {draft.staffMembers.map((member) => (
-            <div key={member.id} className="flex items-center justify-between border-b border-border/50 pb-3 text-sm">
-              <div>
-                <p className="font-medium">{member.name} ({member.role})</p>
-                <p className="text-xs text-muted-foreground">{member.email} · {member.permissions.join(", ")}</p>
-              </div>
-              <span className="eyebrow text-[0.6rem] text-brass">{member.active ? "Active" : "Disabled"}</span>
-            </div>
-          ))}
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!staffName.trim() || !staffEmail.trim()) return;
-              mutate(
-                (d) => {
-                  d.staffMembers.push({
-                    id: `staff-${Date.now()}`,
-                    name: staffName.trim(),
-                    email: staffEmail.trim(),
-                    role: staffRole,
-                    permissions: staffRole === "admin" ? ["all"] : ["orders", "deliveries", "inventory"],
-                    active: true,
-                  });
-                },
-                { targetPage: "all", description: `Added staff member ${staffName} (${staffRole})`, actor: actorEmail, actorType: "admin", autoPublish: true },
-              );
-              setStaffName("");
-              setStaffEmail("");
-              toast.success("Staff role record saved.");
-            }}
-            className="grid gap-2 pt-2 sm:grid-cols-3"
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void healthQuery.refetch()}
+            className="eyebrow h-auto gap-1.5 px-3 py-1.5 text-xs"
           >
-            <input required placeholder="Name" value={staffName} onChange={(e) => setStaffName(e.target.value)} className="border hairline bg-background px-3 py-2 text-xs" />
-            <input required type="email" placeholder="Email" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} className="border hairline bg-background px-3 py-2 text-xs" />
-            <div className="flex gap-1">
-              <select value={staffRole} onChange={(e) => setStaffRole(e.target.value as StaffMember["role"])} className="flex-1 border hairline bg-background px-2 py-2 text-xs">
-                <option value="pastry_staff">Pastry Staff</option>
-                <option value="kitchen_manager">Kitchen Manager</option>
-                <option value="editor">Site Editor</option>
-                <option value="admin">Administrator</option>
-              </select>
-              <button type="submit" className="bg-primary px-3 text-xs text-primary-foreground">Add</button>
-            </div>
-          </form>
+            <RefreshCw className="size-3.5" /> Test Connection
+          </Button>
         </div>
 
-        <div className="border hairline bg-card p-6 space-y-3">
-          <p className="eyebrow text-brass">Operational & Commerce Preferences</p>
-          {(
-            [
-              ["whatsappNotifications", "WhatsApp Customer Notifications"],
-              ["apomaChatCashEnabled", "APOMA / ChatCash Conversational Commerce"],
-              ["requireOrderConfirmationEmail", "Order Confirmation Email Prompts"],
-            ] as const
-          ).map(([key, label]) => (
-            <label key={key} className="flex items-center justify-between text-sm">
-              <span>{label}</span>
-              <input
-                type="checkbox"
-                checked={draft.operationalSettings[key]}
-                onChange={(e) =>
-                  mutate(
-                    (d) => {
-                      d.operationalSettings[key] = e.target.checked;
-                    },
-                    { targetPage: "all", description: `Updated setting "${label}"`, actor: actorEmail, actorType: "admin", autoPublish: true },
-                  )
-                }
-              />
-            </label>
-          ))}
-        </div>
+        {healthQuery.data?.isLovableProxy && (
+          <div className="mt-4 rounded border border-destructive/40 bg-destructive/5 p-3.5 text-xs text-destructive">
+            Current environment points to a legacy Lovable Cloud proxy URL. Update <code>SUPABASE_URL</code> / <code>VITE_SUPABASE_URL</code> and <code>SUPABASE_PUBLISHABLE_KEY</code> / <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> to your direct Supabase project and run <code>supabase/migrations/0000_complete_rolling_pin_supabase.sql</code> in Supabase SQL Editor.
+          </div>
+        )}
+
+        {healthQuery.data?.tables && (
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {healthQuery.data.tables.map((tbl) => (
+              <div key={tbl.table} className="flex items-center justify-between border border-border/60 bg-background px-3 py-2 text-xs">
+                <span className="font-mono">{tbl.table}</span>
+                {tbl.status === "ok" ? (
+                  <span className="inline-flex items-center gap-1 text-emerald-700">
+                    <CheckCircle2 className="size-3.5" /> {tbl.count} rows
+                  </span>
+                ) : (
+                  <span className="text-destructive">{tbl.status === "missing_table" ? "Missing table" : "Error"}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div className="border hairline bg-card p-6">
-        <p className="eyebrow text-brass">Security & AI Audit Log ({auditLogs.length})</p>
-        <div className="mt-4 space-y-2.5 max-h-[440px] overflow-y-auto">
-          {auditLogs.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No administrative or AI actions logged yet in this session.</p>
-          ) : (
-            auditLogs.map((log) => (
-              <div key={log.id} className="border-b border-border/50 pb-2 text-xs">
-                <p className="font-medium">{log.summary}</p>
-                <p className="text-muted-foreground">
-                  {log.actor} ({log.actorRole}) · {new Date(log.timestamp).toLocaleString()}
-                </p>
+      <div className="grid gap-8 lg:grid-cols-2">
+        <div className="space-y-6">
+          <div className="border hairline bg-card p-6 space-y-4">
+            <div className="flex items-center gap-2 text-brass">
+              <ShieldCheck className="size-4" />
+              <span className="eyebrow">Staff Roles &amp; Permissions</span>
+            </div>
+            {draft.staffMembers.map((member) => (
+              <div key={member.id} className="flex items-center justify-between border-b border-border/50 pb-3 text-sm">
+                <div>
+                  <p className="font-medium">{member.name} ({member.role})</p>
+                  <p className="text-xs text-muted-foreground">{member.email} · {member.permissions.join(", ")}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      mutate(
+                        (d) => {
+                          const target = d.staffMembers.find((s) => s.id === member.id);
+                          if (target) target.active = !target.active;
+                        },
+                        { targetPage: "all", description: `Toggled staff status for ${member.name}`, actor: actorEmail, actorType: "admin", autoPublish: true },
+                      )
+                    }
+                    className="border hairline px-2.5 py-1 text-[0.65rem] hover:border-brass"
+                  >
+                    {member.active ? "Active" : "Disabled"}
+                  </button>
+                </div>
               </div>
-            ))
-          )}
+            ))}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!staffName.trim() || !staffEmail.trim()) return;
+                mutate(
+                  (d) => {
+                    d.staffMembers.push({
+                      id: `staff-${Date.now()}`,
+                      name: staffName.trim(),
+                      email: staffEmail.trim(),
+                      role: staffRole,
+                      permissions: staffRole === "admin" ? ["all"] : ["orders", "deliveries", "inventory"],
+                      active: true,
+                    });
+                  },
+                  { targetPage: "all", description: `Added staff member ${staffName} (${staffRole})`, actor: actorEmail, actorType: "admin", autoPublish: true },
+                );
+                setStaffName("");
+                setStaffEmail("");
+                toast.success("Staff role record saved.");
+              }}
+              className="grid gap-2 pt-2 sm:grid-cols-3"
+            >
+              <input required placeholder="Name" value={staffName} onChange={(e) => setStaffName(e.target.value)} className="border hairline bg-background px-3 py-2 text-xs" />
+              <input required type="email" placeholder="Email" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} className="border hairline bg-background px-3 py-2 text-xs" />
+              <div className="flex gap-1">
+                <select value={staffRole} onChange={(e) => setStaffRole(e.target.value as StaffMember["role"])} className="flex-1 border hairline bg-background px-2 py-2 text-xs">
+                  <option value="pastry_staff">Pastry Staff</option>
+                  <option value="kitchen_manager">Kitchen Manager</option>
+                  <option value="editor">Site Editor</option>
+                  <option value="admin">Administrator</option>
+                </select>
+                <button type="submit" className="bg-primary px-3 text-xs text-primary-foreground">Add</button>
+              </div>
+            </form>
+          </div>
+
+          <div className="border hairline bg-card p-6 space-y-3">
+            <p className="eyebrow text-brass">Operational &amp; Commerce Preferences</p>
+            {(
+              [
+                ["whatsappNotifications", "WhatsApp Customer Notifications"],
+                ["apomaChatCashEnabled", "APOMA / ChatCash Conversational Commerce"],
+                ["requireOrderConfirmationEmail", "Order Confirmation Email Prompts"],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key} className="flex items-center justify-between text-sm">
+                <span>{label}</span>
+                <input
+                  type="checkbox"
+                  checked={draft.operationalSettings[key]}
+                  onChange={(e) =>
+                    mutate(
+                      (d) => {
+                        d.operationalSettings[key] = e.target.checked;
+                      },
+                      { targetPage: "all", description: `Updated setting "${label}"`, actor: actorEmail, actorType: "admin", autoPublish: true },
+                    )
+                  }
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="border hairline bg-card p-6">
+          <p className="eyebrow text-brass">Security &amp; AI Audit Log ({auditLogs.length})</p>
+          <div className="mt-4 space-y-2.5 max-h-[440px] overflow-y-auto">
+            {auditLogs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No administrative or AI actions logged yet in this session.</p>
+            ) : (
+              auditLogs.map((log) => (
+                <div key={log.id} className="border-b border-border/50 pb-2 text-xs">
+                  <p className="font-medium">{log.summary}</p>
+                  <p className="text-muted-foreground">
+                    {log.actor} ({log.actorRole}) · {new Date(log.timestamp).toLocaleString()}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -1231,19 +1442,23 @@ export function AdminCategoriesPanel({ products }: { products: AdminProductRow[]
 export function AdminCustomersPanel({
   orders,
   enquiries,
+  profiles = [],
 }: {
   orders: AdminOrderRow[];
   enquiries: AdminEnquiryRow[];
+  profiles?: Array<{ id: string; display_name: string; created_at: string }>;
 }) {
   const summaries = useMemo(() => {
+    const profileMap = new Map(profiles.map((p) => [p.id, p]));
     const map = new Map<
       string,
       { label: string; orders: number; totalRwf: number; enquiries: number; lastActivity: string }
     >();
     for (const o of orders) {
       const key = o.user_id;
+      const prof = profileMap.get(key);
       const cur = map.get(key) ?? {
-        label: `Customer ${key.slice(0, 8).toUpperCase()}`,
+        label: prof ? `${prof.display_name}` : `Customer ${key.slice(0, 8).toUpperCase()}`,
         orders: 0,
         totalRwf: 0,
         enquiries: 0,
@@ -1254,7 +1469,19 @@ export function AdminCustomersPanel({
       if (o.created_at > cur.lastActivity) cur.lastActivity = o.created_at;
       map.set(key, cur);
     }
+    for (const p of profiles) {
+      if (!map.has(p.id)) {
+        map.set(p.id, {
+          label: p.display_name,
+          orders: 0,
+          totalRwf: 0,
+          enquiries: 0,
+          lastActivity: p.created_at,
+        });
+      }
+    }
     for (const e of enquiries) {
+      if (e.subject.toLowerCase().includes("newsletter")) continue;
       const key = e.email.toLowerCase();
       const cur = map.get(key) ?? {
         label: `${e.name} (${e.email})`,
@@ -1268,7 +1495,7 @@ export function AdminCustomersPanel({
       map.set(key, cur);
     }
     return Array.from(map.entries()).map(([id, data]) => ({ id, ...data }));
-  }, [orders, enquiries]);
+  }, [orders, enquiries, profiles]);
 
   return (
     <div className="space-y-4">
@@ -1363,17 +1590,17 @@ export function AdminTranslationsPanel({ actorEmail }: { actorEmail: string }) {
         />
 
         <div className="max-h-[520px] space-y-3 overflow-y-auto pr-2">
-          {filteredKeys.slice(0, 60).map((key) => {
+          {filteredKeys.map((key) => {
             const baseDefault = DEFAULT_TRANSLATIONS[targetLang][key];
-            const currentOverride = draft.translationOverrides?.[targetLang]?.[key] ?? "";
+            const currentOverride = draft.translationOverrides?.[targetLang]?.[key];
             return (
-              <div key={key} className="grid gap-3 border-b border-border/50 pb-3 md:grid-cols-[0.45fr_0.55fr] md:items-center">
+              <div key={key} className="grid gap-3 border-b border-border/50 pb-3 md:grid-cols-[0.42fr_0.5fr_auto] md:items-center">
                 <div>
                   <p className="font-mono text-[0.68rem] text-brass">{key}</p>
                   <p className="text-xs text-muted-foreground">Default EN: {DEFAULT_TRANSLATIONS.en[key]}</p>
                 </div>
                 <input
-                  value={currentOverride || baseDefault}
+                  value={currentOverride ?? baseDefault}
                   onChange={(e) => {
                     const val = e.target.value;
                     mutate(
@@ -1393,6 +1620,31 @@ export function AdminTranslationsPanel({ actorEmail }: { actorEmail: string }) {
                   }}
                   className="w-full border hairline bg-background px-3 py-2 text-sm outline-none focus:border-brass"
                 />
+                {currentOverride !== undefined && (
+                  <button
+                    type="button"
+                    title="Reset to default"
+                    onClick={() => {
+                      mutate(
+                        (d) => {
+                          if (d.translationOverrides?.[targetLang]) {
+                            delete d.translationOverrides[targetLang]![key];
+                          }
+                        },
+                        {
+                          targetPage: "all",
+                          description: `Reset ${targetLang.toUpperCase()} translation for ${key}`,
+                          actor: actorEmail,
+                          actorType: "admin",
+                          autoPublish: true,
+                        },
+                      );
+                    }}
+                    className="border hairline p-2 text-xs hover:border-brass"
+                  >
+                    <RotateCcw className="size-3.5" />
+                  </button>
+                )}
               </div>
             );
           })}

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -10,7 +11,7 @@ import { Reveal } from "@/components/site/Reveal";
 import { WhyChooseUsBand } from "@/components/site/WhyChooseUsBand";
 import { useSiteConfig } from "@/hooks/use-site-config";
 import { BAKERY_COLLECTIONS, enrichProducts } from "@/lib/catalog";
-import { listShopProducts } from "@/lib/catalog.functions";
+import { listShopProducts, submitContactEnquiry } from "@/lib/catalog.functions";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
 import { useEditorialMotion } from "@/lib/motion";
 import { resolveSiteImage } from "@/lib/site-config";
@@ -60,18 +61,38 @@ function HomePage() {
 
   const { doc, getPageSections } = useSiteConfig(false);
   const { t } = useI18n();
+  const subscribeFn = useServerFn(submitContactEnquiry);
   const [newsletterEmail, setNewsletterEmail] = useState("");
+  const [newsletterBusy, setNewsletterBusy] = useState(false);
   const [newsletterDone, setNewsletterDone] = useState(false);
 
   const customSections = getPageSections("home").filter((s) => s.custom && s.visible);
   const publishedPosts = doc.blogPosts.filter((p) => p.status === "published").slice(0, 3);
 
-  function handleNewsletter(event: React.FormEvent) {
+  async function handleNewsletter(event: React.FormEvent) {
     event.preventDefault();
-    if (!newsletterEmail.trim()) return;
-    setNewsletterDone(true);
-    setNewsletterEmail("");
-    toast.success(t("home.newsletter.success"));
+    const cleaned = newsletterEmail.trim();
+    if (!cleaned || newsletterBusy) return;
+    setNewsletterBusy(true);
+    try {
+      await subscribeFn({
+        data: {
+          name: "Newsletter Subscriber",
+          email: cleaned,
+          phone: "",
+          subject: "Newsletter Subscription",
+          message: "Subscribed from The Rolling Pin Bakery homepage.",
+          company: "",
+        },
+      });
+      setNewsletterDone(true);
+      setNewsletterEmail("");
+      toast.success(t("home.newsletter.success"));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save subscription.");
+    } finally {
+      setNewsletterBusy(false);
+    }
   }
 
   return (

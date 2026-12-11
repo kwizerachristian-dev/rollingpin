@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { MapPin, ShoppingBag, Store } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { BakeryBreadcrumbs } from "@/components/site/BakeryBreadcrumbs";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { useCart } from "@/hooks/use-cart";
 import { useSiteConfig } from "@/hooks/use-site-config";
 import { placeOrder } from "@/lib/account.functions";
 import { formatRwf } from "@/lib/catalog";
+import { submitContactEnquiry } from "@/lib/catalog.functions";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +33,7 @@ function CheckoutPage() {
   const { doc } = useSiteConfig(false);
   const { t } = useI18n();
   const submitOrder = useServerFn(placeOrder);
+  const submitGuestOrder = useServerFn(submitContactEnquiry);
 
   const userMeta = (user?.user_metadata ?? {}) as Record<string, unknown>;
   const [customerName, setCustomerName] = useState(
@@ -46,50 +48,96 @@ function CheckoutPage() {
   );
   const [preferredDate, setPreferredDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [instructions, setInstructions] = useState("");
+  const [promoCode, setPromoCode] = useState("");
   const [paymentMethod, setPaymentMethod] = useState(
     doc.business.paymentMethods[0] ?? "MTN Mobile Money",
   );
   const [submitting, setSubmitting] = useState(false);
 
+  const appliedPromo = useMemo(() => {
+    const code = promoCode.trim().toUpperCase();
+    if (!code) return null;
+    return doc.promotions.find((p) => p.active && p.code.toUpperCase() === code) ?? null;
+  }, [promoCode, doc.promotions]);
+
+  const discountRwf = appliedPromo
+    ? Math.round((cart.total * appliedPromo.discountPercent) / 100)
+    : 0;
   const deliveryFee = fulfillment === "delivery" ? (doc.business.deliveryFeeRwf ?? 2500) : 0;
-  const grandTotal = cart.total + deliveryFee;
+  const grandTotal = Math.max(0, cart.total - discountRwf) + deliveryFee;
 
   async function handleCheckout(event: React.FormEvent) {
     event.preventDefault();
     if (cart.lines.length === 0) return;
 
-    if (!user) {
-      toast.info(t("checkout.signInNote"));
-      await navigate({ to: "/auth", search: { redirect: "/checkout" } });
-      return;
-    }
-
-    const backedLines = cart.lines.filter((l) => l.isSupabaseBacked);
-    if (backedLines.length === 0) {
-      toast.error("Selected items cannot be ordered online. Please contact our bakery directly.");
-      return;
-    }
+    const notePayload = [
+      `Customer: ${customerName} (${phone}, ${email})`,
+      `Fulfillment: ${fulfillment === "delivery" ? `Delivery (${district} - ${address})` : "Bakery Counter Pickup"}`,
+      `Date: ${preferredDate}`,
+      `Payment: ${paymentMethod}`,
+      appliedPromo ? `Promo: ${appliedPromo.code} (-${appliedPromo.discountPercent}%)` : "",
+      instructions ? `Instructions: ${instructions}` : "",
+      `Items: ${cart.lines
+        .map((l) => `${l.quantity}x ${l.name}${l.sizeLabel ? ` [${l.sizeLabel}]` : ""}${l.flavour ? ` (${l.flavour})` : ""}`)
+        .join("; ")}`,
+    ]
+      .filter(Boolean)
+      .join(" | ")
+      .slice(0, 990);
 
     setSubmitting(true);
     try {
-      const notePayload = [
-        `Customer: ${customerName} (${phone})`,
-        `Fulfillment: ${fulfillment === "delivery" ? `Delivery (${district} - ${address})` : "Bakery Counter Pickup"}`,
-        `Date: ${preferredDate}`,
-        `Payment: ${paymentMethod}`,
-        instructions ? `Instructions: ${instructions}` : "",
-        `Variations: ${cart.lines
-          .map((l) => `${l.quantity}x ${l.name}${l.sizeLabel ? ` [${l.sizeLabel}]` : ""}${l.flavour ? ` (${l.flavour})` : ""}`)
-          .join("; ")}`,
-      ]
-        .filter(Boolean)
-        .join(" | ")
-        .slice(0, 990);
+      const backedLines = cart.lines.filter((l) => l.isSupabaseBacked);
 
-      const res = await submitOrder({
+      if (user && backedLines.length > 0) {
+        const res = await submitOrder({
+          data: {
+            items: backedLines.map((l) => ({ product_id: l.productId, quantity: l.quantity })),
+            note: notePayload,
+          },
+        });
+        const finalTotal = Math.max(0, res.total_rwf - discountRwf) + deliveryFee;
+        if (typeof window !== "undefined") {
+          window.sessionStorage.setItem(
+            "rolling-pin-last-order",
+            JSON.stringify({
+              orderId: res.order_id,
+              totalRwf: finalTotal,
+              subtotalRwf: res.total_rwf,
+              deliveryFeeRwf: deliveryFee,
+              fulfillment,
+              address: fulfillment === "delivery" ? `${district}, ${address}` : doc.business.address,
+              preferredDate,
+              paymentMethod,
+              customerName,
+              phone,
+              email,
+              items: cart.lines.map((l) => ({
+                name: l.name,
+                quantity: l.quantity,
+                priceRwf: l.priceRwf,
+                sizeLabel: l.sizeLabel,
+                flavour: l.flavour,
+              })),
+            }),
+          );
+        }
+        cart.clear();
+        await queryClient.invalidateQueries({ queryKey: ["account"] });
+        await navigate({ to: "/order-confirmation", search: { ref: res.order_id } });
+        return;
+      }
+
+      // Guest or non-UUID basket fallback persists directly to Supabase `contact_enquiries`
+      const guestRef = `TRP-${Date.now().toString().slice(-6)}`;
+      await submitGuestOrder({
         data: {
-          items: backedLines.map((l) => ({ product_id: l.productId, quantity: l.quantity })),
-          note: notePayload,
+          name: customerName.trim() || "Bakery Customer",
+          email: email.trim(),
+          phone: phone.trim(),
+          subject: `Bakery Order ${guestRef} (${fulfillment})`,
+          message: `${notePayload}\nTotal Estimated: ${formatRwf(grandTotal)}`,
+          company: "",
         },
       });
 
@@ -97,9 +145,9 @@ function CheckoutPage() {
         window.sessionStorage.setItem(
           "rolling-pin-last-order",
           JSON.stringify({
-            orderId: res.order_id,
-            totalRwf: res.total_rwf + deliveryFee,
-            subtotalRwf: res.total_rwf,
+            orderId: guestRef,
+            totalRwf: grandTotal,
+            subtotalRwf: cart.total,
             deliveryFeeRwf: deliveryFee,
             fulfillment,
             address: fulfillment === "delivery" ? `${district}, ${address}` : doc.business.address,
@@ -120,11 +168,8 @@ function CheckoutPage() {
       }
 
       cart.clear();
-      await queryClient.invalidateQueries({ queryKey: ["my-account"] });
-      await navigate({
-        to: "/order-confirmation",
-        search: { ref: res.order_id },
-      });
+      toast.success("Your bakery order request has been saved.");
+      await navigate({ to: "/order-confirmation", search: { ref: guestRef } });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not place order. Please review your details.");
     } finally {
@@ -328,11 +373,34 @@ function CheckoutPage() {
                 ))}
               </ul>
 
+              <div className="mt-5 border-t border-border pt-4">
+                <label className="block">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#74645B]">Promo Code (optional)</span>
+                  <input
+                    value={promoCode}
+                    onChange={(e) => setPromoCode(e.target.value)}
+                    placeholder="e.g. CHEFERIC10"
+                    className="mt-1.5 w-full rounded border border-border bg-ivory px-3 py-2 text-xs uppercase outline-none focus:border-burgundy"
+                  />
+                </label>
+                {appliedPromo && (
+                  <p className="mt-1.5 text-xs font-medium text-burgundy">
+                    Code {appliedPromo.code} applied (-{appliedPromo.discountPercent}%)
+                  </p>
+                )}
+              </div>
+
               <dl className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
                 <div className="flex justify-between">
                   <dt className="text-[#74645B]">{t("cart.subtotal")}</dt>
                   <dd className="tabular-nums font-medium">{formatRwf(cart.total)}</dd>
                 </div>
+                {discountRwf > 0 && (
+                  <div className="flex justify-between text-burgundy">
+                    <dt>Discount ({appliedPromo?.code})</dt>
+                    <dd className="tabular-nums font-medium">-{formatRwf(discountRwf)}</dd>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <dt className="text-[#74645B]">{t("cart.deliveryFee")}</dt>
                   <dd className="tabular-nums">{deliveryFee > 0 ? formatRwf(deliveryFee) : t("cart.freePickup")}</dd>
@@ -345,7 +413,11 @@ function CheckoutPage() {
 
               {!user && !authLoading && (
                 <p className="mt-4 rounded bg-cream p-3 text-xs text-burgundy">
-                  {t("checkout.signInNote")}
+                  Ordering as guest — your bakery request saves immediately, or{" "}
+                  <Link to="/auth" search={{ redirect: "/checkout" }} className="font-semibold underline">
+                    sign in
+                  </Link>{" "}
+                  to track in your account.
                 </p>
               )}
 

@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { AuthSocialButtons } from "@/components/site/AuthSocialButtons";
 import { BakeryLogo } from "@/components/site/BakeryLogo";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { applySiteMutation, rollbackSiteCheckpoint } from "@/hooks/use-site-config";
@@ -267,5 +268,26 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
 
     expect(typeof prefersReducedMotion()).toBe("boolean");
     expect(ensureGsap()).toBe(true);
+  });
+
+  it("provides Google sign-in without Lovable authentication options", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = createRootRoute({
+      component: () => (
+        <QueryClientProvider client={queryClient}>
+          <AuthSocialButtons redirectPath="/account" onError={() => {}} />
+        </QueryClientProvider>
+      ),
+    });
+    const router = createRouter({
+      routeTree: root,
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+      context: { queryClient },
+    });
+    await router.load();
+    render(<RouterProvider router={router} />);
+
+    expect(await screen.findByRole("button", { name: /continue with google/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /lovable/i })).not.toBeInTheDocument();
   });
 });

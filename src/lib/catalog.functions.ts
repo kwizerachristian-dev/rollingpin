@@ -20,34 +20,52 @@ function publicClient(url: string, key: string) {
   });
 }
 
+function resolveSupabasePublicEnv() {
+  const url =
+    process.env["SUPABASE_URL"] ||
+    (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) ||
+    "";
+  const key =
+    process.env["SUPABASE_PUBLISHABLE_KEY"] ||
+    (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined) ||
+    "";
+  return { url, key };
+}
+
 export const listShopProducts = createServerFn({ method: "GET" }).handler(async (): Promise<Product[]> => {
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  const { url, key } = resolveSupabasePublicEnv();
   if (!url || !key) return [];
-  const client = publicClient(url, key);
-  const { data, error } = await client
-    .from("products")
-    .select("id, slug, name, description, category, price_rwf, image_key, featured")
-    .eq("available", true)
-    .order("sort_order")
-    .limit(100);
-  if (error) throw new Error("The bakery catalogue could not be loaded.");
-  return data;
+  try {
+    const client = publicClient(url, key);
+    const { data, error } = await client
+      .from("products")
+      .select("id, slug, name, description, category, price_rwf, image_key, featured")
+      .eq("available", true)
+      .order("sort_order")
+      .limit(100);
+    if (error || !data) return [];
+    return data;
+  } catch {
+    return [];
+  }
 });
 
 export const listMenuItems = createServerFn({ method: "GET" }).handler(async (): Promise<MenuItem[]> => {
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  const { url, key } = resolveSupabasePublicEnv();
   if (!url || !key) return [];
-  const client = publicClient(url, key);
-  const { data, error } = await client
-    .from("menu_items")
-    .select("id, slug, name, description, category, price_rwf")
-    .eq("available", true)
-    .order("sort_order")
-    .limit(100);
-  if (error) throw new Error("The restaurant menu could not be loaded.");
-  return data;
+  try {
+    const client = publicClient(url, key);
+    const { data, error } = await client
+      .from("menu_items")
+      .select("id, slug, name, description, category, price_rwf")
+      .eq("available", true)
+      .order("sort_order")
+      .limit(100);
+    if (error || !data) return [];
+    return data;
+  } catch {
+    return [];
+  }
 });
 
 const enquirySchema = z.object({
@@ -63,7 +81,11 @@ export const submitContactEnquiry = createServerFn({ method: "POST" })
   .validator(enquirySchema)
   .handler(async ({ data }) => {
     if (data.company) return { ok: true as const };
-    const client = publicClient(process.env["SUPABASE_URL"]!, process.env["SUPABASE_PUBLISHABLE_KEY"]!);
+    const { url, key } = resolveSupabasePublicEnv();
+    if (!url || !key) {
+      throw new Error("Supabase backend is not configured yet. Please email or WhatsApp us directly.");
+    }
+    const client = publicClient(url, key);
     const { error } = await client.from("contact_enquiries").insert({
       name: data.name,
       email: data.email,
@@ -71,6 +93,6 @@ export const submitContactEnquiry = createServerFn({ method: "POST" })
       subject: data.subject,
       message: data.message,
     });
-    if (error) throw new Error("Your enquiry could not be sent. Please email or call us instead.");
+    if (error) throw new Error("Your request could not be saved right now. Please email or WhatsApp us directly.");
     return { ok: true as const };
   });

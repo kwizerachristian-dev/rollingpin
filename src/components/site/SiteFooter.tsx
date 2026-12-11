@@ -1,7 +1,9 @@
 import { Link, useLocation } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BAKERY_COLLECTIONS } from "@/lib/catalog";
+import { submitContactEnquiry } from "@/lib/catalog.functions";
 import { EMAIL, PHONE, PHONE_DISPLAY } from "@/lib/contact";
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/hooks/use-site-config";
@@ -12,7 +14,9 @@ export function SiteFooter() {
   const isAdminPanel = pathname.startsWith("/admin") && pathname !== "/admin/login";
   const { doc } = useSiteConfig(false);
   const { t } = useI18n();
+  const subscribeFn = useServerFn(submitContactEnquiry);
   const [emailInput, setEmailInput] = useState("");
+  const [subscribing, setSubscribing] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
 
   if (isAdminPanel) return null;
@@ -22,12 +26,30 @@ export function SiteFooter() {
   const phone = business.phone || PHONE;
   const phoneDisplay = business.phoneDisplay || PHONE_DISPLAY;
 
-  function handleSubscribe(event: React.FormEvent) {
+  async function handleSubscribe(event: React.FormEvent) {
     event.preventDefault();
-    if (!emailInput.trim()) return;
-    setSubscribed(true);
-    setEmailInput("");
-    toast.success(t("home.newsletter.success"));
+    const cleaned = emailInput.trim();
+    if (!cleaned || subscribing) return;
+    setSubscribing(true);
+    try {
+      await subscribeFn({
+        data: {
+          name: "Newsletter Subscriber",
+          email: cleaned,
+          phone: "",
+          subject: "Newsletter Subscription",
+          message: `Subscribed via site footer on ${pathname}.`,
+          company: "",
+        },
+      });
+      setSubscribed(true);
+      setEmailInput("");
+      toast.success(t("home.newsletter.success"));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save subscription right now.");
+    } finally {
+      setSubscribing(false);
+    }
   }
 
   return (

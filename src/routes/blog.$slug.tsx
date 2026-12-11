@@ -1,9 +1,11 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ArrowRight, Share2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BakeryBreadcrumbs } from "@/components/site/BakeryBreadcrumbs";
 import { useSiteConfig } from "@/hooks/use-site-config";
+import { submitContactEnquiry } from "@/lib/catalog.functions";
 import { useI18n } from "@/lib/i18n";
 import { resolveSiteImage } from "@/lib/site-config";
 
@@ -21,7 +23,9 @@ function BlogArticlePage() {
   const { slug } = Route.useParams();
   const { doc } = useSiteConfig(false);
   const { t } = useI18n();
+  const subscribeFn = useServerFn(submitContactEnquiry);
   const [subEmail, setSubEmail] = useState("");
+  const [subBusy, setSubBusy] = useState(false);
   const [subDone, setSubDone] = useState(false);
 
   const post = doc.blogPosts.find((p) => p.slug === slug);
@@ -111,12 +115,30 @@ function BlogArticlePage() {
             <p className="mt-4 text-sm font-medium text-burgundy">{t("home.newsletter.success")}</p>
           ) : (
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                if (!subEmail.trim()) return;
-                setSubDone(true);
-                setSubEmail("");
-                toast.success(t("home.newsletter.success"));
+                const cleaned = subEmail.trim();
+                if (!cleaned || subBusy) return;
+                setSubBusy(true);
+                try {
+                  await subscribeFn({
+                    data: {
+                      name: "Newsletter Subscriber",
+                      email: cleaned,
+                      phone: "",
+                      subject: "Newsletter Subscription",
+                      message: `Subscribed while reading article "${post.title}".`,
+                      company: "",
+                    },
+                  });
+                  setSubDone(true);
+                  setSubEmail("");
+                  toast.success(t("home.newsletter.success"));
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : "Could not save subscription.");
+                } finally {
+                  setSubBusy(false);
+                }
               }}
               className="mx-auto mt-5 flex max-w-md flex-col gap-2 sm:flex-row"
             >
