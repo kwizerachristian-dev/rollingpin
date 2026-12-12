@@ -1,34 +1,39 @@
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   BarChart3,
+  Bell,
   BookOpen,
   FolderTree,
   Globe,
+  ImagePlus,
   KeyRound,
   LayoutDashboard,
   LayoutGrid,
   Layers,
   LogOut,
+  Moon,
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Phone,
   Settings,
   ShoppingBag,
   Sparkles,
   Store,
+  Sun,
   Truck,
   Users,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   AdminBloggerWorkspace,
   AdminIntegrationsPanel,
 } from "@/components/admin/AdminBlogAndIntegrations";
 import {
   AdminAnalyticsPanel,
-  AdminCategoriesPanel,
   AdminCustomersPanel,
   AdminDeliveriesPanel,
   AdminInventoryPanel,
@@ -38,11 +43,17 @@ import {
   AdminSettingsPanel,
   AdminTranslationsPanel,
 } from "@/components/admin/AdminDashboardModules";
+import {
+  AdminBannersPanel,
+  AdminCategoriesFullPanel,
+  AdminContactSocialPanel,
+} from "@/components/admin/AdminMediaAndContactPanels";
 import { VisualSiteEditor } from "@/components/admin/VisualSiteEditor";
 import { BakeryLogo } from "@/components/site/BakeryLogo";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { getAdminOverview } from "@/lib/account.functions";
+import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const adminQueryOptions = queryOptions({
@@ -67,11 +78,13 @@ type AdminModule =
   | "deliveries"
   | "inventory"
   | "categories"
+  | "banners"
   | "customers"
   | "blog"
   | "editor"
   | "translations"
   | "promotions"
+  | "contact"
   | "analytics"
   | "integrations"
   | "settings";
@@ -86,7 +99,7 @@ const ADMIN_GROUPS: NavGroup[] = [
     group: "Commerce",
     items: [
       { id: "dashboard", label: "Overview", icon: LayoutDashboard },
-      { id: "orders", label: "Orders & 48h Cakes", icon: ShoppingBag },
+      { id: "orders", label: "Orders & Requests", icon: ShoppingBag },
       { id: "deliveries", label: "Kigali Deliveries", icon: Truck },
     ],
   },
@@ -101,6 +114,7 @@ const ADMIN_GROUPS: NavGroup[] = [
     group: "CRM & Marketing",
     items: [
       { id: "customers", label: "Customers / CRM", icon: Users },
+      { id: "banners", label: "Banners & Ads", icon: ImagePlus },
       { id: "promotions", label: "Promotions", icon: Sparkles },
       { id: "analytics", label: "Analytics & Reports", icon: BarChart3 },
     ],
@@ -110,13 +124,14 @@ const ADMIN_GROUPS: NavGroup[] = [
     items: [
       { id: "blog", label: "Blog Studio", icon: BookOpen },
       { id: "editor", label: "Visual Site Editor", icon: Layers },
+      { id: "contact", label: "Contact & Social", icon: Phone },
       { id: "translations", label: "Translations (RW/EN/FR)", icon: Globe },
     ],
   },
   {
     group: "System & AI",
     items: [
-      { id: "integrations", label: "AI & Channel Keys", icon: KeyRound },
+      { id: "integrations", label: "Winnie AI & Keys", icon: KeyRound },
       { id: "settings", label: "Settings & Audit", icon: Settings },
     ],
   },
@@ -126,11 +141,57 @@ const FLAT_MODULES = ADMIN_GROUPS.flatMap((g) => g.items);
 
 function AdminPage() {
   const { data } = useSuspenseQuery(adminQueryOptions);
+  const queryClient = useQueryClient();
   const { user } = useAuthUser();
   const signOut = useSignOut();
+  const { theme, toggleTheme } = useTheme();
   const [activeModule, setActiveModule] = useState<AdminModule>("dashboard");
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [launcherOpen, setLauncherOpen] = useState(false);
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(() =>
+    typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported",
+  );
+  const lastOrderCountRef = useRef<number>(data.orders.length);
+
+  // Live poll every 25s for new orders & trigger browser alert
+  useEffect(() => {
+    const id = setInterval(() => {
+      void queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+    }, 25_000);
+    return () => clearInterval(id);
+  }, [queryClient]);
+
+  useEffect(() => {
+    if (data.orders.length > lastOrderCountRef.current) {
+      const latest = data.orders[0];
+      const msg = latest
+        ? `New order ${latest.order_reference || `#${latest.id.slice(0, 6)}`} received!`
+        : "New bakery order received!";
+      toast.success(msg);
+      if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+        new Notification("The Rolling Pin Bakery — New Order", { body: msg });
+      }
+    }
+    lastOrderCountRef.current = data.orders.length;
+  }, [data.orders]);
+
+  async function requestOrderAlerts() {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      toast.info("Browser desktop notifications are not supported here; in-app order toasts are active.");
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    setNotifPerm(perm);
+    if (perm === "granted") toast.success("Live order notifications enabled.");
+    else toast.info(`Notification status: ${perm}`);
+  }
+
+  async function reloadAllAdminData() {
+    await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+    await queryClient.invalidateQueries({ queryKey: ["shop-products"] });
+    await queryClient.invalidateQueries({ queryKey: ["public-categories"] });
+    await queryClient.invalidateQueries({ queryKey: ["public-campaigns"] });
+  }
 
   if (!data.isAdmin) {
     return (
@@ -156,20 +217,20 @@ function AdminPage() {
   const currentModuleObj = FLAT_MODULES.find((m) => m.id === activeModule) ?? FLAT_MODULES[0]!;
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#1C1917]">
+    <div className="min-h-screen bg-[#FAF8F5] text-[#1C1917] dark:bg-[#14110F] dark:text-[#FAF8F5]">
       <div className="flex min-h-screen">
         {/* Desktop Collapsible Left Workspace Rail */}
         <aside
           className={cn(
-            "no-print hidden shrink-0 flex-col border-r border-[#E7E2DA] bg-white transition-all duration-200 lg:flex",
+            "no-print hidden shrink-0 flex-col border-r border-[#E7E2DA] bg-white transition-all duration-200 dark:border-[#2E2723] dark:bg-[#1E1916] lg:flex",
             railCollapsed ? "w-[74px]" : "w-64",
           )}
         >
-          <div className="flex h-16 items-center justify-between border-b border-[#E7E2DA] px-4">
+          <div className="flex h-16 items-center justify-between border-b border-[#E7E2DA] px-4 dark:border-[#2E2723]">
             <Link to="/" className="flex items-center gap-2 overflow-hidden">
-              <BakeryLogo surface="light" className="h-9 w-12 shrink-0" />
+              <BakeryLogo surface={theme === "dark" ? "dark" : "light"} className="h-9 w-12 shrink-0" />
               {!railCollapsed && (
-                <span className="truncate font-display text-sm font-bold text-[#1C1917]">
+                <span className="truncate font-display text-sm font-bold text-[#1C1917] dark:text-[#FAF8F5]">
                   Admin Suite
                 </span>
               )}
@@ -178,7 +239,7 @@ function AdminPage() {
               type="button"
               onClick={() => setRailCollapsed((c) => !c)}
               aria-label="Toggle navigation rail"
-              className="rounded-lg p-1.5 text-[#78716C] hover:bg-[#FAF8F5] hover:text-[#1C1917]"
+              className="rounded-lg p-1.5 text-[#78716C] hover:bg-[#FAF8F5] hover:text-[#1C1917] dark:hover:bg-[#14110F] dark:hover:text-[#FAF8F5]"
             >
               {railCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
             </button>
@@ -188,7 +249,7 @@ function AdminPage() {
             {ADMIN_GROUPS.map((grp) => (
               <div key={grp.group}>
                 {!railCollapsed && (
-                  <p className="mb-1.5 px-2.5 text-[0.62rem] font-semibold uppercase tracking-wider text-[#78716C]">
+                  <p className="mb-1.5 px-2.5 text-[0.62rem] font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#A89F95]">
                     {grp.group}
                   </p>
                 )}
@@ -205,12 +266,12 @@ function AdminPage() {
                         className={cn(
                           "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition",
                           active
-                            ? "bg-[#FFF7ED] text-[#9A3412]"
-                            : "text-[#1C1917]/80 hover:bg-[#FAF8F5] hover:text-[#1C1917]",
+                            ? "bg-[#FFF7ED] text-[#9A3412] dark:bg-[#9A3412]/25 dark:text-[#FDBA74]"
+                            : "text-[#1C1917]/80 hover:bg-[#FAF8F5] hover:text-[#1C1917] dark:text-[#FAF8F5]/80 dark:hover:bg-[#14110F] dark:hover:text-white",
                           railCollapsed && "justify-center px-0",
                         )}
                       >
-                        <Icon className={cn("size-4 shrink-0", active ? "text-[#9A3412]" : "text-[#78716C]")} />
+                        <Icon className={cn("size-4 shrink-0", active ? "text-[#9A3412] dark:text-[#F59E0B]" : "text-[#78716C] dark:text-[#A89F95]")} />
                         {!railCollapsed && <span className="truncate">{item.label}</span>}
                       </button>
                     );
@@ -220,11 +281,11 @@ function AdminPage() {
             ))}
           </div>
 
-          <div className="border-t border-[#E7E2DA] p-3">
+          <div className="border-t border-[#E7E2DA] p-3 dark:border-[#2E2723]">
             <Link
               to="/"
               className={cn(
-                "flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#78716C] hover:bg-[#FAF8F5] hover:text-[#1C1917]",
+                "flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#78716C] hover:bg-[#FAF8F5] hover:text-[#1C1917] dark:text-[#A89F95] dark:hover:bg-[#14110F] dark:hover:text-white",
                 railCollapsed && "justify-center px-0",
               )}
             >
@@ -237,28 +298,52 @@ function AdminPage() {
         {/* Main Workspace Canvas */}
         <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-8">
           {/* Top Operations Bar */}
-          <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#E7E2DA] bg-white/95 px-4 backdrop-blur-md md:px-6">
+          <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#E7E2DA] bg-white/95 px-4 backdrop-blur-md dark:border-[#2E2723] dark:bg-[#1E1916]/95 md:px-6">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setLauncherOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:border-[#9A3412]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
               >
                 <LayoutGrid className="size-3.5 text-[#9A3412]" /> All Modules
               </button>
-              <h1 className="truncate font-display text-lg font-bold text-[#1C1917]">
+              <h1 className="truncate font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">
                 {currentModuleObj.label}
               </h1>
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void requestOrderAlerts()}
+                title="Enable order alert notifications"
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                  notifPerm === "granted"
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                    : "border-[#E7E2DA] bg-white text-[#1C1917] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]",
+                )}
+              >
+                <Bell className="size-3.5 text-[#9A3412]" />
+                <span className="hidden md:inline">
+                  {data.orders.filter((o) => o.status === "pending").length} Pending
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                className="inline-flex items-center justify-center rounded-full border border-[#E7E2DA] bg-white p-2 text-[#1C1917] hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
+              >
+                {theme === "dark" ? <Sun className="size-3.5 text-[#F59E0B]" /> : <Moon className="size-3.5" />}
+              </button>
               <span className="hidden rounded-full bg-[#FFF7ED] px-3 py-1 font-mono text-[0.68rem] font-semibold text-[#9A3412] sm:inline-block">
                 {actorEmail}
               </span>
               <button
                 type="button"
                 onClick={() => void signOut()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E2DA] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:border-[#9A3412]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E2DA] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
               >
                 <LogOut className="size-3.5" /> Sign out
               </button>
@@ -268,7 +353,7 @@ function AdminPage() {
           {/* Mobile Horizontal Swipeable Top Pills */}
           <nav
             aria-label="Mobile admin modules"
-            className="no-print flex gap-1.5 overflow-x-auto border-b border-[#E7E2DA] bg-white px-4 py-2.5 no-scrollbar lg:hidden"
+            className="no-print flex gap-1.5 overflow-x-auto border-b border-[#E7E2DA] bg-white px-4 py-2.5 no-scrollbar dark:border-[#2E2723] dark:bg-[#1E1916] lg:hidden"
           >
             {FLAT_MODULES.map((mod) => (
               <button
@@ -279,7 +364,7 @@ function AdminPage() {
                   "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
                   activeModule === mod.id
                     ? "border-[#9A3412] bg-[#9A3412] text-white"
-                    : "border-[#E7E2DA] bg-[#FAF8F5] text-[#1C1917]",
+                    : "border-[#E7E2DA] bg-[#FAF8F5] text-[#1C1917] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]",
                 )}
               >
                 {mod.label}
@@ -305,15 +390,46 @@ function AdminPage() {
             )}
             {activeModule === "deliveries" && <AdminDeliveriesPanel actorEmail={actorEmail} />}
             {activeModule === "inventory" && (
-              <AdminInventoryPanel products={data.products} menuItems={data.menuItems} />
+              <AdminInventoryPanel
+                products={data.products}
+                menuItems={data.menuItems}
+                categories={data.categories}
+                mediaAssets={data.mediaAssets}
+                onReload={reloadAllAdminData}
+              />
             )}
-            {activeModule === "categories" && <AdminCategoriesPanel products={data.products} />}
+            {activeModule === "categories" && (
+              <AdminCategoriesFullPanel
+                categories={data.categories}
+                products={data.products}
+                mediaAssets={data.mediaAssets}
+                onReload={reloadAllAdminData}
+              />
+            )}
+            {activeModule === "banners" && (
+              <AdminBannersPanel
+                banners={data.banners}
+                mediaAssets={data.mediaAssets}
+                onReload={reloadAllAdminData}
+              />
+            )}
             {activeModule === "customers" && (
               <AdminCustomersPanel orders={data.orders} enquiries={data.enquiries} profiles={data.profiles} />
             )}
-            {activeModule === "blog" && <AdminBloggerWorkspace actorEmail={actorEmail} />}
+            {activeModule === "blog" && (
+              <AdminBloggerWorkspace actorEmail={actorEmail} mediaAssets={data.mediaAssets} />
+            )}
             {activeModule === "translations" && <AdminTranslationsPanel actorEmail={actorEmail} />}
-            {activeModule === "promotions" && <AdminPromotionsPanel actorEmail={actorEmail} />}
+            {activeModule === "promotions" && (
+              <AdminPromotionsPanel
+                actorEmail={actorEmail}
+                dbPromotions={data.promotions}
+                mediaAssets={data.mediaAssets}
+                categories={data.categories}
+                onReload={reloadAllAdminData}
+              />
+            )}
+            {activeModule === "contact" && <AdminContactSocialPanel />}
             {activeModule === "editor" && <VisualSiteEditor actorEmail={actorEmail} />}
             {activeModule === "integrations" && <AdminIntegrationsPanel actorEmail={actorEmail} />}
             {activeModule === "settings" && <AdminSettingsPanel actorEmail={actorEmail} />}

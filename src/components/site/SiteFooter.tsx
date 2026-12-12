@@ -1,10 +1,19 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { ExternalLink, MapPin, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BAKERY_COLLECTIONS } from "@/lib/catalog";
 import { submitContactEnquiry } from "@/lib/catalog.functions";
-import { EMAIL, PHONE, PHONE_DISPLAY } from "@/lib/contact";
+import {
+  buildWhatsAppOrderUrl,
+  EMAIL,
+  MAPS_URL_DEFAULT,
+  PHONE,
+  PHONE_DISPLAY,
+  PICKUP_ADDRESS,
+  PICKUP_LANDMARK,
+} from "@/lib/contact";
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/hooks/use-site-config";
 import { BakeryLogo } from "./BakeryLogo";
@@ -25,6 +34,9 @@ export function SiteFooter() {
   const email = business.email || EMAIL;
   const phone = business.phone || PHONE;
   const phoneDisplay = business.phoneDisplay || PHONE_DISPLAY;
+  const address = business.address || PICKUP_ADDRESS;
+  const landmark = business.pickupLandmark || PICKUP_LANDMARK;
+  const mapUrl = business.googleMapsUrl || MAPS_URL_DEFAULT;
 
   async function handleSubscribe(event: React.FormEvent) {
     event.preventDefault();
@@ -53,9 +65,9 @@ export function SiteFooter() {
   }
 
   return (
-    <footer className="no-print border-t border-[#E7E2DA] bg-[#1C1917] text-[#FAF8F5]">
-      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 md:grid-cols-2 lg:grid-cols-[1.35fr_0.85fr_0.9fr_1.15fr] md:px-8 md:py-20">
-        {/* Column 1: Brand & Contact */}
+    <footer className="no-print border-t border-[#E7E2DA] bg-[#1C1917] text-[#FAF8F5] dark:border-[#332C27]">
+      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:grid-cols-2 lg:grid-cols-[1.35fr_0.85fr_0.9fr_1.15fr] md:px-8 md:py-18">
+        {/* Column 1: Brand, Official Pickup Location & Contact */}
         <div>
           <Link to="/" aria-label="The Rolling Pin Bakery — Home" className="inline-flex">
             <BakeryLogo surface="dark" className="h-20 w-[108px]" />
@@ -64,21 +76,54 @@ export function SiteFooter() {
           <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#A8A29E]">
             {business.tagline}
           </p>
-          <div className="mt-5 space-y-1.5 text-sm text-[#E7E2DA]">
-            <p className="font-medium text-[#F59E0B]">{business.address} · {business.city}</p>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1.5">
-              <a href={`mailto:${email}`} className="underline-offset-4 hover:text-[#F59E0B] hover:underline">
-                {email}
-              </a>
-              <a href={`tel:${phone}`} className="tabular-nums underline-offset-4 hover:text-[#F59E0B] hover:underline">
-                {phoneDisplay}
-              </a>
-            </div>
+
+          <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-3.5 text-xs">
+            <p className="flex items-center gap-1.5 font-semibold text-[#F59E0B]">
+              <MapPin className="size-3.5 shrink-0" /> {t("brand.pickupTitle")}
+            </p>
+            <p className="mt-1 font-medium text-white">{address}</p>
+            <p className="mt-0.5 text-[#D6D3D1]">{landmark}</p>
+            <a
+              href={mapUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex items-center gap-1 font-semibold text-[#F59E0B] hover:underline"
+            >
+              {t("brand.viewMap")} <ExternalLink className="size-3" />
+            </a>
           </div>
-          <div className="mt-4 flex items-center gap-4 text-xs text-[#A8A29E]">
-            <span>{business.instagramHandle}</span>
-            <span>·</span>
-            <Link to="/contact" className="hover:text-[#F59E0B]">WhatsApp Concierge</Link>
+
+          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#E7E2DA]">
+            <a href={`mailto:${email}`} className="underline-offset-4 hover:text-[#F59E0B] hover:underline">
+              {email}
+            </a>
+            <a href={`tel:${phone}`} className="tabular-nums underline-offset-4 hover:text-[#F59E0B] hover:underline">
+              {phoneDisplay}
+            </a>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <a
+              href={buildWhatsAppOrderUrl("Hello The Rolling Pin Bakery! I would like to place an order.", business.whatsappPhone)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+            >
+              <MessageCircle className="size-3.5" /> {t("nav.whatsappOrder")}
+            </a>
+            <div className="flex items-center gap-3 text-xs text-[#A8A29E]">
+              <span>{business.instagramHandle}</span>
+              {business.twitterUrl && (
+                <a href={business.twitterUrl} target="_blank" rel="noopener noreferrer" className="hover:text-[#F59E0B]">
+                  X
+                </a>
+              )}
+              {business.facebookUrl && (
+                <a href={business.facebookUrl} target="_blank" rel="noopener noreferrer" className="hover:text-[#F59E0B]">
+                  Facebook
+                </a>
+              )}
+            </div>
           </div>
         </div>
 
@@ -89,7 +134,7 @@ export function SiteFooter() {
             <li><Link to="/" className="hover:text-white">{t("nav.home")}</Link></li>
             <li><Link to="/about" className="hover:text-white">{t("nav.ourStory")}</Link></li>
             <li><Link to="/menu" className="hover:text-white">{t("nav.menu")}</Link></li>
-            <li><Link to="/custom-cake" className="hover:text-white">Custom 48h Cakes</Link></li>
+            <li><Link to="/custom-cake" className="hover:text-white">{t("nav.customCake")}</Link></li>
             <li><Link to="/blog" className="hover:text-white">{t("nav.blog")}</Link></li>
             <li><Link to="/recipes" className="hover:text-white">Recipe Book</Link></li>
             <li><Link to="/contact" className="hover:text-white">{t("nav.contact")}</Link></li>
@@ -103,7 +148,7 @@ export function SiteFooter() {
             {BAKERY_COLLECTIONS.map((col) => (
               <li key={col.slug}>
                 <Link to="/collections/$slug" params={{ slug: col.slug }} className="hover:text-white">
-                  {col.title}
+                  {t(col.translationKey as keyof typeof import("@/lib/i18n").DEFAULT_TRANSLATIONS.en, col.title)}
                 </Link>
               </li>
             ))}
@@ -117,19 +162,22 @@ export function SiteFooter() {
           </ul>
         </div>
 
-        {/* Column 4: Hours & Newsletter */}
+        {/* Column 4: 24/7 Hours & Newsletter */}
         <div>
           <p className="eyebrow text-[#F59E0B]">{t("footer.hours")}</p>
-          <ul className="mt-4 space-y-1.5 text-sm text-[#D6D3D1]">
+          <p className="mt-3 inline-flex rounded-full bg-white/10 px-3 py-1 text-[0.68rem] font-semibold text-[#F59E0B]">
+            {t("brand.availability247")}
+          </p>
+          <ul className="mt-3 space-y-1.5 text-xs text-[#D6D3D1]">
             {business.openingHours.map((slot) => (
-              <li key={slot.days} className="flex justify-between gap-4 border-b border-white/10 pb-1.5">
+              <li key={slot.days} className="flex justify-between gap-3 border-b border-white/10 pb-1.5">
                 <span>{slot.days}</span>
                 <span className="tabular-nums text-[#F59E0B]">{slot.hours}</span>
               </li>
             ))}
           </ul>
 
-          <p className="eyebrow mt-7 text-[#F59E0B]">{t("footer.newsletter")}</p>
+          <p className="eyebrow mt-6 text-[#F59E0B]">{t("footer.newsletter")}</p>
           {subscribed ? (
             <p className="mt-3 rounded-xl border border-[#B45309]/40 bg-white/5 px-4 py-3 text-xs text-[#FAF8F5]">
               {t("home.newsletter.success")}
@@ -162,8 +210,8 @@ export function SiteFooter() {
 
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 text-xs text-[#A8A29E] md:px-8">
-          <p>© 2026 The Rolling Pin Bakery &amp; Atelier · Kigali, Rwanda</p>
-          <span>All rights reserved.</span>
+          <p>© 2026 The Rolling Pin Bakery · {address}</p>
+          <span>{t("footer.rights")}</span>
         </div>
       </div>
     </footer>

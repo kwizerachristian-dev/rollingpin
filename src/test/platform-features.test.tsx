@@ -12,6 +12,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it } from "vitest";
 import { AuthSocialButtons } from "@/components/site/AuthSocialButtons";
 import { BakeryLogo } from "@/components/site/BakeryLogo";
+import { RollingPinAiAgent } from "@/components/site/RollingPinAiAgent";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { applySiteMutation, rollbackSiteCheckpoint } from "@/hooks/use-site-config";
 import { processAiMessage } from "@/lib/ai-agent-engine";
@@ -21,10 +22,12 @@ import {
   enrichProducts,
   resolveProductTaxonomy,
 } from "@/lib/catalog";
+import { PICKUP_ADDRESS, PICKUP_LANDMARK, WHATSAPP_PHONE } from "@/lib/contact";
 import { CurrencyProvider } from "@/lib/currency";
 import { I18nProvider } from "@/lib/i18n";
 import { ensureGsap, prefersReducedMotion } from "@/lib/motion";
 import { createDefaultSiteDocument } from "@/lib/site-config";
+import { ThemeProvider } from "@/lib/theme";
 import { routeTree } from "@/routeTree.gen";
 
 async function renderHeaderOnly(initialPath = "/") {
@@ -32,14 +35,17 @@ async function renderHeaderOnly(initialPath = "/") {
   const root = createRootRoute({
     component: () => (
       <QueryClientProvider client={queryClient}>
-        <I18nProvider>
-          <CurrencyProvider>
-            <SiteHeader />
-            <main>
-              <Outlet />
-            </main>
-          </CurrencyProvider>
-        </I18nProvider>
+        <ThemeProvider>
+          <I18nProvider>
+            <CurrencyProvider>
+              <SiteHeader />
+              <main>
+                <Outlet />
+              </main>
+              <RollingPinAiAgent />
+            </CurrencyProvider>
+          </I18nProvider>
+        </ThemeProvider>
       </QueryClientProvider>
     ),
   });
@@ -132,7 +138,7 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     expect(submenuEl.querySelector('a[href="/collections/cakes"]')).not.toBeNull();
     expect(submenuEl.querySelector('a[href="/collections/breads"]')).not.toBeNull();
     expect(submenuEl.querySelector('a[href="/collections/pastries-treats"]')).not.toBeNull();
-    expect(submenuEl.querySelector('a[href="/menu"]')).not.toBeNull();
+    expect(submenuEl.querySelector('a[href="/collections/snacks-savouries"]')).not.toBeNull();
 
     // Switch language & currency cleanly
     fireEvent.click(mainNav.getByLabelText("Language & Currency"));
@@ -281,5 +287,34 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
 
     expect(await screen.findByRole("button", { name: /continue with google/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /lovable/i })).not.toBeInTheDocument();
+  });
+
+  it("renders Discover dropdown, Light/Dark toggle, Winnie at bottom-right, and official Kigali contact constants", async () => {
+    await renderHeaderOnly("/");
+    const mainNav = within(screen.getByLabelText("Main"));
+
+    // Discover dropdown holds Our Story, Menu, Blog, Contact
+    const discoverBtn = mainNav.getByRole("button", { name: /discover/i });
+    fireEvent.click(discoverBtn);
+    expect(mainNav.getByRole("menuitem", { name: /our story/i })).toBeInTheDocument();
+    expect(mainNav.getByRole("menuitem", { name: /blog/i })).toBeInTheDocument();
+    expect(mainNav.getByRole("menuitem", { name: /contact/i })).toBeInTheDocument();
+
+    // Theme toggle toggles html.dark class
+    const themeBtn = mainNav.getByRole("button", { name: /switch to dark mode/i });
+    fireEvent.click(themeBtn);
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    fireEvent.click(mainNav.getByRole("button", { name: /switch to light mode/i }));
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+
+    // Winnie launcher in bottom-right corner with official logo
+    const winnieLauncher = screen.getByRole("button", { name: /winnie/i });
+    expect(winnieLauncher.closest("div")?.className).toContain("right-4");
+    expect(winnieLauncher.querySelector("img")).not.toBeNull();
+
+    // Official Gikondo pickup address & WhatsApp number
+    expect(WHATSAPP_PHONE).toBe("+250783354419");
+    expect(PICKUP_ADDRESS).toContain("KK 785 St");
+    expect(PICKUP_LANDMARK).toContain("École Les Poussins");
   });
 });

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { ImagePickerField } from "@/components/admin/ImagePickerField";
 import { ModuleAnalyticsStrip } from "@/components/admin/ModuleAnalyticsStrip";
 import { Button } from "@/components/ui/button";
 import { useSiteConfig } from "@/hooks/use-site-config";
@@ -30,6 +31,7 @@ import {
   testAdminAiConnection,
   type AiProviderId,
 } from "@/lib/ai.functions";
+import type { MediaAssetRecord } from "@/lib/commerce.functions";
 import { resolveSiteImage, type BlogPost } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +42,13 @@ const OPENROUTER_MODELS = [
   "meta-llama/llama-3.3-70b-instruct",
 ] as const;
 
-export function AdminBloggerWorkspace({ actorEmail }: { actorEmail: string }) {
+export function AdminBloggerWorkspace({
+  actorEmail,
+  mediaAssets = [],
+}: {
+  actorEmail: string;
+  mediaAssets?: MediaAssetRecord[];
+}) {
   const { draft, mutate } = useSiteConfig(true);
   const [selectedId, setSelectedId] = useState<string | null>(draft.blogPosts[0]?.id ?? null);
   const [inspectorOpen, setInspectorOpen] = useState(true);
@@ -54,6 +62,7 @@ export function AdminBloggerWorkspace({ actorEmail }: { actorEmail: string }) {
   const [body, setBody] = useState(selectedPost?.body ?? "");
   const [category, setCategory] = useState(selectedPost?.category ?? "Pastry Journal");
   const [coverKey, setCoverKey] = useState(selectedPost?.coverKey ?? "operaProduction");
+  const [coverUrl, setCoverUrl] = useState(selectedPost?.coverUrl ?? "");
   const [author, setAuthor] = useState(selectedPost?.author ?? "Chef Eric");
   const [status, setStatus] = useState<"draft" | "published">(selectedPost?.status ?? "published");
   const [publishDate, setPublishDate] = useState(
@@ -71,6 +80,7 @@ export function AdminBloggerWorkspace({ actorEmail }: { actorEmail: string }) {
       setBody("");
       setCategory("Pastry Journal");
       setCoverKey("operaProduction");
+      setCoverUrl("");
       setAuthor("Chef Eric");
       setStatus("draft");
       setPublishDate(new Date().toISOString().slice(0, 10));
@@ -82,7 +92,8 @@ export function AdminBloggerWorkspace({ actorEmail }: { actorEmail: string }) {
     setExcerpt(post.excerpt);
     setBody(post.body);
     setCategory(post.category);
-    setCoverKey(post.coverKey || "operaProduction");
+    setCoverKey(post.coverKey || "");
+    setCoverUrl(post.coverUrl || "");
     setAuthor(post.author || "Chef Eric");
     setStatus(post.status);
     setPublishDate((post.publishedAt || new Date().toISOString()).slice(0, 10));
@@ -121,6 +132,7 @@ export function AdminBloggerWorkspace({ actorEmail }: { actorEmail: string }) {
           existing.body = body.trim();
           existing.category = category;
           existing.coverKey = coverKey;
+          existing.coverUrl = coverUrl.trim() || undefined;
           existing.author = author.trim() || "Chef Eric";
           existing.status = status;
           existing.publishedAt = `${publishDate}T09:00:00.000Z`;
@@ -134,6 +146,7 @@ export function AdminBloggerWorkspace({ actorEmail }: { actorEmail: string }) {
           body: body.trim(),
           category,
           coverKey,
+          coverUrl: coverUrl.trim() || undefined,
           author: author.trim() || "Chef Eric",
           status,
           publishedAt: `${publishDate}T09:00:00.000Z`,
@@ -163,7 +176,7 @@ export function AdminBloggerWorkspace({ actorEmail }: { actorEmail: string }) {
       p.category.toLowerCase().includes(searchFilter.trim().toLowerCase()),
   );
 
-  const coverPreview = resolveSiteImage(coverKey);
+  const coverPreview = resolveSiteImage(coverKey || undefined, coverUrl || undefined);
 
   return (
     <div>
@@ -363,18 +376,16 @@ export function AdminBloggerWorkspace({ actorEmail }: { actorEmail: string }) {
               <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Permalink Slug</span>
               <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="auto-generated-from-title" className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 font-mono text-xs" />
             </label>
-            <label className="block">
-              <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Featured Image</span>
-              <select value={coverKey} onChange={(e) => setCoverKey(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs font-medium">
-                <option value="operaProduction">Pastry Production Kitchen</option>
-                <option value="collectionCakes">Celebration Cakes</option>
-                <option value="collectionBreads">Artisan Breads</option>
-                <option value="collectionPastries">Viennoiserie &amp; Pastries</option>
-                <option value="subWeddingCake">Wedding Cakes</option>
-                <option value="chefPortrait">Chef Eric Portrait</option>
-                <option value="teamGlazing">Team Finishing</option>
-              </select>
-            </label>
+            <ImagePickerField
+              label="Featured Image"
+              imageUrl={coverUrl}
+              imageKey={coverKey}
+              mediaAssets={mediaAssets}
+              onChange={(next) => {
+                setCoverUrl(next.imageUrl);
+                setCoverKey(next.imageKey);
+              }}
+            />
             <label className="block">
               <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Search Description (SEO Excerpt)</span>
               <textarea required rows={3} value={excerpt} onChange={(e) => setExcerpt(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-2.5 text-xs" />
@@ -415,12 +426,12 @@ export function AdminIntegrationsPanel({ actorEmail }: { actorEmail: string }) {
   const [temperature, setTemperature] = useState(String(openRouterCfg?.temperature ?? 0.4));
   const [persona, setPersona] = useState(
     openRouterCfg?.systemPersona ??
-      "You are Chef Eric's warm Pastry Concierge for The Rolling Pin Bakery & Atelier in Kigali, Rwanda.",
+      "You are Winnie – Your Sales Assistant for The Rolling Pin Bakery & Atelier in Kigali, Rwanda.",
   );
   const [autoSync, setAutoSync] = useState(openRouterCfg?.autoSyncCatalog ?? true);
   const [saving, setSaving] = useState(false);
 
-  const [testPrompt, setTestPrompt] = useState("Recommend a cake for 15 guests in Kigali with 48h notice.");
+  const [testPrompt, setTestPrompt] = useState("Recommend a cake for 15 guests in Kigali.");
   const [testing, setTesting] = useState(false);
   const [testReply, setTestReply] = useState<{ model: string; latencyMs: number; reply: string } | null>(null);
 
@@ -486,7 +497,7 @@ export function AdminIntegrationsPanel({ actorEmail }: { actorEmail: string }) {
             sparkline: [94, 96, 98, 99, 99],
           },
           { label: "Active Model", value: model.split("/")[1] ?? model, sublabel: model, sparkline: [1, 2, 2, 3, 3] },
-          { label: "Knowledge Sync", value: autoSync ? "Synced" : "Manual", sublabel: "Live SKUs, 48h rules & RW/EN/FR", sparkline: [12, 16, 20, 20, 20] },
+          { label: "Knowledge Sync", value: autoSync ? "Synced" : "Manual", sublabel: "Live SKUs, catalog & RW/EN/FR", sparkline: [12, 16, 20, 20, 20] },
           { label: "Admin Vault RLS", value: vaultQuery.data?.vaultReady ? "Locked" : "Pending SQL", sublabel: "Server-only has_role('admin')", sparkline: [1, 1, 1, 1, 1] },
         ]}
       />
@@ -573,13 +584,13 @@ export function AdminIntegrationsPanel({ actorEmail }: { actorEmail: string }) {
                 onChange={(e) => setAutoSync(e.target.checked)}
                 className="accent-[#9A3412]"
               />
-              Auto-sync live menu, stock &amp; 48h cake rules
+              Auto-sync live menu, stock &amp; bespoke cake info
             </label>
           </div>
 
           <label className="block">
             <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">
-              Chef Eric Concierge Persona &amp; Store Rules
+              Winnie Sales Assistant Persona &amp; Store Rules
             </span>
             <textarea
               rows={3}
@@ -633,9 +644,9 @@ export function AdminIntegrationsPanel({ actorEmail }: { actorEmail: string }) {
             </p>
             {(
               [
-                ["whatsappNotifications", "WhatsApp Customer Handoff (+250 787 333 729)"],
-                ["apomaChatCashEnabled", "APOMA / ChatCash Conversational Payments"],
+                ["whatsappNotifications", "WhatsApp Customer Ordering (+250783354419)"],
                 ["requireOrderConfirmationEmail", "Automated Order Confirmation Emails"],
+                ["autoPublishMinorText", "Auto-Publish Minor Text Edits"],
               ] as const
             ).map(([k, label]) => (
               <label key={k} className="flex items-center justify-between rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-xs font-medium">

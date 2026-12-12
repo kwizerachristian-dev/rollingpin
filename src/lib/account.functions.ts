@@ -152,30 +152,34 @@ export const getAdminOverview = createServerFn({ method: "GET" })
         profiles: [],
         orderCount: 0,
         enquiryCount: 0,
+        categories: [],
+        banners: [],
+        promotions: [],
+        mediaAssets: [],
       };
     }
 
-    const [orders, enquiries, products, menuItems, profiles, orderCount, enquiryCount] = await Promise.all([
+    const [orders, enquiries, products, menuItems, profiles, orderCount, enquiryCount, categoriesRes, bannersRes, promosRes, mediaRes] = await Promise.all([
       context.supabase
         .from("orders")
-        .select("id, user_id, status, total_rwf, customer_note, created_at, order_items(product_name, quantity, unit_price_rwf, line_total_rwf)")
+        .select("id, user_id, order_reference, status, payment_status, payment_method, fulfillment_type, delivery_address, gps_lat, gps_lng, subtotal_rwf, delivery_fee_rwf, total_rwf, order_channel, customer_name, customer_phone, customer_email, customer_note, created_at, order_items(product_name, quantity, unit_price_rwf, line_total_rwf)" as never)
         .order("created_at", { ascending: false })
-        .limit(60),
+        .limit(80),
       context.supabase
         .from("contact_enquiries")
         .select("id, name, email, phone, subject, message, status, created_at")
         .order("created_at", { ascending: false })
-        .limit(60),
+        .limit(80),
       context.supabase
         .from("products")
-        .select("id, slug, name, description, category, price_rwf, image_key, available, featured, sort_order, created_at")
+        .select("id, slug, name, description, category, price_rwf, stock_quantity, image_key, image_url, available, featured, sort_order, created_at" as never)
         .order("sort_order")
-        .limit(150),
+        .limit(200),
       context.supabase
         .from("menu_items")
         .select("id, slug, name, description, category, price_rwf, available, sort_order, created_at")
         .order("sort_order")
-        .limit(150),
+        .limit(200),
       context.supabase
         .from("profiles")
         .select("id, display_name, created_at")
@@ -183,6 +187,10 @@ export const getAdminOverview = createServerFn({ method: "GET" })
         .limit(200),
       context.supabase.from("orders").select("id", { count: "exact", head: true }),
       context.supabase.from("contact_enquiries").select("id", { count: "exact", head: true }),
+      context.supabase.from("categories" as never).select("id, slug, name, description, image_url, image_key, subcategories, visible, sort_order").order("sort_order"),
+      context.supabase.from("banners" as never).select("id, title, subtitle, placement, image_url, image_key, cta_text, cta_to, active, starts_at, ends_at, sort_order").order("sort_order"),
+      context.supabase.from("promotions" as never).select("id, slug, title, subtitle, code, discount_percent, badge, placement, promotion_type, target_category, image_url, cta_text, cta_to, active, starts_at, ends_at").order("created_at", { ascending: false }),
+      context.supabase.from("media_assets" as never).select("id, name, url, caption, alt, source, created_at").order("created_at", { ascending: false }).limit(120),
     ]);
 
     if (orders.error || enquiries.error || products.error || menuItems.error || orderCount.error || enquiryCount.error) {
@@ -191,13 +199,57 @@ export const getAdminOverview = createServerFn({ method: "GET" })
 
     return {
       isAdmin: true as const,
-      orders: orders.data,
+      orders: orders.data as unknown as Array<{
+        id: string;
+        user_id: string | null;
+        order_reference: string | null;
+        status: string;
+        payment_status: string;
+        payment_method: string;
+        fulfillment_type: string;
+        delivery_address: string;
+        gps_lat: number | null;
+        gps_lng: number | null;
+        subtotal_rwf: number;
+        delivery_fee_rwf: number;
+        total_rwf: number;
+        order_channel: string;
+        customer_name: string;
+        customer_phone: string;
+        customer_email: string;
+        customer_note: string;
+        created_at: string;
+        order_items: Array<{
+          product_name: string;
+          quantity: number;
+          unit_price_rwf: number;
+          line_total_rwf: number;
+        }>;
+      }>,
       enquiries: enquiries.data,
-      products: products.data,
+      products: products.data as unknown as Array<{
+        id: string;
+        slug: string;
+        name: string;
+        description: string;
+        category: string;
+        price_rwf: number;
+        stock_quantity: number;
+        image_key: string | null;
+        image_url: string | null;
+        available: boolean;
+        featured: boolean;
+        sort_order: number;
+        created_at: string;
+      }>,
       menuItems: menuItems.data,
       profiles: profiles.data ?? [],
       orderCount: orderCount.count ?? 0,
       enquiryCount: enquiryCount.count ?? 0,
+      categories: Array.isArray(categoriesRes.data) ? categoriesRes.data : [],
+      banners: Array.isArray(bannersRes.data) ? bannersRes.data : [],
+      promotions: Array.isArray(promosRes.data) ? promosRes.data : [],
+      mediaAssets: Array.isArray(mediaRes.data) ? mediaRes.data : [],
     };
   });
 
@@ -247,7 +299,9 @@ export const upsertAdminProduct = createServerFn({ method: "POST" })
       description: z.string().trim().min(2).max(600),
       category: z.string().trim().min(2).max(80),
       price_rwf: z.number().int().min(0),
+      stock_quantity: z.number().int().min(0).default(25),
       image_key: z.string().trim().max(80).nullable().optional(),
+      image_url: z.string().trim().max(4000).nullable().optional(),
       available: z.boolean().default(true),
       featured: z.boolean().default(false),
       sort_order: z.number().int().default(0),
@@ -264,28 +318,36 @@ export const upsertAdminProduct = createServerFn({ method: "POST" })
           description: data.description,
           category: data.category,
           price_rwf: data.price_rwf,
+          stock_quantity: data.stock_quantity,
           image_key: data.image_key ?? null,
+          image_url: data.image_url ?? null,
           available: data.available,
           featured: data.featured,
           sort_order: data.sort_order,
-        })
+        } as never)
         .eq("id", data.id);
       if (error) throw new Error("Product could not be updated.");
       return { ok: true as const };
     }
-    const { error } = await context.supabase.from("products").insert({
-      slug: data.slug,
-      name: data.name,
-      description: data.description,
-      category: data.category,
-      price_rwf: data.price_rwf,
-      image_key: data.image_key ?? null,
-      available: data.available,
-      featured: data.featured,
-      sort_order: data.sort_order,
-    });
+    const { data: inserted, error } = await context.supabase
+      .from("products")
+      .insert({
+        slug: data.slug,
+        name: data.name,
+        description: data.description,
+        category: data.category,
+        price_rwf: data.price_rwf,
+        stock_quantity: data.stock_quantity,
+        image_key: data.image_key ?? null,
+        image_url: data.image_url ?? null,
+        available: data.available,
+        featured: data.featured,
+        sort_order: data.sort_order,
+      } as never)
+      .select("id")
+      .single();
     if (error) throw new Error("Product could not be created.");
-    return { ok: true as const };
+    return { ok: true as const, id: (inserted as { id?: string } | null)?.id };
   });
 
 export const deleteAdminProduct = createServerFn({ method: "POST" })

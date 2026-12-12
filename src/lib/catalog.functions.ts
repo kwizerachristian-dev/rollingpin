@@ -39,12 +39,20 @@ export const listShopProducts = createServerFn({ method: "GET" }).handler(async 
     const client = publicClient(url, key);
     const { data, error } = await client
       .from("products")
+      .select("id, slug, name, description, category, price_rwf, stock_quantity, image_key, image_url, featured" as never)
+      .eq("available", true)
+      .order("sort_order")
+      .limit(200);
+    if (!error && Array.isArray(data)) return data as unknown as Product[];
+    // Fallback query before 0003 migration columns are applied
+    const { data: legacyData, error: legacyErr } = await client
+      .from("products")
       .select("id, slug, name, description, category, price_rwf, image_key, featured")
       .eq("available", true)
       .order("sort_order")
-      .limit(100);
-    if (error || !data) return [];
-    return data;
+      .limit(200);
+    if (legacyErr || !legacyData) return [];
+    return legacyData;
   } catch {
     return [];
   }

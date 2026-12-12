@@ -1,6 +1,6 @@
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Cake, Search, ShoppingBag, X } from "lucide-react";
+import { ArrowRight, Cake, Search, ShoppingBag, Tag, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { BakeryBreadcrumbs } from "@/components/site/BakeryBreadcrumbs";
 import { BakeryProductCard } from "@/components/site/BakeryProductCard";
@@ -9,7 +9,9 @@ import { WhyChooseUsBand } from "@/components/site/WhyChooseUsBand";
 import { useCart } from "@/hooks/use-cart";
 import { BAKERY_COLLECTIONS, enrichProducts, type CollectionSlug } from "@/lib/catalog";
 import { listShopProducts } from "@/lib/catalog.functions";
+import { listPublicBannersAndPromotions } from "@/lib/commerce.functions";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
+import { resolveSiteImage } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 
 type ShopSearch = { col?: string | undefined; basket?: string | undefined };
@@ -50,6 +52,23 @@ function ShopIndexPage() {
   const cart = useCart();
   const { t } = useI18n();
 
+  const { data: campaignsData } = useQuery({
+    queryKey: ["public-campaigns"],
+    queryFn: async () => {
+      try {
+        return await listPublicBannersAndPromotions();
+      } catch {
+        return { banners: [], promotions: [] };
+      }
+    },
+    staleTime: 60_000,
+  });
+
+  const shopBanners = useMemo(
+    () => (campaignsData?.banners ?? []).filter((b) => b.placement === "shop" || b.placement === "homepage_promo"),
+    [campaignsData?.banners],
+  );
+
   useEffect(() => {
     if (basket === "open") setCartOpen(true);
   }, [basket]);
@@ -70,14 +89,14 @@ function ShopIndexPage() {
   }, [products, query, selectedCollection, sortBy]);
 
   return (
-    <div className="bg-ivory text-[#281A17]">
-      <section className="border-b border-border bg-cream/75 pt-28 pb-10 md:pt-36 md:pb-14">
+    <div className="bg-ivory text-[#281A17] dark:bg-[#14110F] dark:text-[#FAF8F5]">
+      <section className="border-b border-border bg-cream/75 pt-28 pb-10 dark:border-[#2E2723] dark:bg-[#1E1916] md:pt-36 md:pb-14">
         <div className="mx-auto max-w-7xl px-5 md:px-10">
           <BakeryBreadcrumbs items={[{ label: t("nav.orderOnline") }]} />
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
-              <h1 className="font-display text-4xl text-[#281A17] sm:text-6xl">{t("menu.title")}</h1>
-              <p className="mt-3 max-w-2xl text-base text-[#74645B]">{t("menu.subtitle")}</p>
+              <h1 className="font-display text-4xl text-[#281A17] dark:text-[#FAF8F5] sm:text-6xl">{t("menu.title")}</h1>
+              <p className="mt-3 max-w-2xl text-base text-[#74645B] dark:text-[#C5BCB3]">{t("menu.subtitle")}</p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Link
@@ -99,6 +118,42 @@ function ShopIndexPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-5 py-12 md:px-10">
+        {shopBanners.length > 0 && (
+          <div className="mb-8 grid gap-4 md:grid-cols-2">
+            {shopBanners.slice(0, 2).map((b) => {
+              const img = resolveSiteImage(b.image_key, b.image_url);
+              return (
+                <div
+                  key={b.id}
+                  className="relative overflow-hidden rounded-2xl border border-[#E7E2DA] bg-[#1C1917] p-6 text-white dark:border-[#2E2723]"
+                >
+                  {img && (
+                    <img
+                      src={img.src}
+                      alt={b.title}
+                      className="absolute inset-0 h-full w-full object-cover opacity-40"
+                    />
+                  )}
+                  <div className="relative z-10">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#D97706] px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider text-white">
+                      <Tag className="size-3" /> {t("nav.menu")}
+                    </span>
+                    <h2 className="mt-2 font-display text-2xl font-bold">{b.title}</h2>
+                    <p className="mt-1 text-xs text-[#E7E2DA]">{b.subtitle}</p>
+                    {b.cta_to && (
+                      <Link
+                        to={b.cta_to as "/menu"}
+                        className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-[#1C1917]"
+                      >
+                        {b.cta_text || "Explore"} <ArrowRight className="size-3" />
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
         <div className="flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none]">
           <button
             type="button"

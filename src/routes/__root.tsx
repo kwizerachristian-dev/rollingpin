@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { CurrencyProvider } from "@/lib/currency";
 import { I18nProvider } from "@/lib/i18n";
+import { ThemeProvider } from "@/lib/theme";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
@@ -130,19 +131,21 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <I18nProvider>
-        <CurrencyProvider>
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:bg-background focus:p-3">Skip to content</a>
-          <SiteHeader />
-          <main id="main">
-            <Outlet />
-          </main>
-          <SiteFooter />
-          <RollingPinAiAgent />
-          <Toaster position="bottom-center" />
-        </CurrencyProvider>
-      </I18nProvider>
+      <ThemeProvider>
+        <I18nProvider>
+          <CurrencyProvider>
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:bg-background focus:p-3">Skip to content</a>
+            <SiteHeader />
+            <main id="main" className="min-w-0 overflow-x-clip">
+              <Outlet />
+            </main>
+            <SiteFooter />
+            <RollingPinAiAgent />
+            <Toaster position="bottom-center" />
+          </CurrencyProvider>
+        </I18nProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

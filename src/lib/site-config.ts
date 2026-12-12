@@ -1,6 +1,16 @@
 import { bakeryPhotos } from "@/assets/bakery";
 import { photos } from "@/data/book";
-import { EMAIL, HOURS_DEFAULT, LOCATION_DEFAULT, PHONE, PHONE_DISPLAY, WHATSAPP_URL } from "@/lib/contact";
+import {
+  EMAIL,
+  HOURS_DEFAULT,
+  MAPS_URL_DEFAULT,
+  PHONE,
+  PHONE_DISPLAY,
+  PICKUP_ADDRESS,
+  PICKUP_LANDMARK,
+  WHATSAPP_PHONE,
+  WHATSAPP_URL,
+} from "@/lib/contact";
 
 export type PageKey =
   | "home"
@@ -50,16 +60,19 @@ export interface BusinessConfig {
   email: string;
   phone: string;
   phoneDisplay: string;
+  whatsappPhone: string;
   whatsappUrl: string;
   address: string;
+  pickupLandmark: string;
   city: string;
   openingHours: Array<{ days: string; hours: string }>;
   instagramHandle: string;
   facebookUrl: string;
+  twitterUrl: string;
+  tiktokUrl?: string | undefined;
   googleMapsUrl?: string | undefined;
   deliveryFeeRwf?: number | undefined;
   footerNote: string;
-  apomaHandle: string;
   paymentMethods: string[];
   navigationLabels: {
     shop: string;
@@ -179,7 +192,6 @@ export interface SiteDocument {
   operationalSettings: {
     requireOrderConfirmationEmail: boolean;
     whatsappNotifications: boolean;
-    apomaChatCashEnabled: boolean;
     autoPublishMinorText: boolean;
     maintenanceMode: boolean;
   };
@@ -236,22 +248,25 @@ export function createDefaultSiteDocument(): SiteDocument {
   return {
     business: {
       brandName: "The Rolling Pin Bakery",
-      tagline: "Artisan Bakery, Restaurant & Chef Eric's Culinary Atelier",
+      tagline: "Freshly Made Artisan Breads, Cakes & Pastries — Open 24/7 Online in Kigali",
       chefName: "Head Chef Eric",
       email: EMAIL,
       phone: PHONE,
       phoneDisplay: PHONE_DISPLAY,
+      whatsappPhone: WHATSAPP_PHONE,
       whatsappUrl: WHATSAPP_URL,
-      address: "Kigali Heights & Boulevard de la Révolution Atelier",
-      city: LOCATION_DEFAULT,
+      address: PICKUP_ADDRESS,
+      pickupLandmark: PICKUP_LANDMARK,
+      city: "Kigali, Rwanda",
       openingHours: HOURS_DEFAULT.map((item) => ({ ...item })),
       instagramHandle: "@therollingpin.rw",
-      facebookUrl: "https://therollingpin.rw",
-      googleMapsUrl: "https://maps.google.com/?q=The+Rolling+Pin+Bakery+Kigali+Rwanda",
+      facebookUrl: "https://facebook.com/therollingpinrw",
+      twitterUrl: "https://x.com/therollingpinrw",
+      tiktokUrl: "https://tiktok.com/@therollingpinrw",
+      googleMapsUrl: MAPS_URL_DEFAULT,
       deliveryFeeRwf: 2500,
-      footerNote: "© 2026 The Rolling Pin Bakery · Craft Bakery & Pâtisserie",
-      apomaHandle: "therollingpin-rw",
-      paymentMethods: ["MTN Mobile Money", "Airtel Money", "Card (Visa / Mastercard)", "APOMA / ChatCash", "Pay on Pickup"],
+      footerNote: "© 2026 The Rolling Pin Bakery · KK 785 St, Gikondo, Kigali",
+      paymentMethods: ["MoMo Pay", "MTN Mobile Money", "Airtel Money", "Bank Transfer", "Pay on Pickup"],
       navigationLabels: {
         shop: "Shop",
         menu: "Menu",
@@ -588,14 +603,14 @@ export function createDefaultSiteDocument(): SiteDocument {
       },
       {
         id: "promo-celebration-cake",
-        title: "Custom Celebration Cake Consultation",
-        subtitle: "Complimentary tasting box for multi-tier wedding & milestone cakes.",
+        title: "Order Your Favourite Cakes with Ease",
+        subtitle: "Freshly made celebration cakes crafted with care and delivered across Kigali.",
         code: "CELEBRATE",
         discountPercent: 0,
         badge: "Custom Cakes",
         placement: "shop",
         active: true,
-        bannerText: "Book custom celebration cakes 48 hours ahead for Kigali delivery or pickup",
+        bannerText: "Order your favourite celebration cakes with ease — fast & reliable delivery in Kigali",
       },
     ],
     mediaLibrary: [
@@ -667,7 +682,6 @@ export function createDefaultSiteDocument(): SiteDocument {
     operationalSettings: {
       requireOrderConfirmationEmail: true,
       whatsappNotifications: true,
-      apomaChatCashEnabled: true,
       autoPublishMinorText: false,
       maintenanceMode: false,
     },

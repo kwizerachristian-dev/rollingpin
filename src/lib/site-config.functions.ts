@@ -332,6 +332,9 @@ export const recordAdminAuditLog = createServerFn({ method: "POST" })
 const HEALTH_TABLES = [
   "products",
   "menu_items",
+  "categories",
+  "banners",
+  "media_assets",
   "orders",
   "order_items",
   "contact_enquiries",

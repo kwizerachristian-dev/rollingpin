@@ -69,9 +69,21 @@ export function processAiMessage(params: {
   shopProducts?: Product[] | undefined;
   menuItems?: MenuItem[] | undefined;
   adminStats?: { orderCount: number; enquiryCount: number; pendingOrders: number } | undefined;
+  locale?: "en" | "fr" | "rw" | undefined;
 }): AiReply {
-  const { message, pathname, selectedPage, selectedSectionId, isAdmin, doc, checkpoints, shopProducts, menuItems, adminStats } =
-    params;
+  const {
+    message,
+    pathname,
+    selectedPage,
+    selectedSectionId,
+    isAdmin,
+    doc,
+    checkpoints,
+    shopProducts,
+    menuItems,
+    adminStats,
+    locale = "en",
+  } = params;
   const q = message.trim();
   const lower = q.toLowerCase();
   const activePage = selectedPage ?? detectPageFromPath(pathname);
@@ -437,20 +449,46 @@ export function processAiMessage(params: {
   // ---------------------------------------------------------------------------
   // 3. PUBLIC / CUSTOMER CAPABILITIES (Real Grounded Business Data)
   // ---------------------------------------------------------------------------
-  if (/\b(hours?|open|location|where|address|contact|phone|email|whatsapp)\b/.test(lower)) {
+  if (/\b(hours?|open|location|where|address|contact|phone|email|whatsapp|heures|adresse|aho|amasaha)\b/.test(lower)) {
     const hours = doc.business.openingHours.map((h) => `${h.days}: ${h.hours}`).join(" | ");
+    const landmark = doc.business.pickupLandmark ? ` (${doc.business.pickupLandmark})` : "";
+    const wa = doc.business.whatsappPhone || "+250783354419";
+    if (locale === "rw") {
+      return {
+        text: `${doc.business.brandName} iherereye kuri ${doc.business.address}, ${doc.business.city}${landmark}. Twakira amakuru n'ibicuruzwa amasaha 24/7. WhatsApp yo gutumiza: ${wa}, Telefoni: ${doc.business.phoneDisplay}, Imeri: ${doc.business.email}.`,
+        suggestedLinks: [
+          { label: "Aho duherereye", to: "/contact" },
+          { label: "Reba Menu", to: "/menu" },
+        ],
+      };
+    }
+    if (locale === "fr") {
+      return {
+        text: `${doc.business.brandName} est située au ${doc.business.address}, ${doc.business.city}${landmark}. Commande en ligne 24h/24 et 7j/7. WhatsApp officiel : ${wa}, Téléphone : ${doc.business.phoneDisplay}, Email : ${doc.business.email}.`,
+        suggestedLinks: [
+          { label: "Contact & Adresse", to: "/contact" },
+          { label: "Voir le Menu", to: "/menu" },
+        ],
+      };
+    }
     return {
-      text: `${doc.business.brandName} is located at ${doc.business.address}, ${doc.business.city}. Hours: ${hours}. Phone / WhatsApp: ${doc.business.phoneDisplay}, Email: ${doc.business.email}.`,
+      text: `${doc.business.brandName} pickup location is ${doc.business.address}, ${doc.business.city}${landmark}. Online ordering is open ${hours}. Official WhatsApp: ${wa}, Phone: ${doc.business.phoneDisplay}, Email: ${doc.business.email}.`,
       suggestedLinks: [
-        { label: "Contact & Enquiries", to: "/contact" },
-        { label: "Book a Table", to: "/menu" },
+        { label: "Contact & Directions", to: "/contact" },
+        { label: "Browse Menu", to: "/menu" },
       ],
     };
   }
 
-  if (/\b(custom cake|wedding|birthday|celebration cake)\b/.test(lower)) {
+  if (/\b(custom cake|wedding|birthday|celebration cake|gateau|umugati w'ubukwe)\b/.test(lower)) {
+    const cakeText =
+      locale === "rw"
+        ? "Mutumize gato yihariye y'ubukwe, isabukuru, cyangwa umunsi mukuru kuri paji yacu ya Custom Cake — mutange uko yaba iteye, umubare w'abatumirwa n'itariki."
+        : locale === "fr"
+          ? "Commandez votre gâteau de mariage, anniversaire ou événement sur notre page Gâteau Sur Mesure en choisissant la taille, les saveurs et la date."
+          : "Order your favourite celebration, birthday, or wedding cake with ease on our Custom Cake Request page — choose your tiers, flavour, filling, and delivery or pickup date.";
     return {
-      text: "You can request a bespoke wedding, birthday, corporate, or custom cake (choosing cake type, event date, guest count, tiers, flavour, filling, budget, and reference image) on our Custom Cake Request page.",
+      text: cakeText,
       suggestedLinks: [
         { label: "Request Custom Cake", to: "/custom-cake" },
         { label: "Cakes Collection", to: "/collections/cakes" },
@@ -530,10 +568,28 @@ export function processAiMessage(params: {
   }
 
   // Default helpful response
+  if (locale === "rw") {
+    return {
+      text: `Murakaza neza muri ${doc.business.brandName}! Nitwa Winnie, umufasha wanyu mu gutumiza imigati, gato na patisserie bishyushye amasaha 24/7 i Kigali.`,
+      suggestedLinks: [
+        { label: "Ibicuruzwa byose", to: "/menu" },
+        { label: "Tumiza Gato Yihariye", to: "/custom-cake" },
+      ],
+    };
+  }
+  if (locale === "fr") {
+    return {
+      text: `Bienvenue chez ${doc.business.brandName} ! Je suis Winnie, votre assistante commerciale. Découvrez nos gâteaux, pains et viennoiseries disponibles 24h/24 et 7j/7.`,
+      suggestedLinks: [
+        { label: "Voir le Menu", to: "/menu" },
+        { label: "Gâteau Sur Mesure", to: "/custom-cake" },
+      ],
+    };
+  }
   return {
     text: isAdmin
-      ? `You're viewing ${PAGE_LABELS[activePage]} as an Administrator. Ask me about bakery operations or instruct me directly—for example: "Update the bakery contact number to +250 788 000 111" or "Create a new homepage section".`
-      : `Welcome to ${doc.business.brandName}! Explore our four collections (Cakes, Breads, Pastries & Treats, Snacks & Savouries), request a custom cake, read our Bakery Journal, or browse Chef Eric's recipes.`,
+      ? `You're viewing ${PAGE_LABELS[activePage]} as an Administrator. Ask me about live inventory, orders, or instruct me directly — e.g. "Add product Chocolate Truffle 15000 RWF", "Create section...", or "Update contact number".`
+      : `Welcome to ${doc.business.brandName}! I'm Winnie, your sales assistant. Browse our freshly baked cakes, artisan breads, pastries, snacks, or ask me for recommendations!`,
     suggestedLinks: [
       { label: "Our Collections", to: "/collections" },
       { label: "Complete Menu", to: "/menu" },

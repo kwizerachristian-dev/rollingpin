@@ -44,6 +44,7 @@ import {
   YAxis,
 } from "recharts";
 import { toast } from "sonner";
+import { ImagePickerField } from "@/components/admin/ImagePickerField";
 import { ModuleAnalyticsStrip } from "@/components/admin/ModuleAnalyticsStrip";
 import { Button } from "@/components/ui/button";
 import { useSiteConfig } from "@/hooks/use-site-config";
@@ -51,12 +52,20 @@ import {
   deleteAdminMenuItem,
   deleteAdminProduct,
   updateAdminEnquiryStatus,
-  updateAdminOrderStatus,
   upsertAdminMenuItem,
   upsertAdminProduct,
 } from "@/lib/account.functions";
+import {
+  deleteAdminPromotion,
+  updateAdminOrderManagement,
+  upsertAdminCategory,
+  upsertAdminPromotion,
+  type CategoryRecord,
+  type MediaAssetRecord,
+  type PromotionRecord,
+} from "@/lib/commerce.functions";
 import { BAKERY_COLLECTIONS, formatRwf, MENU_CATEGORIES, resolveProductTaxonomy, SHOP_CATEGORIES } from "@/lib/catalog";
-import { buildWhatsAppOrderUrl } from "@/lib/contact";
+import { buildWhatsAppOrderUrl, PICKUP_ADDRESS } from "@/lib/contact";
 import { formatUsdAmount } from "@/lib/currency";
 import { DEFAULT_TRANSLATIONS, LOCALES, type Locale } from "@/lib/i18n";
 import { resolveSiteImage, type DeliveryRecord, type StaffMember } from "@/lib/site-config";
@@ -65,9 +74,22 @@ import { cn } from "@/lib/utils";
 
 export interface AdminOrderRow {
   id: string;
-  user_id: string;
+  user_id: string | null;
   status: string;
   total_rwf: number;
+  subtotal_rwf?: number;
+  delivery_fee_rwf?: number;
+  order_reference?: string | null;
+  payment_method?: string | null;
+  payment_status?: string | null;
+  fulfillment_type?: string | null;
+  delivery_address?: string | null;
+  gps_lat?: number | null;
+  gps_lng?: number | null;
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  customer_email?: string | null;
+  order_channel?: string | null;
   customer_note: string;
   created_at: string;
   order_items: Array<{
@@ -97,6 +119,8 @@ export interface AdminProductRow {
   category: string;
   price_rwf: number;
   image_key: string | null;
+  image_url?: string | null;
+  stock_quantity?: number;
   available: boolean;
   featured: boolean;
   sort_order: number;
@@ -160,17 +184,17 @@ export function AdminOverviewPanel({
           {
             label: "Today's Bake Queue",
             value: `${pendingOrders} pending`,
-            sublabel: `${customCakeRequests} custom 48h commissions`,
+            sublabel: `${customCakeRequests} custom cake requests`,
             sparkline: [3, 5, 4, 6, pendingOrders],
           },
           {
-            label: "Atelier Split",
+            label: "Pickup & Delivery Split",
             value: "62% / 38%",
-            sublabel: "Kigali Heights vs. Blvd de la Révolution",
+            sublabel: `${PICKUP_ADDRESS} vs. Kigali Delivery`,
             sparkline: [58, 60, 61, 63, 62],
           },
           {
-            label: "AI Concierge Conversion",
+            label: "Winnie AI Engagement",
             value: enquiries.length > 0 ? `${Math.round((conciergeOrders / enquiries.length) * 100)}%` : "24%",
             sublabel: `${products.filter((p) => p.available).length} active SKUs`,
             sparkline: [18, 21, 22, 24, 26],
@@ -404,7 +428,20 @@ export function AdminAnalyticsPanel({
   );
 }
 
-// 3. ORDERS & CUSTOM CAKE COMMISSIONS (Linear Kanban + Counter POS + 48h Commission View)
+// 3. ORDERS & CUSTOM CAKE COMMISSIONS (7-Status Pipeline + Payment Tracking + GPS Coordinates)
+const ORDER_STATUS_CHOICES = [
+  { id: "pending", label: "Pending" },
+  { id: "confirmed", label: "Confirmed" },
+  { id: "processing", label: "Processing" },
+  { id: "ready_for_pickup", label: "Ready for Pickup" },
+  { id: "out_for_delivery", label: "Out for Delivery" },
+  { id: "completed", label: "Completed" },
+  { id: "cancelled", label: "Cancelled" },
+] as const;
+
+type ExtendedOrderStatus = (typeof ORDER_STATUS_CHOICES)[number]["id"];
+type PaymentStatusType = "pending" | "pending_verification" | "paid" | "failed";
+
 export function AdminOrdersAndEnquiriesPanel({
   orders,
   enquiries,
@@ -412,25 +449,25 @@ export function AdminOrdersAndEnquiriesPanel({
   orders: AdminOrderRow[];
   enquiries: AdminEnquiryRow[];
 }) {
-  const [viewMode, setViewMode] = useState<"kanban" | "list">("kanban");
+  const [viewMode, setViewMode] = useState<"kanban" | "list">("list");
   const [filterType, setFilterType] = useState<"all" | "bakery" | "concierge" | "custom_cake" | "newsletter">("all");
-  const updateOrderFn = useServerFn(updateAdminOrderStatus);
+  const updateOrderMgmtFn = useServerFn(updateAdminOrderManagement);
   const updateEnquiryFn = useServerFn(updateAdminEnquiryStatus);
   const queryClient = useQueryClient();
 
   const filteredOrders = orders.filter((o) => {
-    const note = o.customer_note.toLowerCase();
+    const note = `${o.customer_note} ${o.order_channel ?? ""}`.toLowerCase();
     if (filterType === "newsletter") return false;
-    if (filterType === "concierge") return note.includes("concierge") || note.includes("ai");
+    if (filterType === "concierge") return note.includes("winnie") || note.includes("concierge") || note.includes("ai");
     if (filterType === "custom_cake") return note.includes("cake");
-    if (filterType === "bakery") return !note.includes("concierge");
+    if (filterType === "bakery") return !note.includes("concierge") && !note.includes("winnie");
     return true;
   });
 
   const filteredEnquiries = enquiries.filter((e) => {
     const subj = e.subject.toLowerCase();
     if (filterType === "newsletter") return subj.includes("newsletter");
-    if (filterType === "concierge") return subj.includes("concierge") || subj.includes("takeover");
+    if (filterType === "concierge") return subj.includes("winnie") || subj.includes("concierge") || subj.includes("takeover");
     if (filterType === "custom_cake") return subj.includes("cake");
     if (filterType === "bakery") return subj.includes("bakery");
     return true;
@@ -438,11 +475,14 @@ export function AdminOrdersAndEnquiriesPanel({
 
   const cakeCommissions = enquiries.filter((e) => e.subject.toLowerCase().includes("cake"));
 
-  async function setOrderStatus(orderId: string, status: "pending" | "confirmed" | "completed" | "cancelled") {
+  async function setOrderState(
+    orderId: string,
+    patch: { status?: ExtendedOrderStatus; payment_status?: PaymentStatusType },
+  ) {
     try {
-      await updateOrderFn({ data: { orderId, status } });
+      await updateOrderMgmtFn({ data: { orderId, ...patch } });
       await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
-      toast.success(`Order moved to ${status}.`);
+      toast.success("Order record updated in Supabase.");
     } catch {
       toast.error("Failed to update order status.");
     }
@@ -462,10 +502,10 @@ export function AdminOrdersAndEnquiriesPanel({
     <div className="space-y-6">
       <ModuleAnalyticsStrip
         metrics={[
-          { label: "Total Orders", value: String(orders.length), sublabel: `${orders.filter((o) => o.status === "pending").length} pending bake`, highlight: true, sparkline: [4, 6, 8, 9, orders.length] },
-          { label: "48h Cake Commissions", value: String(cakeCommissions.length), sublabel: `${cakeCommissions.filter((c) => c.status === "new").length} awaiting quote`, sparkline: [1, 2, 2, 3, cakeCommissions.length] },
-          { label: "Completed Fulfillment", value: String(orders.filter((o) => o.status === "completed").length), sublabel: "Online + Counter POS", sparkline: [2, 3, 5, 6, 7] },
-          { label: "Newsletter & Leads", value: String(enquiries.length), sublabel: "Synced from Concierge & Storefront", sparkline: [5, 7, 9, 12, enquiries.length] },
+          { label: "Total Orders", value: String(orders.length), sublabel: `${orders.filter((o) => o.status === "pending").length} pending review`, highlight: true, sparkline: [4, 6, 8, 9, orders.length] },
+          { label: "Custom Cake Requests", value: String(cakeCommissions.length), sublabel: `${cakeCommissions.filter((c) => c.status === "new").length} awaiting quote`, sparkline: [1, 2, 2, 3, cakeCommissions.length] },
+          { label: "Paid / Confirmed", value: String(orders.filter((o) => o.payment_status === "paid" || o.status === "completed").length), sublabel: "Online + Pickup orders", sparkline: [2, 3, 5, 6, 7] },
+          { label: "Newsletter & Leads", value: String(enquiries.length), sublabel: "Synced from Winnie & Storefront", sparkline: [5, 7, 9, 12, enquiries.length] },
         ]}
       />
 
@@ -473,9 +513,9 @@ export function AdminOrdersAndEnquiriesPanel({
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: "all", label: "All Channels" },
-            { id: "bakery", label: "Storefront / POS" },
-            { id: "concierge", label: "AI Concierge" },
-            { id: "custom_cake", label: "48h Custom Cakes" },
+            { id: "bakery", label: "Storefront / Checkout" },
+            { id: "concierge", label: "Winnie AI Orders" },
+            { id: "custom_cake", label: "Custom Cakes" },
             { id: "newsletter", label: "Subscribers" },
           ].map((f) => (
             <button
@@ -486,7 +526,7 @@ export function AdminOrdersAndEnquiriesPanel({
                 "rounded-full border px-4 py-1.5 text-xs font-semibold transition",
                 filterType === f.id
                   ? "border-[#9A3412] bg-[#9A3412] text-white"
-                  : "border-[#E7E2DA] bg-white text-[#1C1917] hover:border-[#9A3412]",
+                  : "border-[#E7E2DA] bg-white text-[#1C1917] hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#1E1916] dark:text-[#FAF8F5]",
               )}
             >
               {f.label}
@@ -495,26 +535,26 @@ export function AdminOrdersAndEnquiriesPanel({
         </div>
 
         <div className="no-print flex items-center gap-2">
-          <div className="flex rounded-full border border-[#E7E2DA] bg-white p-0.5">
-            <button
-              type="button"
-              onClick={() => setViewMode("kanban")}
-              className={cn("inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold", viewMode === "kanban" ? "bg-[#FFF7ED] text-[#9A3412]" : "text-[#78716C]")}
-            >
-              <Kanban className="size-3.5" /> Kanban
-            </button>
+          <div className="flex rounded-full border border-[#E7E2DA] bg-white p-0.5 dark:border-[#2E2723] dark:bg-[#1E1916]">
             <button
               type="button"
               onClick={() => setViewMode("list")}
               className={cn("inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold", viewMode === "list" ? "bg-[#FFF7ED] text-[#9A3412]" : "text-[#78716C]")}
             >
-              <List className="size-3.5" /> Split List
+              <List className="size-3.5" /> Full Details
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("kanban")}
+              className={cn("inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold", viewMode === "kanban" ? "bg-[#FFF7ED] text-[#9A3412]" : "text-[#78716C]")}
+            >
+              <Kanban className="size-3.5" /> Pipeline
             </button>
           </div>
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E2DA] bg-white px-4 py-1.5 text-xs font-semibold text-[#1C1917] hover:border-[#9A3412]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E2DA] bg-white px-4 py-1.5 text-xs font-semibold text-[#1C1917] hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#1E1916] dark:text-[#FAF8F5]"
           >
             <Printer className="size-3.5" /> Print Kitchen Sheet
           </button>
@@ -524,47 +564,46 @@ export function AdminOrdersAndEnquiriesPanel({
       {/* Kanban Pipeline View */}
       {viewMode === "kanban" && (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {(["pending", "confirmed", "completed", "cancelled"] as const).map((lane) => {
+          {(["pending", "confirmed", "processing", "ready_for_pickup"] as const).map((lane) => {
             const laneOrders = filteredOrders.filter((o) => o.status === lane);
             return (
-              <div key={lane} className="rounded-2xl border border-[#E7E2DA] bg-[#FAF8F5] p-3.5">
+              <div key={lane} className="rounded-2xl border border-[#E7E2DA] bg-[#FAF8F5] p-3.5 dark:border-[#2E2723] dark:bg-[#14110F]">
                 <div className="mb-3 flex items-center justify-between px-1">
-                  <span className="eyebrow text-[#1C1917]">{lane}</span>
-                  <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[0.68rem] font-bold text-[#9A3412]">
+                  <span className="eyebrow text-[#1C1917] dark:text-[#FAF8F5]">{lane.replace(/_/g, " ")}</span>
+                  <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[0.68rem] font-bold text-[#9A3412] dark:bg-[#1E1916]">
                     {laneOrders.length}
                   </span>
                 </div>
                 <div className="space-y-2.5">
                   {laneOrders.map((order) => (
-                    <div key={order.id} className="rounded-xl border border-[#E7E2DA] bg-white p-3.5 shadow-2xs space-y-2">
+                    <div key={order.id} className="space-y-2 rounded-xl border border-[#E7E2DA] bg-white p-3.5 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
                       <div className="flex items-center justify-between">
                         <span className="font-mono text-xs font-bold text-[#9A3412]">
-                          #{order.id.slice(0, 8).toUpperCase()}
+                          {order.order_reference || `#${order.id.slice(0, 8).toUpperCase()}`}
                         </span>
-                        <span className="font-display text-sm font-bold tabular-nums text-[#1C1917]">
+                        <span className="font-display text-sm font-bold tabular-nums text-[#1C1917] dark:text-[#FAF8F5]">
                           {formatRwf(order.total_rwf)}
                         </span>
                       </div>
-                      <ul className="text-xs text-[#1C1917] space-y-0.5">
+                      {(order.customer_name || order.customer_phone) && (
+                        <p className="text-[0.68rem] font-medium text-[#1C1917] dark:text-[#FAF8F5]">
+                          {order.customer_name} {order.customer_phone ? `· ${order.customer_phone}` : ""}
+                        </p>
+                      )}
+                      <ul className="space-y-0.5 text-xs text-[#1C1917] dark:text-[#C5BCB3]">
                         {order.order_items.map((item, i) => (
                           <li key={i}>{item.quantity}× {item.product_name}</li>
                         ))}
                       </ul>
-                      {order.customer_note && (
-                        <p className="line-clamp-2 text-[0.68rem] text-[#78716C]">{order.customer_note}</p>
-                      )}
                       <select
                         aria-label="Move order stage"
                         value={order.status}
-                        onChange={(e) =>
-                          void setOrderStatus(order.id, e.target.value as "pending" | "confirmed" | "completed" | "cancelled")
-                        }
-                        className="w-full rounded-lg border border-[#E7E2DA] bg-[#FAF8F5] px-2.5 py-1.5 text-[0.68rem] font-semibold uppercase"
+                        onChange={(e) => void setOrderState(order.id, { status: e.target.value as ExtendedOrderStatus })}
+                        className="w-full rounded-lg border border-[#E7E2DA] bg-[#FAF8F5] px-2.5 py-1.5 text-[0.68rem] font-semibold uppercase dark:border-[#2E2723] dark:bg-[#14110F]"
                       >
-                        <option value="pending">Pending Bake</option>
-                        <option value="confirmed">Baking / Confirmed</option>
-                        <option value="completed">Completed / Picked Up</option>
-                        <option value="cancelled">Cancelled</option>
+                        {ORDER_STATUS_CHOICES.map((st) => (
+                          <option key={st.id} value={st.id}>{st.label}</option>
+                        ))}
                       </select>
                     </div>
                   ))}
@@ -578,40 +617,80 @@ export function AdminOrdersAndEnquiriesPanel({
         </div>
       )}
 
-      {/* Custom Cake Commissions & Concierge Leads */}
+      {/* Detailed Order + GPS + Payment Management List */}
       <div className={cn("grid gap-6", viewMode === "list" ? "lg:grid-cols-2" : "lg:grid-cols-1")}>
         {viewMode === "list" && (
           <div className="space-y-3">
-            <h2 className="font-display text-xl font-bold text-[#1C1917]">Orders ({filteredOrders.length})</h2>
+            <h2 className="font-display text-xl font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+              Orders ({filteredOrders.length})
+            </h2>
             {filteredOrders.map((order) => (
-              <article key={order.id} className="rounded-2xl border border-[#E7E2DA] bg-white p-5 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <article key={order.id} className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-5 dark:border-[#2E2723] dark:bg-[#1E1916]">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="font-mono text-xs font-bold text-[#9A3412]">#{order.id.slice(0, 8).toUpperCase()}</p>
+                    <p className="font-mono text-xs font-bold text-[#9A3412]">
+                      {order.order_reference || `#${order.id.slice(0, 8).toUpperCase()}`}
+                      {order.fulfillment_type && ` · ${order.fulfillment_type.toUpperCase()}`}
+                    </p>
                     <p className="text-xs text-[#78716C]">{new Date(order.created_at).toLocaleString()}</p>
+                    {(order.customer_name || order.customer_phone) && (
+                      <p className="mt-1 text-xs font-semibold text-[#1C1917] dark:text-[#FAF8F5]">
+                        {order.customer_name || "Customer"} {order.customer_phone ? `· ${order.customer_phone}` : ""}
+                      </p>
+                    )}
+                    {order.delivery_address && (
+                      <p className="mt-0.5 text-xs text-[#78716C] dark:text-[#C5BCB3]">
+                        Address: {order.delivery_address}
+                      </p>
+                    )}
+                    {order.gps_lat != null && order.gps_lng != null && (
+                      <a
+                        href={`https://www.google.com/maps?q=${order.gps_lat},${order.gps_lng}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#FFF7ED] px-2.5 py-0.5 text-[0.68rem] font-semibold text-[#9A3412] hover:underline"
+                      >
+                        <MapPin className="size-3" /> Open GPS Pin ({order.gps_lat.toFixed(5)}, {order.gps_lng.toFixed(5)})
+                      </a>
+                    )}
                   </div>
-                  <div className="flex items-center gap-2">
+
+                  <div className="flex flex-col items-end gap-1.5">
                     <span className="font-display text-lg font-bold tabular-nums">{formatRwf(order.total_rwf)}</span>
-                    <select
-                      value={order.status}
-                      onChange={(e) =>
-                        void setOrderStatus(order.id, e.target.value as "pending" | "confirmed" | "completed" | "cancelled")
-                      }
-                      className="rounded-lg border border-[#E7E2DA] px-2.5 py-1 text-xs uppercase"
-                    >
-                      <option value="pending">Pending</option>
-                      <option value="confirmed">Confirmed</option>
-                      <option value="completed">Completed</option>
-                      <option value="cancelled">Cancelled</option>
-                    </select>
+                    {order.payment_method && (
+                      <span className="text-[0.68rem] text-[#78716C]">{order.payment_method}</span>
+                    )}
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      <select
+                        aria-label="Order status"
+                        value={order.status}
+                        onChange={(e) => void setOrderState(order.id, { status: e.target.value as ExtendedOrderStatus })}
+                        className="rounded-lg border border-[#E7E2DA] bg-[#FAF8F5] px-2.5 py-1 text-[0.68rem] font-semibold uppercase dark:border-[#2E2723] dark:bg-[#14110F]"
+                      >
+                        {ORDER_STATUS_CHOICES.map((st) => (
+                          <option key={st.id} value={st.id}>{st.label}</option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Payment status"
+                        value={order.payment_status || "pending"}
+                        onChange={(e) => void setOrderState(order.id, { payment_status: e.target.value as PaymentStatusType })}
+                        className="rounded-lg border border-[#E7E2DA] bg-[#FAF8F5] px-2.5 py-1 text-[0.68rem] font-semibold uppercase dark:border-[#2E2723] dark:bg-[#14110F]"
+                      >
+                        <option value="pending">Pay: Pending</option>
+                        <option value="pending_verification">Pay: Verify</option>
+                        <option value="paid">Pay: Paid</option>
+                        <option value="failed">Pay: Failed</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
-                <ul className="text-xs space-y-1">
+                <ul className="space-y-1 border-t border-[#E7E2DA] pt-2 text-xs dark:border-[#2E2723]">
                   {order.order_items.map((item, idx) => (
                     <li key={idx}>{item.quantity} × {item.product_name} ({formatRwf(item.line_total_rwf)})</li>
                   ))}
                 </ul>
-                {order.customer_note && <p className="text-xs italic text-[#78716C]">{order.customer_note}</p>}
+                {order.customer_note && <p className="text-xs italic text-[#78716C] dark:text-[#A89F95]">{order.customer_note}</p>}
               </article>
             ))}
           </div>
@@ -620,8 +699,8 @@ export function AdminOrdersAndEnquiriesPanel({
         {/* Custom Cake Commission & Concierge Inbox */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-display text-xl font-bold text-[#1C1917]">
-              <Cake className="size-5 text-[#9A3412]" /> 48h Custom Cake Commissions &amp; Enquiries ({filteredEnquiries.length})
+            <h2 className="flex items-center gap-2 font-display text-xl font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+              <Cake className="size-5 text-[#9A3412]" /> Custom Cake Requests &amp; Enquiries ({filteredEnquiries.length})
             </h2>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
@@ -686,10 +765,10 @@ export function AdminOrdersAndEnquiriesPanel({
   );
 }
 
-// 4. DELIVERIES (DoorDash Merchant / Kigali Zone Dispatch Board)
+// 4. DELIVERIES (Kigali Zone Dispatch Board)
 const KIGALI_ZONES = [
-  { zone: "Kigali Heights Pickup", fee: 0, eta: "15 min counter" },
-  { zone: "Blvd de la Révolution Pickup", fee: 0, eta: "15 min counter" },
+  { zone: "KK 785 St · Gikondo Pickup", fee: 0, eta: "Ready at counter" },
+  { zone: "Kicukiro / Sonatubes", fee: 2000, eta: "20–30 min" },
   { zone: "Kimihurura / Kacyiru", fee: 2500, eta: "25–35 min" },
   { zone: "Nyarutarama / Kiyovu", fee: 2500, eta: "30–40 min" },
   { zone: "CBD / Remera", fee: 3000, eta: "35–45 min" },
@@ -739,7 +818,7 @@ export function AdminDeliveriesPanel({ actorEmail }: { actorEmail: string }) {
       <ModuleAnalyticsStrip
         metrics={[
           { label: "Active Dispatches", value: String(draft.deliveries.length), sublabel: "Scheduled & in transit", highlight: true, sparkline: [2, 3, 3, 4, draft.deliveries.length] },
-          { label: "Kigali Rider Zones", value: String(KIGALI_ZONES.length), sublabel: "Heights, Blvd, Kimihurura, Remera", sparkline: [4, 4, 5, 5, 5] },
+          { label: "Kigali Rider Zones", value: String(KIGALI_ZONES.length), sublabel: "Gikondo Pickup, Kicukiro, Kimihurura, Remera", sparkline: [4, 4, 5, 5, 5] },
           { label: "Fragile Cake Box Check", value: "100%", sublabel: "Level tray & chilled transport", sparkline: [98, 99, 100, 100, 100] },
           { label: "On-Time Window", value: "97.8%", sublabel: "Avg. 31 min Kigali courier", sparkline: [95, 96, 97, 98, 97.8] },
         ]}
@@ -855,28 +934,41 @@ export function AdminDeliveriesPanel({ actorEmail }: { actorEmail: string }) {
   );
 }
 
-// 5. PRODUCTS / INVENTORY (Shopify / Linear Clean Table + Stepper + Batch Status + CSV)
+// 5. PRODUCTS / INVENTORY (Category-Dependent Selection + Stock Persistence + Exact-Match Image Auto-Suggest)
 export function AdminInventoryPanel({
   products,
   menuItems,
+  categories = [],
+  mediaAssets = [],
+  onReload,
 }: {
   products: AdminProductRow[];
   menuItems: AdminMenuItemRow[];
+  categories?: CategoryRecord[];
+  mediaAssets?: MediaAssetRecord[];
+  onReload?: () => Promise<void>;
 }) {
   const [mode, setMode] = useState<"shop" | "menu">("shop");
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
+  const [selectedFilterCategory, setSelectedFilterCategory] = useState<string>("all");
+  const [addingCategoryOpen, setAddingCategoryOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategorySubcategories, setNewCategorySubcategories] = useState("");
+
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<string>(SHOP_CATEGORIES[0] ?? "Birthday & Celebration Cakes");
   const [priceRwf, setPriceRwf] = useState("12000");
+  const [stockQuantity, setStockQuantity] = useState("14");
   const [imageKey, setImageKey] = useState("opera");
+  const [imageUrl, setImageUrl] = useState("");
   const [available, setAvailable] = useState(true);
   const [featured, setFeatured] = useState(false);
 
-  // Batch & stock local controls
+  // Batch & inline controls
   const [stockCounts, setStockCounts] = useState<Record<string, number>>({});
-  const [batchStatuses, setBatchStatuses] = useState<Record<string, "Baked Today" | "Made to Order" | "48h Notice">>({});
+  const [batchStatuses, setBatchStatuses] = useState<Record<string, "Baked Today" | "Made to Order" | "Fresh Daily">>({});
   const [allergens, setAllergens] = useState("Contains Wheat, Dairy, Eggs");
 
   const upsertProdFn = useServerFn(upsertAdminProduct);
@@ -885,15 +977,71 @@ export function AdminInventoryPanel({
   const deleteMenuFn = useServerFn(deleteAdminMenuItem);
   const queryClient = useQueryClient();
 
-  function resetForm(nextMode: "shop" | "menu") {
+  const categoryOptions = useMemo(() => {
+    const base = mode === "shop" ? [...SHOP_CATEGORIES] : [...MENU_CATEGORIES];
+    const fromDb = categories.flatMap((c) => [c.name, ...(c.subcategories ?? [])]);
+    return Array.from(new Set([...fromDb, ...base]));
+  }, [categories, mode]);
+
+  // Exact match image auto-suggestion: exact same product name AND exact same category
+  const exactMatchedImage = useMemo(() => {
+    const trimmedName = name.trim().toLowerCase();
+    const trimmedCategory = category.trim().toLowerCase();
+    if (!trimmedName || !trimmedCategory) return null;
+    const match = products.find(
+      (p) =>
+        p.id !== editingId &&
+        p.name.trim().toLowerCase() === trimmedName &&
+        p.category.trim().toLowerCase() === trimmedCategory &&
+        (p.image_url || p.image_key),
+    );
+    if (!match) return null;
+    return resolveSiteImage(match.image_key || undefined, match.image_url || undefined)?.src ?? null;
+  }, [products, name, category, editingId]);
+
+  function resetForm(nextMode: "shop" | "menu", presetCategory?: string) {
     setEditingId(undefined);
     setName("");
     setSlug("");
     setDescription("");
-    setCategory((nextMode === "shop" ? SHOP_CATEGORIES[0] : MENU_CATEGORIES[0]) ?? "Birthday & Celebration Cakes");
+    setCategory(presetCategory || (nextMode === "shop" ? categoryOptions[0] : MENU_CATEGORIES[0]) || "Birthday & Celebration Cakes");
     setPriceRwf("12000");
+    setStockQuantity("14");
+    setImageKey("opera");
+    setImageUrl("");
     setAvailable(true);
     setFeatured(false);
+  }
+
+  async function handleQuickCreateCategory(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = newCategoryName.trim();
+    if (!trimmed) return;
+    try {
+      await upsertAdminCategory({
+        data: {
+          slug: trimmed.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+          name: trimmed,
+          description: `${trimmed} freshly prepared at The Rolling Pin Bakery.`,
+          subcategories: newCategorySubcategories
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          visible: true,
+          sort_order: categories.length + 1,
+        },
+      });
+      setCategory(trimmed);
+      setSelectedFilterCategory(trimmed);
+      setAddingCategoryOpen(false);
+      setNewCategoryName("");
+      setNewCategorySubcategories("");
+      toast.success(`Category "${trimmed}" added and selected.`);
+      if (onReload) await onReload();
+      else await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not add category.");
+    }
   }
 
   async function submitItem(e: React.FormEvent) {
@@ -909,7 +1057,9 @@ export function AdminInventoryPanel({
             description: description.trim(),
             category,
             price_rwf: Math.max(0, Number(priceRwf) || 0),
+            stock_quantity: Math.max(0, Number(stockQuantity) || 0),
             image_key: imageKey || null,
+            image_url: imageUrl.trim() || null,
             available,
             featured,
             sort_order: products.length + 1,
@@ -931,11 +1081,37 @@ export function AdminInventoryPanel({
         });
         await queryClient.invalidateQueries({ queryKey: ["restaurant-menu"] });
       }
-      await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+      if (onReload) await onReload();
+      else await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
       toast.success(editingId ? "Updated live in Supabase." : "Created live in Supabase.");
-      resetForm(mode);
+      resetForm(mode, selectedFilterCategory !== "all" ? selectedFilterCategory : undefined);
     } catch {
       toast.error("Could not save item. Check unique slug.");
+    }
+  }
+
+  async function persistInlineStock(prod: AdminProductRow, nextQty: number) {
+    setStockCounts((p) => ({ ...p, [prod.id]: nextQty }));
+    try {
+      await upsertProdFn({
+        data: {
+          id: prod.id,
+          slug: prod.slug,
+          name: prod.name,
+          description: prod.description,
+          category: prod.category,
+          price_rwf: prod.price_rwf,
+          stock_quantity: nextQty,
+          image_key: prod.image_key,
+          image_url: prod.image_url ?? null,
+          available: prod.available,
+          featured: prod.featured,
+          sort_order: prod.sort_order,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: ["shop-products"] });
+    } catch {
+      // Quiet fallback before 0003 migration
     }
   }
 
@@ -956,7 +1132,8 @@ export function AdminInventoryPanel({
             name: rowName,
             category: rowCat || "Pastries",
             price_rwf: Math.max(0, Number(rowPrice) || 5000),
-            description: rowDesc || `${rowName} freshly crafted at The Rolling Pin Atelier.`,
+            stock_quantity: 12,
+            description: rowDesc || `${rowName} freshly crafted at The Rolling Pin Bakery.`,
             image_key: "viennoiserie",
             available: true,
             featured: false,
@@ -973,7 +1150,11 @@ export function AdminInventoryPanel({
     toast.success(`Imported ${imported} CSV product row(s) into Supabase.`);
   }
 
-  const listItems = mode === "shop" ? products : menuItems;
+  const allListItems = mode === "shop" ? products : menuItems;
+  const listItems =
+    selectedFilterCategory === "all"
+      ? allListItems
+      : allListItems.filter((item) => item.category.toLowerCase() === selectedFilterCategory.toLowerCase());
 
   return (
     <div className="space-y-6">
@@ -982,19 +1163,19 @@ export function AdminInventoryPanel({
           { label: "Total Shop SKUs", value: String(products.length), sublabel: `${products.filter((p) => p.available).length} active on storefront`, highlight: true, sparkline: [6, 7, 8, 8, products.length] },
           { label: "Café Menu Dishes", value: String(menuItems.length), sublabel: "Breakfast, Coffee & Desserts", sparkline: [8, 10, 11, 12, menuItems.length] },
           { label: "Featured Counter", value: String(products.filter((p) => p.featured).length), sublabel: "Pinned on homepage grid", sparkline: [2, 3, 3, 3, products.filter((p) => p.featured).length] },
-          { label: "Top Batch Health", value: "94% fresh", sublabel: "0 expired stock alerts", sparkline: [90, 92, 93, 94, 94] },
+          { label: "Categories Linked", value: String(categoryOptions.length), sublabel: "Live dropdown & filters", sparkline: [4, 6, 8, categoryOptions.length, categoryOptions.length] },
         ]}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
               setMode("shop");
               resetForm("shop");
             }}
-            className={cn("rounded-full border px-4 py-2 text-xs font-semibold", mode === "shop" ? "border-[#9A3412] bg-[#9A3412] text-white" : "border-[#E7E2DA] bg-white")}
+            className={cn("rounded-full border px-4 py-2 text-xs font-semibold", mode === "shop" ? "border-[#9A3412] bg-[#9A3412] text-white" : "border-[#E7E2DA] bg-white dark:border-[#2E2723] dark:bg-[#1E1916]")}
           >
             Bakery Shop ({products.length})
           </button>
@@ -1004,13 +1185,49 @@ export function AdminInventoryPanel({
               setMode("menu");
               resetForm("menu");
             }}
-            className={cn("rounded-full border px-4 py-2 text-xs font-semibold", mode === "menu" ? "border-[#9A3412] bg-[#9A3412] text-white" : "border-[#E7E2DA] bg-white")}
+            className={cn("rounded-full border px-4 py-2 text-xs font-semibold", mode === "menu" ? "border-[#9A3412] bg-[#9A3412] text-white" : "border-[#E7E2DA] bg-white dark:border-[#2E2723] dark:bg-[#1E1916]")}
           >
             Café Menu ({menuItems.length})
           </button>
+
+          <select
+            aria-label="Filter inventory by category"
+            value={selectedFilterCategory}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val === "__add_category__") {
+                setAddingCategoryOpen(true);
+                return;
+              }
+              setSelectedFilterCategory(val);
+              if (val !== "all") {
+                setCategory(val);
+              }
+            }}
+            className="rounded-full border border-[#E7E2DA] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] dark:border-[#2E2723] dark:bg-[#1E1916] dark:text-[#FAF8F5]"
+          >
+            <option value="all">All Categories ({allListItems.length})</option>
+            {categoryOptions.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+            <option value="__add_category__">+ Add Category</option>
+          </select>
+
+          {selectedFilterCategory !== "all" && (
+            <button
+              type="button"
+              onClick={() => {
+                resetForm(mode, selectedFilterCategory);
+                toast.info(`Ready to add a product inside "${selectedFilterCategory}".`);
+              }}
+              className="inline-flex items-center gap-1 rounded-full bg-[#FFF7ED] px-3.5 py-2 text-xs font-semibold text-[#9A3412] hover:bg-[#9A3412] hover:text-white"
+            >
+              <Plus className="size-3.5" /> Add Product in {selectedFilterCategory}
+            </button>
+          )}
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E7E2DA] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] hover:border-[#9A3412]">
+        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E7E2DA] bg-white px-4 py-2 text-xs font-semibold text-[#1C1917] hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#1E1916] dark:text-[#FAF8F5]">
           <Upload className="size-3.5 text-[#9A3412]" /> Bulk CSV Import
           <input
             type="file"
@@ -1024,11 +1241,48 @@ export function AdminInventoryPanel({
         </label>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
-        <form onSubmit={(e) => void submitItem(e)} className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-6">
+      {addingCategoryOpen && (
+        <form
+          onSubmit={(e) => void handleQuickCreateCategory(e)}
+          className="flex flex-wrap items-end gap-3 rounded-2xl border border-[#D97706]/40 bg-[#FFF7ED] p-4 dark:bg-[#261B15]"
+        >
+          <label className="flex-1 min-w-[200px]">
+            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#9A3412]">New Category Name *</span>
+            <input
+              required
+              value={newCategoryName}
+              onChange={(e) => setNewCategoryName(e.target.value)}
+              placeholder="e.g. Gluten-Free Cakes"
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-white px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+          <label className="flex-1 min-w-[200px]">
+            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#9A3412]">Subcategories (comma-separated)</span>
+            <input
+              value={newCategorySubcategories}
+              onChange={(e) => setNewCategorySubcategories(e.target.value)}
+              placeholder="Mini Cakes, Cupcakes"
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-white px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+          <button type="submit" className="rounded-full bg-[#9A3412] px-5 py-2 text-xs font-semibold text-white">
+            Create Category
+          </button>
+          <button
+            type="button"
+            onClick={() => setAddingCategoryOpen(false)}
+            className="rounded-full border border-[#E7E2DA] bg-white px-4 py-2 text-xs font-semibold"
+          >
+            Cancel
+          </button>
+        </form>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[0.86fr_1.14fr]">
+        <form onSubmit={(e) => void submitItem(e)} className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-6 dark:border-[#2E2723] dark:bg-[#1E1916]">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 font-display text-base font-bold text-[#1C1917]">
-              <Package className="size-4 text-[#9A3412]" /> {editingId ? "Edit Item" : `Add ${mode === "shop" ? "Bakery Product" : "Menu Dish"}`}
+            <span className="flex items-center gap-1.5 font-display text-base font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+              <Package className="size-4 text-[#9A3412]" /> {editingId ? "Edit Item" : `+ Add ${mode === "shop" ? "Bakery Product" : "Menu Dish"}`}
             </span>
             {editingId && (
               <button type="button" onClick={() => resetForm(mode)} className="text-xs text-[#9A3412] underline">
@@ -1037,52 +1291,63 @@ export function AdminInventoryPanel({
             )}
           </div>
           <label className="block">
-            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Product Name</span>
-            <input required value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs" />
+            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Product Name *</span>
+            <input required value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]" />
           </label>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-2.5">
             <label className="block">
-              <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Slug</span>
-              <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="auto-from-name" className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 font-mono text-xs" />
+              <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Price (RWF) *</span>
+              <input required type="number" min={0} value={priceRwf} onChange={(e) => setPriceRwf(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 font-mono text-xs dark:border-[#2E2723] dark:bg-[#14110F]" />
             </label>
             <label className="block">
-              <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Price (RWF)</span>
-              <input required type="number" min={0} value={priceRwf} onChange={(e) => setPriceRwf(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 font-mono text-xs" />
+              <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Stock Qty</span>
+              <input type="number" min={0} value={stockQuantity} onChange={(e) => setStockQuantity(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 font-mono text-xs dark:border-[#2E2723] dark:bg-[#14110F]" />
+            </label>
+            <label className="block">
+              <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Slug</span>
+              <input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="auto" className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 font-mono text-xs dark:border-[#2E2723] dark:bg-[#14110F]" />
             </label>
           </div>
           <label className="block">
-            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Category</span>
-            <select value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs">
-              {(mode === "shop" ? SHOP_CATEGORIES : MENU_CATEGORIES).map((c) => (
+            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Category *</span>
+            <select
+              value={category}
+              onChange={(e) => {
+                if (e.target.value === "__add_category__") {
+                  setAddingCategoryOpen(true);
+                  return;
+                }
+                setCategory(e.target.value);
+              }}
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]"
+            >
+              {categoryOptions.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
+              <option value="__add_category__">+ Add Category</option>
             </select>
           </label>
           {mode === "shop" && (
-            <label className="block">
-              <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Photography Asset</span>
-              <select value={imageKey} onChange={(e) => setImageKey(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs">
-                <option value="opera">Blackberry Opera Cake</option>
-                <option value="braided">Braided Milk Loaf</option>
-                <option value="brownBread">Multiseed Brown Bread</option>
-                <option value="chocolateCake">Chocolate Celebration Cake</option>
-                <option value="mousse">Chocolate Mousse-Crémeux</option>
-                <option value="pavlova">Tropical Pavlova</option>
-                <option value="viennoiserie">Viennoiserie Assortment</option>
-                <option value="subWeddingCake">Wedding Cake</option>
-                <option value="subBirthdayCake">Birthday Cake</option>
-                <option value="subCroissants">Croissants</option>
-                <option value="subSamosas">Samosas</option>
-              </select>
-            </label>
+            <ImagePickerField
+              label="Product Image (Upload, URL, Library)"
+              imageUrl={imageUrl}
+              imageKey={imageKey}
+              mediaAssets={mediaAssets}
+              exactSuggestedUrl={exactMatchedImage}
+              exactSuggestedReason={`Exact match for "${name}" in ${category}`}
+              onChange={(next) => {
+                setImageUrl(next.imageUrl);
+                setImageKey(next.imageKey);
+              }}
+            />
           )}
           <label className="block">
             <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Allergen / Dietary Tags</span>
-            <input value={allergens} onChange={(e) => setAllergens(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs" />
+            <input value={allergens} onChange={(e) => setAllergens(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]" />
           </label>
           <label className="block">
-            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Description</span>
-            <textarea required rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3 text-xs" />
+            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Description *</span>
+            <textarea required rows={3} value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3 text-xs dark:border-[#2E2723] dark:bg-[#14110F]" />
           </label>
           <div className="flex flex-wrap gap-4 text-xs font-medium">
             <label className="flex items-center gap-2">
@@ -1097,19 +1362,23 @@ export function AdminInventoryPanel({
             )}
           </div>
           <Button type="submit" className="w-full rounded-full bg-[#9A3412] text-xs font-semibold text-white hover:bg-[#7C2D12]">
-            <Plus className="mr-1.5 size-3.5" /> {editingId ? "Update Live SKU" : "Save Live SKU"}
+            <Plus className="mr-1.5 size-3.5" /> {editingId ? "Update Live Product" : "Save Live Product"}
           </Button>
         </form>
 
-        {/* Inventory Rows with Instant - qty + Steppers & Batch Pills */}
         <div className="space-y-2.5">
           {listItems.map((item) => {
-            const qty = stockCounts[item.id] ?? 14;
+            const prod = mode === "shop" ? (item as AdminProductRow) : null;
+            const qty = stockCounts[item.id] ?? prod?.stock_quantity ?? 14;
             const batch =
               batchStatuses[item.id] ??
-              (item.category.toLowerCase().includes("cake") ? "48h Notice" : "Baked Today");
+              (item.category.toLowerCase().includes("cake") ? "Made to Order" : "Baked Today");
+            const thumb = prod ? resolveSiteImage(prod.image_key || undefined, prod.image_url || undefined) : null;
             return (
-              <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 shadow-2xs">
+              <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
+                {thumb && (
+                  <img src={thumb.src} alt={item.name} className="size-12 shrink-0 rounded-xl object-cover" />
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full bg-[#FFF7ED] px-2.5 py-0.5 text-[0.62rem] font-semibold text-[#9A3412]">
@@ -1120,29 +1389,32 @@ export function AdminInventoryPanel({
                       onChange={(e) =>
                         setBatchStatuses((prev) => ({
                           ...prev,
-                          [item.id]: e.target.value as "Baked Today" | "Made to Order" | "48h Notice",
+                          [item.id]: e.target.value as "Baked Today" | "Made to Order" | "Fresh Daily",
                         }))
                       }
-                      className="rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-2 py-0.5 text-[0.62rem] font-medium"
+                      className="rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-2 py-0.5 text-[0.62rem] font-medium dark:border-[#2E2723] dark:bg-[#14110F]"
                     >
                       <option value="Baked Today">Baked Today</option>
                       <option value="Made to Order">Made to Order</option>
-                      <option value="48h Notice">48h Notice</option>
+                      <option value="Fresh Daily">Fresh Daily</option>
                     </select>
                   </div>
-                  <h3 className="mt-1 font-display text-base font-bold text-[#1C1917]">{item.name}</h3>
+                  <h3 className="mt-1 font-display text-base font-bold text-[#1C1917] dark:text-[#FAF8F5]">{item.name}</h3>
                   <p className="font-mono text-xs font-semibold tabular-nums text-[#9A3412]">
                     {formatRwf(item.price_rwf)} · {formatUsdAmount(item.price_rwf)}
                   </p>
                 </div>
 
-                {/* Inline Stock Stepper */}
-                <div className="flex items-center gap-1 rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-2 py-1">
+                <div className="flex items-center gap-1 rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-2 py-1 dark:border-[#2E2723] dark:bg-[#14110F]">
                   <button
                     type="button"
                     aria-label="Decrease stock"
-                    onClick={() => setStockCounts((p) => ({ ...p, [item.id]: Math.max(0, qty - 1) }))}
-                    className="rounded-full p-1 text-[#78716C] hover:text-[#1C1917]"
+                    onClick={() => {
+                      const nextQty = Math.max(0, qty - 1);
+                      if (prod) void persistInlineStock(prod, nextQty);
+                      else setStockCounts((p) => ({ ...p, [item.id]: nextQty }));
+                    }}
+                    className="rounded-full p-1 text-[#78716C] hover:text-[#1C1917] dark:hover:text-white"
                   >
                     <Minus className="size-3" />
                   </button>
@@ -1150,8 +1422,12 @@ export function AdminInventoryPanel({
                   <button
                     type="button"
                     aria-label="Increase stock"
-                    onClick={() => setStockCounts((p) => ({ ...p, [item.id]: qty + 1 }))}
-                    className="rounded-full p-1 text-[#78716C] hover:text-[#1C1917]"
+                    onClick={() => {
+                      const nextQty = qty + 1;
+                      if (prod) void persistInlineStock(prod, nextQty);
+                      else setStockCounts((p) => ({ ...p, [item.id]: nextQty }));
+                    }}
+                    className="rounded-full p-1 text-[#78716C] hover:text-[#1C1917] dark:hover:text-white"
                   >
                     <Plus className="size-3" />
                   </button>
@@ -1168,13 +1444,14 @@ export function AdminInventoryPanel({
                       setCategory(item.category);
                       setPriceRwf(String(item.price_rwf));
                       setAvailable(item.available);
-                      if (mode === "shop") {
-                        const prod = item as AdminProductRow;
-                        setImageKey(prod.image_key ?? "opera");
+                      if (prod) {
+                        setStockQuantity(String(prod.stock_quantity ?? 14));
+                        setImageKey(prod.image_key ?? "");
+                        setImageUrl(prod.image_url ?? "");
                         setFeatured(prod.featured);
                       }
                     }}
-                    className="rounded-full border border-[#E7E2DA] px-3 py-1.5 text-xs font-semibold hover:border-[#9A3412]"
+                    className="rounded-full border border-[#E7E2DA] px-3 py-1.5 text-xs font-semibold hover:border-[#9A3412] dark:border-[#2E2723]"
                   >
                     Edit
                   </button>
@@ -1190,7 +1467,8 @@ export function AdminInventoryPanel({
                           await deleteMenuFn({ data: { id: item.id } });
                           await queryClient.invalidateQueries({ queryKey: ["restaurant-menu"] });
                         }
-                        await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+                        if (onReload) await onReload();
+                        else await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
                         toast.success("Deleted from Supabase.");
                       } catch {
                         toast.error("Cannot delete item referenced by an order; mark unavailable instead.");
@@ -1326,19 +1604,19 @@ export function AdminCustomersPanel({
     const map = new Map<string, CustomerSummary>();
 
     for (const o of orders) {
-      const key = o.user_id;
-      const prof = profileMap.get(key);
+      const key = o.user_id || o.customer_phone || o.id;
+      const prof = o.user_id ? profileMap.get(o.user_id) : undefined;
       const cur = map.get(key) ?? {
         id: key,
-        label: prof ? prof.display_name : `Customer ${key.slice(0, 8).toUpperCase()}`,
-        email: "",
-        phone: "",
+        label: o.customer_name || (prof ? prof.display_name : `Customer ${key.slice(0, 8).toUpperCase()}`),
+        email: o.customer_email || "",
+        phone: o.customer_phone || "",
         orders: 0,
         totalRwf: 0,
         enquiries: 0,
         lastActivity: o.created_at,
         favoriteItems: [],
-        tags: ["Verified Account"],
+        tags: [o.user_id ? "Verified Account" : "Guest Order"],
         historyNotes: [],
       };
       cur.orders += 1;
@@ -1523,17 +1801,38 @@ export function AdminCustomersPanel({
   );
 }
 
-// 8. PROMOTIONS (Clean Campaign Cards + Happy Hour Markdown)
-export function AdminPromotionsPanel({ actorEmail }: { actorEmail: string }) {
+// 8. PROMOTIONS (Scheduled Database Promotions + Visual Image Picker + Happy Hour)
+export function AdminPromotionsPanel({
+  actorEmail,
+  dbPromotions = [],
+  mediaAssets = [],
+  categories = [],
+  onReload,
+}: {
+  actorEmail: string;
+  dbPromotions?: PromotionRecord[];
+  mediaAssets?: MediaAssetRecord[];
+  categories?: CategoryRecord[];
+  onReload?: () => Promise<void>;
+}) {
   const { draft, mutate } = useSiteConfig(true);
   const [promoTitle, setPromoTitle] = useState("");
+  const [promoSubtitle, setPromoSubtitle] = useState("");
   const [promoCode, setPromoCode] = useState("");
   const [discountPercent, setDiscountPercent] = useState("10");
-  const [placement, setPlacement] = useState<"homepage" | "shop" | "menu">("homepage");
+  const [promotionType, setPromotionType] = useState("Product Discount");
+  const [targetCategory, setTargetCategory] = useState("");
+  const [placement, setPlacement] = useState<"homepage" | "homepage_promo" | "shop" | "menu">("homepage_promo");
+  const [imageUrl, setImageUrl] = useState("");
+  const [ctaText, setCtaText] = useState("Order Now");
+  const [ctaTo, setCtaTo] = useState("/menu");
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const activeCount = draft.promotions.filter((p) => p.active).length;
+  const activeCount = dbPromotions.length > 0 ? dbPromotions.filter((p) => p.active).length : draft.promotions.filter((p) => p.active).length;
 
-  function launchHappyHourPreset() {
+  async function launchHappyHourPreset() {
     mutate(
       (d) => {
         d.promotions.unshift({
@@ -1550,99 +1849,271 @@ export function AdminPromotionsPanel({ actorEmail }: { actorEmail: string }) {
       },
       { targetPage: "shop", description: "Launched Happy-Hour EVENING30 markdown campaign", actor: actorEmail, actorType: "admin", autoPublish: true },
     );
+    try {
+      await upsertAdminPromotion({
+        data: {
+          slug: `evening-happy-hour-${Date.now()}`,
+          title: "Evening Croissant & Viennoiserie Happy Hour",
+          subtitle: "30% off fresh morning viennoiserie after 17:30",
+          code: "EVENING30",
+          discount_percent: 30,
+          badge: "Happy Hour",
+          placement: "shop",
+          promotion_type: "Limited-Period",
+          cta_text: "Shop Viennoiserie",
+          cta_to: "/shop",
+          active: true,
+        },
+      });
+      if (onReload) await onReload();
+    } catch {
+      // Preserves site config state
+    }
     toast.success("Evening Happy-Hour campaign launched live.");
+  }
+
+  async function handleCreatePromotion(e: React.FormEvent) {
+    e.preventDefault();
+    if (!promoTitle.trim()) return;
+    setSaving(true);
+    try {
+      const codeUpper = promoCode.trim().toUpperCase();
+      const pct = Math.max(0, Math.min(90, Number(discountPercent) || 0));
+      mutate(
+        (d) => {
+          d.promotions.unshift({
+            id: `promo-${Date.now()}`,
+            title: promoTitle.trim(),
+            subtitle: promoSubtitle.trim() || `${pct}% ${promotionType}`,
+            code: codeUpper,
+            discountPercent: pct,
+            badge: promotionType,
+            placement: placement === "homepage_promo" ? "homepage" : placement,
+            active: true,
+            bannerText: `${promoTitle.trim()} · ${codeUpper ? `Code ${codeUpper}` : ctaText}`,
+          });
+        },
+        { targetPage: placement, description: `Created promotion "${promoTitle}"`, actor: actorEmail, actorType: "admin", autoPublish: true },
+      );
+
+      try {
+        await upsertAdminPromotion({
+          data: {
+            slug: promoTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+            title: promoTitle.trim(),
+            subtitle: promoSubtitle.trim() || `${pct}% ${promotionType}`,
+            code: codeUpper || null,
+            discount_percent: pct,
+            badge: promotionType,
+            placement,
+            promotion_type: promotionType,
+            target_category: targetCategory || null,
+            image_url: imageUrl.trim() || null,
+            cta_text: ctaText.trim() || "Order Now",
+            cta_to: ctaTo.trim() || "/menu",
+            active: true,
+            starts_at: startsAt ? new Date(startsAt).toISOString() : null,
+            ends_at: endsAt ? new Date(endsAt).toISOString() : null,
+          },
+        });
+        if (onReload) await onReload();
+      } catch {
+        // Fallback when 0003 SQL not yet applied
+      }
+
+      setPromoTitle("");
+      setPromoSubtitle("");
+      setPromoCode("");
+      setImageUrl("");
+      toast.success("Promotional campaign launched.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <div className="space-y-6">
       <ModuleAnalyticsStrip
         metrics={[
-          { label: "Active Campaigns", value: String(activeCount), sublabel: `${draft.promotions.length} total campaigns`, highlight: true, sparkline: [1, 2, 2, activeCount, activeCount] },
+          { label: "Active Campaigns", value: String(activeCount), sublabel: `${Math.max(dbPromotions.length, draft.promotions.length)} total campaigns`, highlight: true, sparkline: [1, 2, 2, activeCount, activeCount] },
           { label: "Avg. Coupon Uplift", value: "+18.5%", sublabel: "Basket size with promo code", sparkline: [12, 14, 16, 18, 18.5] },
           { label: "Redemption Cap", value: "250 / mo", sublabel: "Protected bakery margins", sparkline: [80, 120, 160, 210, 250] },
-          { label: "Happy-Hour Sales", value: "30% off", sublabel: "Reduces evening pastry waste", sparkline: [10, 20, 25, 30, 30] },
+          { label: "Happy-Hour Sales", value: "30% off", sublabel: "Fresh evening pastry deals", sparkline: [10, 20, 25, 30, 30] },
         ]}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
+      <div className="grid gap-6 lg:grid-cols-[0.88fr_1.12fr]">
         <div className="space-y-4">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!promoTitle.trim()) return;
-              mutate(
-                (d) => {
-                  d.promotions.unshift({
-                    id: `promo-${Date.now()}`,
-                    title: promoTitle.trim(),
-                    subtitle: `${discountPercent}% seasonal campaign`,
-                    code: promoCode.trim().toUpperCase(),
-                    discountPercent: Math.max(0, Math.min(90, Number(discountPercent) || 0)),
-                    badge: "Campaign",
-                    placement,
-                    active: true,
-                    bannerText: `${promoTitle.trim()} · Code ${promoCode.trim().toUpperCase()}`,
-                  });
-                },
-                { targetPage: placement, description: `Created promotion "${promoTitle}"`, actor: actorEmail, actorType: "admin", autoPublish: true },
-              );
-              setPromoTitle("");
-              setPromoCode("");
-              toast.success("Promotional campaign launched.");
-            }}
-            className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-6"
-          >
-            <p className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1917]">
-              <Tag className="size-4 text-[#9A3412]" /> Create Campaign
+          <form onSubmit={(e) => void handleCreatePromotion(e)} className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-6 dark:border-[#2E2723] dark:bg-[#1E1916]">
+            <p className="flex items-center gap-2 font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+              <Tag className="size-4 text-[#9A3412]" /> Create Promotion / Offer
             </p>
             <label className="block">
-              <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Campaign Title</span>
-              <input required value={promoTitle} onChange={(e) => setPromoTitle(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs" />
+              <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Campaign Title *</span>
+              <input required value={promoTitle} onChange={(e) => setPromoTitle(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]" />
+            </label>
+            <label className="block">
+              <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Description / Banner Copy</span>
+              <input value={promoSubtitle} onChange={(e) => setPromoSubtitle(e.target.value)} placeholder="Save 15% on weekend cakes" className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]" />
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
-                <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Code</span>
-                <input required value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="ATELIER10" className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 font-mono text-xs uppercase" />
+                <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Promotion Type</span>
+                <select value={promotionType} onChange={(e) => setPromotionType(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]">
+                  <option>Product Discount</option>
+                  <option>Category Promotion</option>
+                  <option>Seasonal Promotion</option>
+                  <option>Special Offer</option>
+                  <option>Featured Product</option>
+                  <option>Limited-Period</option>
+                  <option>Advertising Campaign</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Category Target (optional)</span>
+                <select value={targetCategory} onChange={(e) => setTargetCategory(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]">
+                  <option value="">All Products</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.name}>{c.name}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Promo Code</span>
+                <input value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="ATELIER10" className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 font-mono text-xs uppercase dark:border-[#2E2723] dark:bg-[#14110F]" />
               </label>
               <label className="block">
                 <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Discount %</span>
-                <input type="number" min={0} max={90} value={discountPercent} onChange={(e) => setDiscountPercent(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 font-mono text-xs" />
+                <input type="number" min={0} max={90} value={discountPercent} onChange={(e) => setDiscountPercent(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 font-mono text-xs dark:border-[#2E2723] dark:bg-[#14110F]" />
               </label>
             </div>
-            <label className="block">
-              <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Placement</span>
-              <select value={placement} onChange={(e) => setPlacement(e.target.value as "homepage" | "shop" | "menu")} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs">
-                <option value="homepage">Homepage Announcement</option>
-                <option value="shop">Bakery Shop</option>
-                <option value="menu">Café Menu</option>
-              </select>
-            </label>
-            <Button type="submit" className="w-full rounded-full bg-[#9A3412] text-xs font-semibold text-white hover:bg-[#7C2D12]">
-              Launch Campaign
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Start Date/Time</span>
+                <input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]" />
+              </label>
+              <label className="block">
+                <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">End Date/Time</span>
+                <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]" />
+              </label>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <label className="block">
+                <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Placement</span>
+                <select value={placement} onChange={(e) => setPlacement(e.target.value as typeof placement)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-2.5 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]">
+                  <option value="homepage_promo">Homepage Banner</option>
+                  <option value="shop">Bakery Shop</option>
+                  <option value="menu">Menu Page</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">CTA Label</span>
+                <input value={ctaText} onChange={(e) => setCtaText(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-2.5 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]" />
+              </label>
+              <label className="block">
+                <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">CTA Link</span>
+                <input value={ctaTo} onChange={(e) => setCtaTo(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-2.5 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]" />
+              </label>
+            </div>
+
+            <ImagePickerField
+              label="Promotional Image (optional)"
+              imageUrl={imageUrl}
+              mediaAssets={mediaAssets}
+              onChange={(next) => setImageUrl(next.imageUrl)}
+            />
+
+            <Button type="submit" disabled={saving} className="w-full rounded-full bg-[#9A3412] text-xs font-semibold text-white hover:bg-[#7C2D12]">
+              {saving ? "Publishing…" : "Launch Campaign"}
             </Button>
           </form>
 
           <button
             type="button"
-            onClick={launchHappyHourPreset}
-            className="flex w-full items-center justify-between rounded-2xl border border-[#B45309]/40 bg-[#FFF7ED] p-4 text-left text-xs transition hover:border-[#9A3412]"
+            onClick={() => void launchHappyHourPreset()}
+            className="flex w-full items-center justify-between rounded-2xl border border-[#B45309]/40 bg-[#FFF7ED] p-4 text-left text-xs transition hover:border-[#9A3412] dark:bg-[#261B15]"
           >
             <div>
-              <p className="font-bold text-[#9A3412]">1-Click Happy Hour Croissant Markdown</p>
-              <p className="mt-0.5 text-[#78716C]">Activates EVENING30 (-30%) across Shop &amp; AI Concierge</p>
+              <p className="font-bold text-[#9A3412] dark:text-[#FDBA74]">1-Click Happy Hour Croissant Markdown</p>
+              <p className="mt-0.5 text-[#78716C] dark:text-[#C5BCB3]">Activates EVENING30 (-30%) across Shop &amp; Winnie</p>
             </div>
             <Sparkles className="size-4 shrink-0 text-[#9A3412]" />
           </button>
         </div>
 
         <div className="space-y-3">
-          {draft.promotions.map((promo) => (
-            <div key={promo.id} className="flex items-center justify-between gap-4 rounded-2xl border border-[#E7E2DA] bg-white p-5 shadow-2xs">
+          {dbPromotions.map((promo) => (
+            <div key={promo.id} className="flex items-center justify-between gap-4 rounded-2xl border border-[#E7E2DA] bg-white p-5 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
+              <div>
+                <span className="rounded-full bg-[#FFF7ED] px-2.5 py-0.5 font-mono text-[0.62rem] font-bold text-[#9A3412]">
+                  {promo.code || "OFFER"} · -{promo.discount_percent}% · {promo.placement} · {promo.promotion_type}
+                </span>
+                <h3 className="mt-1.5 font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">{promo.title}</h3>
+                <p className="text-xs text-[#78716C] dark:text-[#A89F95]">{promo.subtitle}</p>
+                {(promo.starts_at || promo.ends_at) && (
+                  <p className="mt-1 font-mono text-[0.65rem] text-[#B45309]">
+                    Schedule: {promo.starts_at ? new Date(promo.starts_at).toLocaleDateString() : "Now"} → {promo.ends_at ? new Date(promo.ends_at).toLocaleDateString() : "Ongoing"}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await upsertAdminPromotion({
+                      data: {
+                        id: promo.id,
+                        slug: promo.slug,
+                        title: promo.title,
+                        subtitle: promo.subtitle,
+                        code: promo.code,
+                        discount_percent: promo.discount_percent,
+                        badge: promo.badge,
+                        placement: promo.placement,
+                        promotion_type: promo.promotion_type,
+                        target_category: promo.target_category,
+                        image_url: promo.image_url,
+                        cta_text: promo.cta_text,
+                        cta_to: promo.cta_to,
+                        active: !promo.active,
+                        starts_at: promo.starts_at,
+                        ends_at: promo.ends_at,
+                      },
+                    });
+                    if (onReload) await onReload();
+                  }}
+                  className={cn(
+                    "rounded-full border px-3 py-1 text-xs font-semibold",
+                    promo.active ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-[#E7E2DA] text-[#78716C]",
+                  )}
+                >
+                  {promo.active ? "Active" : "Paused"}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete ${promo.title}`}
+                  onClick={async () => {
+                    await deleteAdminPromotion({ data: { id: promo.id } });
+                    if (onReload) await onReload();
+                    toast.success("Campaign deleted.");
+                  }}
+                  className="rounded-full border border-destructive/30 p-2 text-destructive hover:bg-destructive hover:text-white"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+
+          {dbPromotions.length === 0 && draft.promotions.map((promo) => (
+            <div key={promo.id} className="flex items-center justify-between gap-4 rounded-2xl border border-[#E7E2DA] bg-white p-5 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
               <div>
                 <span className="rounded-full bg-[#FFF7ED] px-2.5 py-0.5 font-mono text-[0.62rem] font-bold text-[#9A3412]">
                   {promo.code || "NO CODE"} · -{promo.discountPercent}% · {promo.placement}
                 </span>
-                <h3 className="mt-1.5 font-display text-lg font-bold text-[#1C1917]">{promo.title}</h3>
+                <h3 className="mt-1.5 font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">{promo.title}</h3>
                 <p className="text-xs text-[#78716C]">{promo.bannerText}</p>
               </div>
               <div className="flex items-center gap-2">
@@ -1841,9 +2312,9 @@ export function AdminSettingsPanel({ actorEmail }: { actorEmail: string }) {
       <ModuleAnalyticsStrip
         metrics={[
           { label: "Supabase Schema", value: `${healthyTables}/13`, sublabel: `Sync status: ${dbSyncStatus}`, highlight: true, sparkline: [7, 10, 12, healthyTables, healthyTables] },
-          { label: "Kigali Ateliers", value: "2 Active", sublabel: "Kigali Heights & Blvd de la Révolution", sparkline: [2, 2, 2, 2, 2] },
+          { label: "Pickup Hub", value: "Gikondo", sublabel: "KK 785 St, Kigali, Rwanda · 24/7", sparkline: [2, 2, 2, 2, 2] },
           { label: "Authorized Team", value: String(draft.staffMembers.length), sublabel: "Role-gated admins & bakers", sparkline: [2, 2, 3, draft.staffMembers.length, draft.staffMembers.length] },
-          { label: "Immutable Audit Log", value: String(auditLogs.length), sublabel: "Price, stock & AI action trail", sparkline: [1, 3, 5, 8, auditLogs.length] },
+          { label: "Immutable Audit Log", value: String(auditLogs.length), sublabel: "Price, stock & Winnie AI trail", sparkline: [1, 3, 5, 8, auditLogs.length] },
         ]}
       />
 
@@ -1885,16 +2356,16 @@ export function AdminSettingsPanel({ actorEmail }: { actorEmail: string }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           {/* Multi-Atelier & RRA / EBM Config */}
-          <div className="rounded-2xl border border-[#E7E2DA] bg-white p-6 space-y-4">
-            <p className="font-display text-lg font-bold text-[#1C1917]">Ateliers &amp; EBM Tax Configuration</p>
+          <div className="rounded-2xl border border-[#E7E2DA] bg-white p-6 space-y-4 dark:border-[#2E2723] dark:bg-[#1E1916]">
+            <p className="font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">Pickup Kitchen &amp; EBM Tax Configuration</p>
             <div className="grid gap-3 sm:grid-cols-2 text-xs">
-              <div className="rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3">
-                <p className="font-bold text-[#1C1917]">Atelier 01 · Kigali Heights</p>
-                <p className="mt-0.5 text-[#78716C]">Flagship Café &amp; Patisserie Counter</p>
+              <div className="rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3 dark:border-[#2E2723] dark:bg-[#14110F]">
+                <p className="font-bold text-[#1C1917] dark:text-[#FAF8F5]">KK 785 St · Gikondo Bakery</p>
+                <p className="mt-0.5 text-[#78716C] dark:text-[#A89F95]">At École Les Poussins, opposite Imvugo Niyo Ngiro Clinic</p>
               </div>
-              <div className="rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3">
-                <p className="font-bold text-[#1C1917]">Atelier 02 · Blvd de la Révolution</p>
-                <p className="mt-0.5 text-[#78716C]">Bakehouse &amp; 48h Cake Kitchen</p>
+              <div className="rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3 dark:border-[#2E2723] dark:bg-[#14110F]">
+                <p className="font-bold text-[#1C1917] dark:text-[#FAF8F5]">Online Ordering · 24/7</p>
+                <p className="mt-0.5 text-[#78716C] dark:text-[#A89F95]">WhatsApp Orders: +250783354419 · Kigali Courier</p>
               </div>
             </div>
             <label className="block">

@@ -881,10 +881,13 @@ export function VisualSiteEditor({ actorEmail }: { actorEmail: string }) {
                 ["email", "Email Address"],
                 ["phoneDisplay", "Display Phone Number"],
                 ["phone", "Dialable Phone (+250...)"],
+                ["whatsappPhone", "Official WhatsApp (+250783354419)"],
                 ["address", "Physical Address"],
+                ["pickupLandmark", "Directions / Landmark"],
                 ["city", "City / Country"],
                 ["instagramHandle", "Instagram Handle"],
-                ["apomaHandle", "APOMA / ChatCash Handle"],
+                ["twitterUrl", "X (Twitter) URL"],
+                ["tiktokUrl", "TikTok URL"],
                 ["footerNote", "Footer Note"],
               ] as const
             ).map(([field, label]) => (

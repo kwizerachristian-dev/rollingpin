@@ -1,0 +1,777 @@
+import { Eye, Layers, MapPin, Pencil, Plus, Save, Share2, Tag, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import type { AdminProductRow } from "@/components/admin/AdminDashboardModules";
+import { ImagePickerField } from "@/components/admin/ImagePickerField";
+import { useSiteConfig } from "@/hooks/use-site-config";
+import {
+  deleteAdminBanner,
+  deleteAdminCategory,
+  upsertAdminBanner,
+  upsertAdminCategory,
+  type BannerRecord,
+  type CategoryRecord,
+  type MediaAssetRecord,
+} from "@/lib/commerce.functions";
+import { formatRwf } from "@/lib/catalog";
+import { resolveSiteImage } from "@/lib/site-config";
+
+function slugify(value: string) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/* ============================================================================
+ * 1. BANNERS & ADVERTISEMENTS MANAGER
+ * ========================================================================== */
+export function AdminBannersPanel({
+  banners,
+  mediaAssets,
+  onReload,
+}: {
+  banners: BannerRecord[];
+  mediaAssets: MediaAssetRecord[];
+  onReload: () => Promise<void>;
+}) {
+  const [editing, setEditing] = useState<BannerRecord | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  const [title, setTitle] = useState("");
+  const [subtitle, setSubtitle] = useState("");
+  const [placement, setPlacement] = useState<BannerRecord["placement"]>("homepage_hero");
+  const [imageUrl, setImageUrl] = useState("");
+  const [imageKey, setImageKey] = useState("");
+  const [ctaText, setCtaText] = useState("Order Now");
+  const [ctaTo, setCtaTo] = useState("/menu");
+  const [active, setActive] = useState(true);
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
+  const [sortOrder, setSortOrder] = useState(1);
+
+  function openNew() {
+    setEditing(null);
+    setCreating(true);
+    setTitle("");
+    setSubtitle("");
+    setPlacement("homepage_hero");
+    setImageUrl("");
+    setImageKey("heroAssortment");
+    setCtaText("Order Now");
+    setCtaTo("/menu");
+    setActive(true);
+    setStartsAt("");
+    setEndsAt("");
+    setSortOrder(banners.length + 1);
+  }
+
+  function openEdit(b: BannerRecord) {
+    setCreating(false);
+    setEditing(b);
+    setTitle(b.title);
+    setSubtitle(b.subtitle);
+    setPlacement(b.placement);
+    setImageUrl(b.image_url || "");
+    setImageKey(b.image_key || "");
+    setCtaText(b.cta_text || "Order Now");
+    setCtaTo(b.cta_to || "/menu");
+    setActive(b.active);
+    setStartsAt(b.starts_at ? b.starts_at.slice(0, 16) : "");
+    setEndsAt(b.ends_at ? b.ends_at.slice(0, 16) : "");
+    setSortOrder(b.sort_order ?? 1);
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await upsertAdminBanner({
+        data: {
+          id: editing?.id,
+          title: title.trim(),
+          subtitle: subtitle.trim(),
+          placement,
+          image_url: imageUrl.trim() || null,
+          image_key: imageKey.trim() || null,
+          cta_text: ctaText.trim() || "Order Now",
+          cta_to: ctaTo.trim() || "/menu",
+          active,
+          starts_at: startsAt ? new Date(startsAt).toISOString() : null,
+          ends_at: endsAt ? new Date(endsAt).toISOString() : null,
+          sort_order: sortOrder,
+        },
+      });
+      toast.success(editing ? "Banner updated and live." : "Banner created and published.");
+      setEditing(null);
+      setCreating(false);
+      await onReload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save banner (ensure 0003 SQL migration has been run).");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    try {
+      await deleteAdminBanner({ data: { id } });
+      toast.success("Banner deleted.");
+      await onReload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not delete banner.");
+    }
+  }
+
+  const previewImg = resolveSiteImage(imageKey || undefined, imageUrl || undefined);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+            Banners &amp; Visual Advertisements
+          </h2>
+          <p className="text-xs text-[#78716C] dark:text-[#A89F95]">
+            Schedule hero banners, category headers, and seasonal campaign strips directly across the storefront.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openNew}
+          className="inline-flex items-center gap-2 rounded-full bg-[#9A3412] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#7C2D12]"
+        >
+          <Plus className="size-4" /> Add Banner
+        </button>
+      </div>
+
+      {(creating || editing) && (
+        <form
+          onSubmit={(e) => void handleSave(e)}
+          className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-6 shadow-xs dark:border-[#2E2723] dark:bg-[#1E1916]"
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="font-display text-xl font-bold">{editing ? "Edit Banner" : "New Banner"}</h3>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPreviewOpen((p) => !p)}
+                className="inline-flex items-center gap-1 rounded-full border border-[#E7E2DA] px-3 py-1 text-xs font-semibold dark:border-[#2E2723]"
+              >
+                <Eye className="size-3.5" /> {previewOpen ? "Hide Preview" : "Preview"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCreating(false);
+                  setEditing(null);
+                }}
+                className="text-xs font-semibold text-[#78716C] hover:underline"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+
+          {previewOpen && (
+            <div className="relative overflow-hidden rounded-2xl bg-[#1C1917] p-6 text-white">
+              {previewImg && (
+                <img src={previewImg.src} alt={title} className="absolute inset-0 h-full w-full object-cover opacity-45" />
+              )}
+              <div className="relative z-10 max-w-lg">
+                <span className="inline-block rounded-full bg-[#D97706] px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase">
+                  {placement}
+                </span>
+                <h4 className="mt-2 font-display text-2xl font-bold">{title || "Banner Headline"}</h4>
+                <p className="mt-1 text-xs text-[#E7E2DA]">{subtitle || "Banner supporting message."}</p>
+                <span className="mt-4 inline-block rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-[#1C1917]">
+                  {ctaText || "Order Now"}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="block">
+              <span className="text-xs font-semibold text-[#78716C]">Banner Title *</span>
+              <input
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-[#78716C]">Placement</span>
+              <select
+                value={placement}
+                onChange={(e) => setPlacement(e.target.value as BannerRecord["placement"])}
+                className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+              >
+                <option value="homepage_hero">Homepage Hero Carousel</option>
+                <option value="homepage_promo">Homepage Promotional Strip</option>
+                <option value="shop">Shop Header Banner</option>
+                <option value="menu">Menu Header Banner</option>
+                <option value="collections">Collections Page Banner</option>
+              </select>
+            </label>
+            <label className="block md:col-span-2">
+              <span className="text-xs font-semibold text-[#78716C]">Subtitle / Offer Copy</span>
+              <textarea
+                rows={2}
+                value={subtitle}
+                onChange={(e) => setSubtitle(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-[#78716C]">CTA Button Text</span>
+              <input
+                value={ctaText}
+                onChange={(e) => setCtaText(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-[#78716C]">CTA Destination Link</span>
+              <input
+                value={ctaTo}
+                onChange={(e) => setCtaTo(e.target.value)}
+                placeholder="/menu or /custom-cake"
+                className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-[#78716C]">Schedule Start (optional)</span>
+              <input
+                type="datetime-local"
+                value={startsAt}
+                onChange={(e) => setStartsAt(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-[#78716C]">Schedule End (optional)</span>
+              <input
+                type="datetime-local"
+                value={endsAt}
+                onChange={(e) => setEndsAt(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+              />
+            </label>
+          </div>
+
+          <ImagePickerField
+            label="Banner Artwork / Photography"
+            imageUrl={imageUrl}
+            imageKey={imageKey}
+            mediaAssets={mediaAssets}
+            onChange={(next) => {
+              setImageUrl(next.imageUrl);
+              setImageKey(next.imageKey);
+            }}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold">
+              <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="accent-[#9A3412]" />
+              Active &amp; visible during schedule window
+            </label>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-full bg-[#9A3412] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#7C2D12]"
+            >
+              {saving ? "Saving…" : editing ? "Save Banner Changes" : "Publish Banner"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {banners.length === 0 ? (
+        <div className="rounded-2xl border border-[#E7E2DA] bg-white p-10 text-center text-sm text-[#78716C] dark:border-[#2E2723] dark:bg-[#1E1916]">
+          No custom banners saved yet. Click <strong>+ Add Banner</strong> above to upload promotional banners.
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {banners.map((b) => {
+            const img = resolveSiteImage(b.image_key || undefined, b.image_url || undefined);
+            return (
+              <div
+                key={b.id}
+                className="flex gap-4 rounded-2xl border border-[#E7E2DA] bg-white p-4 shadow-xs dark:border-[#2E2723] dark:bg-[#1E1916]"
+              >
+                {img && <img src={img.src} alt={b.title} className="h-24 w-28 shrink-0 rounded-xl object-cover" />}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-[#FFF7ED] px-2 py-0.5 text-[0.65rem] font-semibold text-[#9A3412]">
+                      {b.placement}
+                    </span>
+                    <span className={`text-[0.65rem] font-semibold ${b.active ? "text-emerald-600" : "text-[#78716C]"}`}>
+                      {b.active ? "Active" : "Inactive"}
+                    </span>
+                  </div>
+                  <h3 className="mt-1 truncate font-display text-base font-bold">{b.title}</h3>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-[#78716C] dark:text-[#A89F95]">{b.subtitle}</p>
+                  <div className="mt-3 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(b)}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#E7E2DA] px-3 py-1 text-[0.68rem] font-semibold hover:border-[#9A3412] dark:border-[#2E2723]"
+                    >
+                      <Pencil className="size-3" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(b.id)}
+                      className="inline-flex items-center gap-1 rounded-full border border-red-200 px-3 py-1 text-[0.68rem] font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="size-3" /> Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 2. FULL CATEGORIES MANAGER
+ * ========================================================================== */
+export function AdminCategoriesFullPanel({
+  categories,
+  products,
+  mediaAssets,
+  onReload,
+}: {
+  categories: CategoryRecord[];
+  products: AdminProductRow[];
+  mediaAssets: MediaAssetRecord[];
+  onReload: () => Promise<void>;
+}) {
+  const [editing, setEditing] = useState<CategoryRecord | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [description, setDescription] = useState("");
+  const [subcategoriesCsv, setSubcategoriesCsv] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [imageKey, setImageKey] = useState("");
+  const [visible, setVisible] = useState(true);
+  const [sortOrder, setSortOrder] = useState(1);
+
+  function openNew() {
+    setEditing(null);
+    setCreating(true);
+    setName("");
+    setSlug("");
+    setDescription("");
+    setSubcategoriesCsv("");
+    setImageUrl("");
+    setImageKey("collectionCakes");
+    setVisible(true);
+    setSortOrder(categories.length + 1);
+  }
+
+  function openEdit(c: CategoryRecord) {
+    setCreating(false);
+    setEditing(c);
+    setName(c.name);
+    setSlug(c.slug);
+    setDescription(c.description);
+    setSubcategoriesCsv((c.subcategories || []).join(", "));
+    setImageUrl(c.image_url || "");
+    setImageKey(c.image_key || "");
+    setVisible(c.visible);
+    setSortOrder(c.sort_order);
+  }
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const subcategories = subcategoriesCsv
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      await upsertAdminCategory({
+        data: {
+          id: editing?.id,
+          slug: slug.trim() || slugify(name),
+          name: name.trim(),
+          description: description.trim(),
+          image_url: imageUrl.trim() || null,
+          image_key: imageKey.trim() || null,
+          subcategories,
+          visible,
+          sort_order: sortOrder,
+        },
+      });
+      toast.success(editing ? "Category updated and synced." : "Category created.");
+      setEditing(null);
+      setCreating(false);
+      await onReload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save category.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    try {
+      await deleteAdminCategory({ data: { id } });
+      toast.success("Category removed.");
+      await onReload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not delete category.");
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+            Categories &amp; Subcategories
+          </h2>
+          <p className="text-xs text-[#78716C] dark:text-[#A89F95]">
+            Manage category titles, descriptions, subcategories, cover photos, visibility, and storefront order.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openNew}
+          className="inline-flex items-center gap-2 rounded-full bg-[#9A3412] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#7C2D12]"
+        >
+          <Plus className="size-4" /> Add Category
+        </button>
+      </div>
+
+      {(creating || editing) && (
+        <form
+          onSubmit={(e) => void handleSave(e)}
+          className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-6 shadow-xs dark:border-[#2E2723] dark:bg-[#1E1916]"
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="font-display text-xl font-bold">{editing ? `Edit ${editing.name}` : "New Category"}</h3>
+            <button
+              type="button"
+              onClick={() => {
+                setCreating(false);
+                setEditing(null);
+              }}
+              className="text-xs font-semibold text-[#78716C] hover:underline"
+            >
+              Cancel
+            </button>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="block">
+              <span className="text-xs font-semibold text-[#78716C]">Category Name *</span>
+              <input
+                required
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (!editing) setSlug(slugify(e.target.value));
+                }}
+                className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-[#78716C]">URL Slug</span>
+              <input
+                value={slug}
+                onChange={(e) => setSlug(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 font-mono text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+              />
+            </label>
+            <label className="block md:col-span-2">
+              <span className="text-xs font-semibold text-[#78716C]">Description</span>
+              <textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-[#78716C]">Subcategories (comma-separated)</span>
+              <input
+                value={subcategoriesCsv}
+                onChange={(e) => setSubcategoriesCsv(e.target.value)}
+                placeholder="Wedding Cakes, Birthday Cakes, Custom Cakes"
+                className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-[#78716C]">Display Order</span>
+              <input
+                type="number"
+                value={sortOrder}
+                onChange={(e) => setSortOrder(Number(e.target.value))}
+                className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+              />
+            </label>
+          </div>
+
+          <ImagePickerField
+            label="Category Cover Photo"
+            imageUrl={imageUrl}
+            imageKey={imageKey}
+            mediaAssets={mediaAssets}
+            onChange={(next) => {
+              setImageUrl(next.imageUrl);
+              setImageKey(next.imageKey);
+            }}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold">
+              <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} className="accent-[#9A3412]" />
+              Visible on Storefront
+            </label>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-full bg-[#9A3412] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#7C2D12]"
+            >
+              {saving ? "Saving…" : "Save Category"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        {categories.map((cat) => {
+          const img = resolveSiteImage(cat.image_key || undefined, cat.image_url || undefined);
+          const matchingProducts = products.filter(
+            (p) => p.category.toLowerCase() === cat.name.toLowerCase() || p.category.toLowerCase() === cat.slug.toLowerCase(),
+          );
+          return (
+            <div
+              key={cat.id}
+              className="rounded-2xl border border-[#E7E2DA] bg-white p-5 shadow-xs dark:border-[#2E2723] dark:bg-[#1E1916]"
+            >
+              <div className="flex items-start gap-4">
+                {img && <img src={img.src} alt={cat.name} className="size-20 shrink-0 rounded-xl object-cover" />}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-lg font-bold">{cat.name}</h3>
+                    <span className="rounded-full bg-[#FAF8F5] px-2.5 py-0.5 text-[0.68rem] font-semibold text-[#9A3412] dark:bg-[#14110F]">
+                      {matchingProducts.length} items
+                    </span>
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-xs text-[#78716C] dark:text-[#A89F95]">{cat.description}</p>
+                  {cat.subcategories.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {cat.subcategories.map((sub) => (
+                        <span key={sub} className="inline-flex items-center gap-1 rounded bg-[#FFF7ED] px-2 py-0.5 text-[0.65rem] text-[#9A3412]">
+                          <Layers className="size-2.5" /> {sub}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="mt-3 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(cat)}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#E7E2DA] px-3 py-1 text-[0.68rem] font-semibold hover:border-[#9A3412] dark:border-[#2E2723]"
+                    >
+                      <Pencil className="size-3" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(cat.id)}
+                      className="inline-flex items-center gap-1 rounded-full border border-red-200 px-3 py-1 text-[0.68rem] font-semibold text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="size-3" /> Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+              {matchingProducts.length > 0 && (
+                <div className="mt-3 border-t border-[#E7E2DA] pt-2.5 text-[0.7rem] text-[#78716C] dark:border-[#2E2723]">
+                  Products:{" "}
+                  {matchingProducts
+                    .slice(0, 4)
+                    .map((p) => `${p.name} (${formatRwf(p.price_rwf)})`)
+                    .join(" · ")}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 3. CONTACT & SOCIAL MEDIA CONFIGURATION PANEL
+ * ========================================================================== */
+export function AdminContactSocialPanel() {
+  const { doc, mutate } = useSiteConfig(true);
+  const [form, setForm] = useState(doc.business);
+  const [saving, setSaving] = useState(false);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      mutate(
+        (d) => {
+          d.business = { ...d.business, ...form };
+        },
+        {
+          targetPage: "contact",
+          description: "Updated Contact & Social Media configuration",
+          actor: "Administrator",
+          actorType: "admin",
+          autoPublish: true,
+        },
+      );
+      toast.success("Contact & social links synchronized across footer, WhatsApp buttons, and Contact page.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save contact settings.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void handleSave(e)} className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+            Contact Details &amp; Social Media
+          </h2>
+          <p className="text-xs text-[#78716C] dark:text-[#A89F95]">
+            Official WhatsApp ordering number, pickup address, maps link, and social channels sync live across the website.
+          </p>
+        </div>
+        <button
+          type="submit"
+          disabled={saving}
+          className="inline-flex items-center gap-2 rounded-full bg-[#9A3412] px-6 py-2.5 text-xs font-semibold text-white hover:bg-[#7C2D12]"
+        >
+          <Save className="size-4" /> {saving ? "Saving…" : "Save Contact & Social"}
+        </button>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <div className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-6 shadow-xs dark:border-[#2E2723] dark:bg-[#1E1916]">
+          <h3 className="flex items-center gap-2 font-display text-lg font-bold">
+            <MapPin className="size-4 text-[#9A3412]" /> Business Contact &amp; Pickup Location
+          </h3>
+          <label className="block">
+            <span className="text-xs font-semibold text-[#78716C]">Official WhatsApp Ordering Number</span>
+            <input
+              value={form.whatsappPhone}
+              onChange={(e) => setForm({ ...form, whatsappPhone: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-[#78716C]">Contact Telephone</span>
+            <input
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value, phoneDisplay: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-[#78716C]">Business Email</span>
+            <input
+              type="email"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-[#78716C]">Street Address</span>
+            <input
+              value={form.address}
+              onChange={(e) => setForm({ ...form, address: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-[#78716C]">Directions / Landmark Note</span>
+            <input
+              value={form.pickupLandmark}
+              onChange={(e) => setForm({ ...form, pickupLandmark: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-[#78716C]">Google Maps Link</span>
+            <input
+              value={form.googleMapsUrl}
+              onChange={(e) => setForm({ ...form, googleMapsUrl: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+        </div>
+
+        <div className="space-y-4 rounded-2xl border border-[#E7E2DA] bg-white p-6 shadow-xs dark:border-[#2E2723] dark:bg-[#1E1916]">
+          <h3 className="flex items-center gap-2 font-display text-lg font-bold">
+            <Share2 className="size-4 text-[#9A3412]" /> Social Media Accounts
+          </h3>
+          <label className="block">
+            <span className="text-xs font-semibold text-[#78716C]">Instagram Handle / URL</span>
+            <input
+              value={form.instagramHandle}
+              onChange={(e) => setForm({ ...form, instagramHandle: e.target.value })}
+              placeholder="@therollingpin.rw"
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-[#78716C]">Facebook URL</span>
+            <input
+              value={form.facebookUrl}
+              onChange={(e) => setForm({ ...form, facebookUrl: e.target.value })}
+              placeholder="https://facebook.com/therollingpinrw"
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-[#78716C]">X (Twitter) URL</span>
+            <input
+              value={form.twitterUrl}
+              onChange={(e) => setForm({ ...form, twitterUrl: e.target.value })}
+              placeholder="https://x.com/therollingpinrw"
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-[#78716C]">TikTok URL</span>
+            <input
+              value={form.tiktokUrl}
+              onChange={(e) => setForm({ ...form, tiktokUrl: e.target.value })}
+              placeholder="https://tiktok.com/@therollingpinrw"
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+          <div className="rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-4 text-xs text-[#78716C] dark:border-[#2E2723] dark:bg-[#14110F]">
+            <Tag className="mr-1.5 inline size-3.5 text-[#9A3412]" />
+            All WhatsApp links across products, Winnie chat cards, footer, Contact page, and Checkout PAY redirects will automatically use{" "}
+            <strong className="text-[#1C1917] dark:text-[#FAF8F5]">{form.whatsappPhone || "+250783354419"}</strong>.
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+}

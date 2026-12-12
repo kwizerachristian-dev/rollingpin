@@ -51,11 +51,11 @@ function OrderConfirmationPage() {
   const orderRef = ref || summary?.orderId || "Recorded in Account";
 
   return (
-    <div className="bg-ivory text-[#281A17]">
+    <div className="bg-ivory text-[#281A17] dark:bg-[#14110F] dark:text-[#FAF8F5]">
       <section className="mx-auto max-w-3xl px-5 pb-24 pt-28 md:px-10 md:pt-36">
         <BakeryBreadcrumbs items={[{ label: t("orderConf.title") }]} />
 
-        <div className="rounded-lg border border-border bg-white p-8 shadow-sm md:p-10">
+        <div className="rounded-lg border border-border bg-white p-8 shadow-sm dark:border-[#2E2723] dark:bg-[#1E1916] md:p-10">
           <CheckCircle2 className="mx-auto size-12 text-burgundy" />
           <div className="mt-4 text-center">
             <p className="eyebrow text-[#8c6313]">{t("orderConf.reference")} · {orderRef}</p>

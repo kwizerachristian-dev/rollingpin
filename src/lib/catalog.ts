@@ -5,7 +5,9 @@ export interface Product {
   description: string;
   category: string;
   price_rwf: number;
+  stock_quantity?: number | undefined;
   image_key: string | null;
+  image_url?: string | null | undefined;
   featured: boolean;
 }
 
@@ -476,15 +478,16 @@ export function enrichProducts(supabaseProducts: Product[]): EnrichedProduct[] {
     return {
       ...product,
       image_key: product.image_key ?? meta?.image_key ?? null,
+      imageUrl: product.image_url ?? undefined,
       collectionSlug: taxonomy.collectionSlug,
       collectionTitle: taxonomy.collectionTitle,
       subcategoryName: taxonomy.subcategoryName,
       canonicalCategory: taxonomy.subcategoryName,
       hasConfiguredPrice,
       isSupabaseBacked: true,
-      available: true,
-      stockCount: meta?.stockCount ?? 12,
-      leadTime: meta?.leadTime ?? (isCake ? "24h advance notice" : "Fresh daily bake"),
+      available: (product.stock_quantity ?? meta?.stockCount ?? 12) > 0,
+      stockCount: product.stock_quantity ?? meta?.stockCount ?? 12,
+      leadTime: "Freshly Made, Delivered with Care",
       ingredientsInfo: meta?.ingredientsInfo,
       dietary: meta?.dietary ?? [],
       sizes: meta?.sizes ?? [

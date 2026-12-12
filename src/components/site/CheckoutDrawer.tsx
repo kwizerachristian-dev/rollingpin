@@ -164,7 +164,7 @@ export function CheckoutDrawer({
         totalRwf: finalTotalRwf,
         fulfillment,
         paymentMethod,
-        whatsappUrl: buildWhatsAppOrderUrl(whatsappMsg),
+        whatsappUrl: buildWhatsAppOrderUrl(whatsappMsg, doc.business.whatsappPhone),
         summaryText: whatsappMsg,
       });
 
@@ -235,17 +235,17 @@ export function CheckoutDrawer({
                 rel="noreferrer"
                 className="eyebrow flex w-full items-center justify-center gap-2 bg-[#25D366] px-6 py-4 text-white transition hover:opacity-90"
               >
-                <MessageCircle className="size-4" /> Confirm & Track on WhatsApp
+                <MessageCircle className="size-4" /> Order on WhatsApp (+250783354419)
               </a>
               <button
                 type="button"
                 onClick={() => {
                   void navigator.clipboard?.writeText(receipt.summaryText);
-                  toast.success("APOMA / ChatCash order summary copied.");
+                  toast.success("Order summary copied.");
                 }}
                 className="eyebrow flex w-full items-center justify-center gap-2 border border-brand px-6 py-3.5 text-brand transition hover:bg-brand hover:text-white"
               >
-                <Sparkles className="size-4" /> Copy for APOMA / ChatCash (@{doc.business.apomaHandle})
+                <Sparkles className="size-4" /> Copy Order Summary
               </button>
               {user && (
                 <Button
@@ -494,9 +494,9 @@ export function CheckoutDrawer({
                 <Button
                   type="submit"
                   disabled={cart.lines.length === 0 || ordering || authLoading}
-                  className="eyebrow h-auto w-full bg-burgundy py-4 text-white transition hover:bg-burgundy-dark"
+                  className="eyebrow h-auto w-full bg-[#9A3412] py-4 text-white transition hover:bg-[#7C2D12]"
                 >
-                  {ordering ? "Confirming order…" : "Confirm & Place Order"}
+                  {ordering ? "Confirming order…" : "PAY · Confirm Order"}
                 </Button>
                 <div className="grid grid-cols-2 gap-2">
                   <button

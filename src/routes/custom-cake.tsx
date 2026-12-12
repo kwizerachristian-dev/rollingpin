@@ -125,8 +125,8 @@ function CustomCakePage() {
   }
 
   return (
-    <div className="bg-ivory text-[#281A17]">
-      <section className="border-b border-border bg-cream/75 pt-28 pb-12 md:pt-36">
+    <div className="bg-ivory text-[#281A17] dark:bg-[#14110F] dark:text-[#FAF8F5]">
+      <section className="border-b border-border bg-cream/75 pt-28 pb-12 dark:border-[#2E2723] dark:bg-[#1E1916] md:pt-36">
         <div className="mx-auto max-w-7xl px-5 md:px-10">
           <BakeryBreadcrumbs
             items={[
@@ -135,10 +135,10 @@ function CustomCakePage() {
             ]}
           />
           <p className="eyebrow text-[#8c6313]">{t("customCake.eyebrow")}</p>
-          <h1 className="mt-3 font-display text-4xl text-burgundy-dark sm:text-6xl">
+          <h1 className="mt-3 font-display text-4xl text-burgundy-dark dark:text-[#FAF8F5] sm:text-6xl">
             {t("customCake.title")}
           </h1>
-          <p className="mt-4 max-w-2xl text-base text-[#74645B] sm:text-lg">
+          <p className="mt-4 max-w-2xl text-base text-[#74645B] dark:text-[#C5BCB3] sm:text-lg">
             {t("customCake.subtitle")}
           </p>
         </div>
@@ -146,7 +146,7 @@ function CustomCakePage() {
 
       <section className="mx-auto grid max-w-7xl gap-12 px-5 py-14 md:px-10 lg:grid-cols-[1.2fr_0.8fr]">
         {/* Complete Bespoke Form */}
-        <div className="rounded-lg border border-border bg-white p-6 shadow-xs md:p-10">
+        <div className="rounded-lg border border-border bg-white p-6 shadow-xs dark:border-[#2E2723] dark:bg-[#1E1916] md:p-10">
           {submittedRef ? (
             <div className="py-10 text-center">
               <CheckCircle2 className="mx-auto size-12 text-burgundy" />

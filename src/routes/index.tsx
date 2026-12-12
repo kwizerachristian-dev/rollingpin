@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, Cake, ChevronRight, MapPin, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, Cake, ChevronRight, Clock, MapPin, MessageCircle, Sparkles, Tag } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { bakeryPhotos } from "@/assets/bakery";
 import { BakeryProductCard } from "@/components/site/BakeryProductCard";
@@ -9,6 +9,8 @@ import { Reveal } from "@/components/site/Reveal";
 import { useSiteConfig } from "@/hooks/use-site-config";
 import { BAKERY_COLLECTIONS, enrichProducts } from "@/lib/catalog";
 import { listShopProducts } from "@/lib/catalog.functions";
+import { listPublicBannersAndPromotions, listPublicCategories } from "@/lib/commerce.functions";
+import { AVAILABILITY_BADGE, buildWhatsAppOrderUrl, PICKUP_ADDRESS, PICKUP_LANDMARK } from "@/lib/contact";
 import { useI18n } from "@/lib/i18n";
 import { useEditorialMotion } from "@/lib/motion";
 import { resolveSiteImage } from "@/lib/site-config";
@@ -21,44 +23,50 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Artisan breads, French viennoiserie, signature patisserie, bespoke 48h cakes, and Chef Eric's atelier café at Kigali Heights & Boulevard de la Révolution.",
+          "Artisan breads, French viennoiserie, signature patisserie, and custom celebration cakes prepared fresh daily at KK 785 St, Gikondo, Kigali.",
       },
     ],
   }),
   component: Home,
 });
 
-const HERO_SLIDES = [
+const DEFAULT_HERO_SLIDES = [
   {
     id: "hero-1",
-    badge: "Kigali Heights & Blvd de la Révolution Atelier",
-    title: "Artisan bread, patisserie, and bespoke cakes crafted daily.",
+    badge: `KK 785 St, Kigali · ${AVAILABILITY_BADGE}`,
+    title: "Artisan bread, patisserie, and celebration cakes crafted daily.",
     subtitle:
-      "Hand-laminated croissants, long-fermented sourdough, Blackberry Opera cakes, and custom celebration tiers baked fresh in Kigali by Head Chef Eric.",
+      "Hand-laminated croissants, fresh-baked milk loaves, Blackberry Opera cakes, and custom celebration tiers baked in Gikondo by Head Chef Eric.",
     image: bakeryPhotos.heroAssortment.src,
     alt: bakeryPhotos.heroAssortment.caption,
+    ctaTo: "/menu",
+    ctaText: "",
   },
   {
     id: "hero-2",
-    badge: "48h Bespoke Cake Atelier",
+    badge: "Order Your Favourite Cakes with Ease",
     title: "Signature celebration cakes built to your guest list and story.",
     subtitle:
-      "From tempered 70% dark chocolate ganache to multi-tier wedding centerpieces sculpted with precision.",
+      "From tempered 70% dark chocolate ganache to multi-tier wedding centerpieces sculpted with precision — freshly made, delivered with care.",
     image: bakeryPhotos.collectionCakes.src,
     alt: bakeryPhotos.collectionCakes.caption,
+    ctaTo: "/custom-cake",
+    ctaText: "Order Your Cake",
   },
   {
     id: "hero-3",
-    badge: "Morning Viennoiserie & Café",
-    title: "Warm from the stone deck every morning at 07:00.",
+    badge: "Fast & Reliable Delivery · Online 24/7",
+    title: "Freshly baked every morning, ready to order anytime.",
     subtitle:
-      "Pair crisp French-butter pastries and savoury rolls with Rwandan single-origin espresso at either Kigali atelier.",
+      "Order online 24/7 for pickup at KK 785 St, Gikondo (opposite Imvugo Niyo Ngiro Clinic) or fast courier delivery across Kigali.",
     image: bakeryPhotos.collectionPastries.src,
     alt: bakeryPhotos.collectionPastries.caption,
+    ctaTo: "/menu",
+    ctaText: "",
   },
-] as const;
+];
 
-const SHOWCASE_CATEGORIES = [
+const SHOWCASE_CATEGORY_DEFAULTS = [
   {
     title: "Cakes & Patisserie",
     sub: "Wedding, Birthday & Custom",
@@ -67,7 +75,7 @@ const SHOWCASE_CATEGORIES = [
   },
   {
     title: "Artisan Breads",
-    sub: "Milk Loaves & Multiseed",
+    sub: "White, Brown & Whole Wheat",
     slug: "breads" as const,
     image: bakeryPhotos.collectionBreads.src,
   },
@@ -99,20 +107,37 @@ function Home() {
   const [slideIdx, setSlideIdx] = useState(0);
   const [finderCategory, setFinderCategory] = useState("all");
   const [finderOccasion, setFinderOccasion] = useState("daily");
-  const [finderLocation, setFinderLocation] = useState("Kigali Heights");
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      setSlideIdx((prev) => (prev + 1) % HERO_SLIDES.length);
-    }, 6500);
-    return () => clearInterval(id);
-  }, []);
+  const [finderLocation, setFinderLocation] = useState("pickup-gikondo");
 
   const { data: rawProducts = [], isLoading: productsLoading } = useQuery({
     queryKey: ["shop-products"],
     queryFn: async () => {
       try {
         return await listShopProducts();
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 60_000,
+  });
+
+  const { data: campaignsData } = useQuery({
+    queryKey: ["public-campaigns"],
+    queryFn: async () => {
+      try {
+        return await listPublicBannersAndPromotions();
+      } catch {
+        return { banners: [], promotions: [] };
+      }
+    },
+    staleTime: 60_000,
+  });
+
+  const { data: dbCategories = [] } = useQuery({
+    queryKey: ["public-categories"],
+    queryFn: async () => {
+      try {
+        return await listPublicCategories();
       } catch {
         return [];
       }
@@ -131,7 +156,58 @@ function Home() {
   const customSections = getPageSections("home").filter((s) => s.custom && s.visible);
   const publishedPosts = doc.blogPosts.filter((p) => p.status === "published").slice(0, 2);
 
-  const activeSlide = HERO_SLIDES[slideIdx] ?? HERO_SLIDES[0];
+  // Merge active homepage banners uploaded by admins at the front of the hero carousel
+  const heroSlides = useMemo(() => {
+    const adminHeroBanners = (campaignsData?.banners ?? [])
+      .filter((b) => b.placement === "homepage_hero")
+      .map((b) => ({
+        id: b.id,
+        badge: b.cta_text || doc.business.brandName,
+        title: b.title,
+        subtitle: b.subtitle,
+        image: resolveSiteImage(b.image_key, b.image_url)?.src || bakeryPhotos.heroAssortment.src,
+        alt: b.title,
+        ctaTo: b.cta_to || "/menu",
+        ctaText: b.cta_text || "",
+      }));
+    return adminHeroBanners.length > 0 ? [...adminHeroBanners, ...DEFAULT_HERO_SLIDES] : DEFAULT_HERO_SLIDES;
+  }, [campaignsData?.banners, doc.business.brandName]);
+
+  const activePromoBanners = useMemo(
+    () => (campaignsData?.banners ?? []).filter((b) => b.placement === "homepage_promo"),
+    [campaignsData?.banners],
+  );
+  const activePromotions = useMemo(
+    () => (campaignsData?.promotions ?? []).filter((p) => p.active),
+    [campaignsData?.promotions],
+  );
+
+  // Sync live Supabase category images/names into Showcase cards when available
+  const showcaseCards = useMemo(() => {
+    if (dbCategories.length === 0) return SHOWCASE_CATEGORY_DEFAULTS;
+    const mapped = dbCategories
+      .filter((c) => c.visible)
+      .slice(0, 4)
+      .map((c) => {
+        const resolved = resolveSiteImage(c.image_key, c.image_url);
+        return {
+          title: c.name,
+          sub: (c.subcategories || []).slice(0, 3).join(", ") || c.description,
+          slug: c.slug,
+          image: resolved?.src || bakeryPhotos.collectionCakes.src,
+        };
+      });
+    return [...mapped, SHOWCASE_CATEGORY_DEFAULTS[4]!].filter((c): c is NonNullable<typeof c> => Boolean(c));
+  }, [dbCategories]);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % heroSlides.length);
+    }, 6500);
+    return () => clearInterval(id);
+  }, [heroSlides.length]);
+
+  const activeSlide = heroSlides[slideIdx % heroSlides.length] ?? DEFAULT_HERO_SLIDES[0]!;
 
   function handleQuickFinderSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -146,10 +222,10 @@ function Home() {
   }
 
   return (
-    <div ref={pageRef} className="bg-[#FAF8F5] text-[#1C1917]">
+    <div ref={pageRef} className="bg-[#FAF8F5] text-[#1C1917] dark:bg-[#14110F] dark:text-[#FAF8F5]">
       {/* 1. FULL-BLEED HERO CAROUSEL */}
-      <section className="relative flex min-h-[78vh] items-center overflow-hidden bg-[#1C1917] pt-24 pb-28 md:min-h-[82vh] md:pt-28 md:pb-32">
-        {HERO_SLIDES.map((slide, idx) => (
+      <section className="relative flex min-h-[76vh] items-center overflow-hidden bg-[#1C1917] pt-24 pb-28 md:min-h-[82vh] md:pt-28 md:pb-32">
+        {heroSlides.map((slide, idx) => (
           <img
             key={slide.id}
             src={slide.image}
@@ -157,7 +233,7 @@ function Home() {
             fetchPriority={idx === 0 ? "high" : undefined}
             className={cn(
               "absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000",
-              idx === slideIdx ? "opacity-55 animate-ken-burns" : "opacity-0 pointer-events-none",
+              idx === slideIdx % heroSlides.length ? "opacity-55 animate-ken-burns" : "opacity-0 pointer-events-none",
             )}
           />
         ))}
@@ -181,25 +257,28 @@ function Home() {
               {activeSlide.subtitle}
             </p>
 
-            {/* Strictly 2 CTAs max */}
             <div className="mt-8 flex flex-wrap items-center gap-3 animate-hero-in [animation-delay:140ms]">
               <Link
-                to="/menu"
+                to={activeSlide.ctaTo as "/menu"}
                 className="inline-flex items-center gap-2 rounded-full bg-[#9A3412] px-7 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#7C2D12] active:scale-[0.98]"
               >
-                {t("home.hero.ctaPrimary")} <ArrowRight className="size-4" />
+                {activeSlide.ctaText || t("home.hero.ctaPrimary")} <ArrowRight className="size-4" />
               </Link>
-              <Link
-                to="/custom-cake"
-                className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white hover:text-[#1C1917] active:scale-[0.98]"
+              <a
+                href={buildWhatsAppOrderUrl(
+                  `Hello ${doc.business.brandName}! I would like to place an order.`,
+                  doc.business.whatsappPhone,
+                )}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-[#25D366] px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-95 active:scale-[0.98]"
               >
-                Bespoke 48h Cake
-              </Link>
+                <MessageCircle className="size-4" /> {t("nav.whatsappOrder")}
+              </a>
             </div>
 
-            {/* Carousel progress bar indicators */}
             <div className="mt-10 flex max-w-xs items-center gap-2">
-              {HERO_SLIDES.map((s, idx) => (
+              {heroSlides.map((s, idx) => (
                 <button
                   key={s.id}
                   type="button"
@@ -207,10 +286,10 @@ function Home() {
                   onClick={() => setSlideIdx(idx)}
                   className="group h-1.5 flex-1 overflow-hidden rounded-full bg-white/25"
                 >
-                  {idx === slideIdx && (
+                  {idx === slideIdx % heroSlides.length && (
                     <span key={slideIdx} className="block h-full w-full bg-[#D97706] animate-hero-progress" />
                   )}
-                  {idx < slideIdx && <span className="block h-full w-full bg-white/75" />}
+                  {idx < slideIdx % heroSlides.length && <span className="block h-full w-full bg-white/75" />}
                 </button>
               ))}
             </div>
@@ -222,16 +301,16 @@ function Home() {
       <section className="relative z-20 mx-auto -mt-14 max-w-6xl px-4 md:px-8">
         <form
           onSubmit={handleQuickFinderSubmit}
-          className="grid gap-3 rounded-3xl border border-[#E7E2DA] bg-white p-4 shadow-lg md:grid-cols-[1fr_1fr_1fr_auto] md:items-end md:gap-4 md:p-5"
+          className="grid gap-3 rounded-3xl border border-[#E7E2DA] bg-white p-4 shadow-lg dark:border-[#2E2723] dark:bg-[#1E1916] md:grid-cols-[1fr_1fr_1fr_auto] md:items-end md:gap-4 md:p-5"
         >
           <label className="block">
-            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">
+            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#A89F95]">
               Category
             </span>
             <select
               value={finderCategory}
               onChange={(e) => setFinderCategory(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm font-medium text-[#1C1917] outline-none focus:border-[#9A3412]"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm font-medium text-[#1C1917] outline-none focus:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
             >
               <option value="all">All Fresh Bakes</option>
               {BAKERY_COLLECTIONS.map((col) => (
@@ -243,33 +322,32 @@ function Home() {
           </label>
 
           <label className="block">
-            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">
+            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#A89F95]">
               Occasion
             </span>
             <select
               value={finderOccasion}
               onChange={(e) => setFinderOccasion(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm font-medium text-[#1C1917] outline-none focus:border-[#9A3412]"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm font-medium text-[#1C1917] outline-none focus:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
             >
               <option value="daily">Daily Craving &amp; Breakfast</option>
               <option value="cafe">Coffee &amp; Savoury Break</option>
               <option value="gift">Birthday &amp; Celebration Gift</option>
-              <option value="bespoke">Wedding / Bespoke 48h Cake</option>
+              <option value="bespoke">Wedding / Custom Celebration Cake</option>
             </select>
           </label>
 
           <label className="block">
-            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">
-              Atelier / Delivery
+            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#A89F95]">
+              Pickup / Delivery
             </span>
             <select
               value={finderLocation}
               onChange={(e) => setFinderLocation(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm font-medium text-[#1C1917] outline-none focus:border-[#9A3412]"
+              className="mt-1.5 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm font-medium text-[#1C1917] outline-none focus:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
             >
-              <option value="Kigali Heights">Pickup · Kigali Heights</option>
-              <option value="Blvd de la Révolution">Pickup · Blvd de la Révolution</option>
-              <option value="Kigali Delivery">Courier · Across Kigali</option>
+              <option value="pickup-gikondo">Pickup · {doc.business.address || PICKUP_ADDRESS}</option>
+              <option value="delivery-kigali">Courier · Fast Kigali Delivery</option>
             </select>
           </label>
 
@@ -282,25 +360,98 @@ function Home() {
         </form>
       </section>
 
-      {/* 3. FIVE CATEGORY SHOWCASE CARDS (4:3 IMAGERY) */}
-      <section className="mx-auto max-w-7xl px-4 pt-16 pb-12 md:px-8 md:pt-20">
+      {/* ACTIVE PROMOTIONS & ADVERTISEMENT BANNERS */}
+      {(activePromoBanners.length > 0 || activePromotions.length > 0) && (
+        <section className="mx-auto max-w-7xl px-4 pt-10 md:px-8">
+          <div className="grid gap-4 md:grid-cols-2">
+            {activePromoBanners.map((banner) => {
+              const img = resolveSiteImage(banner.image_key, banner.image_url);
+              return (
+                <div
+                  key={banner.id}
+                  className="group relative overflow-hidden rounded-3xl border border-[#E7E2DA] bg-[#1C1917] text-white shadow-sm dark:border-[#2E2723]"
+                >
+                  {img && (
+                    <img
+                      src={img.src}
+                      alt={banner.title}
+                      loading="lazy"
+                      className="absolute inset-0 h-full w-full object-cover opacity-45 transition-transform duration-700 group-hover:scale-105"
+                    />
+                  )}
+                  <div className="relative z-10 flex h-full flex-col justify-between p-6 md:p-8">
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D97706] px-3 py-1 text-[0.68rem] font-semibold uppercase tracking-wider text-white">
+                        <Tag className="size-3" /> Seasonal Highlight
+                      </span>
+                      <h3 className="mt-3 font-display text-2xl font-bold">{banner.title}</h3>
+                      <p className="mt-1.5 max-w-md text-sm text-[#E7E2DA]">{banner.subtitle}</p>
+                    </div>
+                    <div className="mt-5">
+                      <Link
+                        to={(banner.cta_to || "/menu") as "/menu"}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2 text-xs font-semibold text-[#1C1917] transition hover:bg-[#FAF8F5]"
+                      >
+                        {banner.cta_text || "Shop Offer"} <ArrowRight className="size-3.5" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {activePromotions.slice(0, activePromoBanners.length > 0 ? 1 : 2).map((promo) => (
+              <div
+                key={promo.id}
+                className="flex flex-col justify-between rounded-3xl border border-[#D97706]/30 bg-gradient-to-br from-[#FFF7ED] to-white p-6 shadow-xs dark:border-[#2E2723] dark:from-[#261B15] dark:to-[#1E1916] md:p-8"
+              >
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#9A3412] px-3 py-1 text-[0.68rem] font-semibold uppercase tracking-wider text-white">
+                    {promo.badge || promo.promotion_type || "Special Offer"}
+                  </span>
+                  <h3 className="mt-3 font-display text-2xl font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+                    {promo.title}
+                  </h3>
+                  <p className="mt-1.5 text-sm text-[#78716C] dark:text-[#C5BCB3]">{promo.subtitle}</p>
+                </div>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                  {promo.code && (
+                    <span className="rounded-lg border border-dashed border-[#9A3412] bg-white px-3 py-1.5 font-mono text-xs font-bold text-[#9A3412] dark:bg-[#14110F]">
+                      CODE: {promo.code} ({promo.discount_percent}% OFF)
+                    </span>
+                  )}
+                  <Link
+                    to={(promo.cta_to || "/menu") as "/menu"}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#9A3412] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#7C2D12]"
+                  >
+                    {promo.cta_text || "Order Now"} <ArrowRight className="size-3.5" />
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 3. CATEGORY SHOWCASE CARDS (4:3 IMAGERY) */}
+      <section className="mx-auto max-w-7xl px-4 pt-14 pb-12 md:px-8 md:pt-18">
         <Reveal className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow text-[#B45309]">The Bakery Collections</p>
-            <h2 className="mt-1.5 font-display text-3xl font-bold text-[#1C1917] sm:text-4xl">
+            <h2 className="mt-1.5 font-display text-3xl font-bold text-[#1C1917] dark:text-[#FAF8F5] sm:text-4xl">
               Crafted across five signature counters
             </h2>
           </div>
           <Link
             to="/collections"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#9A3412] hover:underline"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#9A3412] hover:underline dark:text-[#F59E0B]"
           >
             View all collections <ArrowRight className="size-4" />
           </Link>
         </Reveal>
 
         <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {SHOWCASE_CATEGORIES.map((cat, idx) =>
+          {showcaseCards.map((cat, idx) =>
             cat.slug ? (
               <Link
                 key={cat.title}
@@ -308,9 +459,9 @@ function Home() {
                 params={{ slug: cat.slug }}
                 data-stagger-card=""
                 style={{ animationDelay: `${idx * 50}ms` }}
-                className="group overflow-hidden rounded-2xl border border-[#E7E2DA] bg-white shadow-xs transition hover:-translate-y-0.5 hover:border-[#B45309]/50 hover:shadow-md"
+                className="group overflow-hidden rounded-2xl border border-[#E7E2DA] bg-white shadow-xs transition hover:-translate-y-0.5 hover:border-[#B45309]/50 hover:shadow-md dark:border-[#2E2723] dark:bg-[#1E1916]"
               >
-                <div className="aspect-[4/3] overflow-hidden bg-[#F4EFE8]">
+                <div className="aspect-[4/3] overflow-hidden bg-[#F4EFE8] dark:bg-[#26201C]">
                   <img
                     src={cat.image}
                     alt={cat.title}
@@ -319,10 +470,10 @@ function Home() {
                   />
                 </div>
                 <div className="p-4">
-                  <h3 className="font-display text-base font-bold text-[#1C1917] group-hover:text-[#9A3412]">
+                  <h3 className="font-display text-base font-bold text-[#1C1917] group-hover:text-[#9A3412] dark:text-[#FAF8F5]">
                     {cat.title}
                   </h3>
-                  <p className="mt-0.5 text-xs text-[#78716C]">{cat.sub}</p>
+                  <p className="mt-0.5 line-clamp-1 text-xs text-[#78716C] dark:text-[#A89F95]">{cat.sub}</p>
                 </div>
               </Link>
             ) : (
@@ -331,9 +482,9 @@ function Home() {
                 to="/menu"
                 data-stagger-card=""
                 style={{ animationDelay: `${idx * 50}ms` }}
-                className="group overflow-hidden rounded-2xl border border-[#E7E2DA] bg-white shadow-xs transition hover:-translate-y-0.5 hover:border-[#B45309]/50 hover:shadow-md"
+                className="group overflow-hidden rounded-2xl border border-[#E7E2DA] bg-white shadow-xs transition hover:-translate-y-0.5 hover:border-[#B45309]/50 hover:shadow-md dark:border-[#2E2723] dark:bg-[#1E1916]"
               >
-                <div className="aspect-[4/3] overflow-hidden bg-[#F4EFE8]">
+                <div className="aspect-[4/3] overflow-hidden bg-[#F4EFE8] dark:bg-[#26201C]">
                   <img
                     src={cat.image}
                     alt={cat.title}
@@ -342,10 +493,10 @@ function Home() {
                   />
                 </div>
                 <div className="p-4">
-                  <h3 className="font-display text-base font-bold text-[#1C1917] group-hover:text-[#9A3412]">
+                  <h3 className="font-display text-base font-bold text-[#1C1917] group-hover:text-[#9A3412] dark:text-[#FAF8F5]">
                     {cat.title}
                   </h3>
-                  <p className="mt-0.5 text-xs text-[#78716C]">{cat.sub}</p>
+                  <p className="mt-0.5 line-clamp-1 text-xs text-[#78716C] dark:text-[#A89F95]">{cat.sub}</p>
                 </div>
               </Link>
             ),
@@ -355,16 +506,16 @@ function Home() {
 
       {/* 4. DAILY FRESH BAKES & SIGNATURE PATISSERIE GRID */}
       <section className="mx-auto max-w-7xl px-4 py-12 md:px-8 md:py-16">
-        <Reveal className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E7E2DA] pb-5">
+        <Reveal className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E7E2DA] pb-5 dark:border-[#2E2723]">
           <div>
-            <p className="eyebrow text-[#B45309]">Fresh From Our Ovens</p>
-            <h2 className="mt-1.5 font-display text-3xl font-bold text-[#1C1917] sm:text-4xl">
+            <p className="eyebrow text-[#B45309]">Freshly Made, Delivered with Care</p>
+            <h2 className="mt-1.5 font-display text-3xl font-bold text-[#1C1917] dark:text-[#FAF8F5] sm:text-4xl">
               Daily Fresh Bakes &amp; Patisserie
             </h2>
           </div>
           <Link
             to="/menu"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E2DA] bg-white px-5 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#9A3412] hover:text-[#9A3412]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E2DA] bg-white px-5 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#9A3412] hover:text-[#9A3412] dark:border-[#2E2723] dark:bg-[#1E1916] dark:text-[#FAF8F5]"
           >
             Browse full menu <ArrowRight className="size-3.5" />
           </Link>
@@ -373,7 +524,10 @@ function Home() {
         {productsLoading ? (
           <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="overflow-hidden rounded-2xl border border-[#E7E2DA] bg-white p-4">
+              <div
+                key={i}
+                className="overflow-hidden rounded-2xl border border-[#E7E2DA] bg-white p-4 dark:border-[#2E2723] dark:bg-[#1E1916]"
+              >
                 <div className="aspect-[4/3] rounded-xl animate-shimmer" />
                 <div className="mt-4 h-4 w-24 rounded animate-shimmer" />
                 <div className="mt-2 h-6 w-3/4 rounded animate-shimmer" />
@@ -388,32 +542,36 @@ function Home() {
             ))}
           </div>
         ) : (
-          <div className="mt-8 rounded-2xl border border-[#E7E2DA] bg-white p-10 text-center text-sm text-[#78716C]">
+          <div className="mt-8 rounded-2xl border border-[#E7E2DA] bg-white p-10 text-center text-sm text-[#78716C] dark:border-[#2E2723] dark:bg-[#1E1916] dark:text-[#A89F95]">
             Fresh catalogue items are being refreshed from the bakery counter. Visit{" "}
             <Link to="/menu" className="font-semibold text-[#9A3412] underline">
               Our Menu
             </Link>{" "}
-            or ask Chef Eric&apos;s Pastry Concierge below.
+            or ask Winnie – Your Sales Assistant in the bottom-right corner.
           </div>
         )}
       </section>
 
-      {/* 5. BESPOKE 48H CAKES, CHEF ERIC'S JOURNAL/RECIPES & ATELIER SPLIT SHOWCASE */}
+      {/* 5. CUSTOM CAKES, CHEF ERIC'S JOURNAL/RECIPES & 24/7 PICKUP EXPERIENCE */}
       <section className="mx-auto max-w-7xl px-4 py-12 md:px-8 md:py-20">
         <div className="grid gap-8 lg:grid-cols-12">
-          {/* Bespoke 48h Cake Commission Showcase */}
-          <div className="relative overflow-hidden rounded-3xl border border-[#E7E2DA] bg-white shadow-xs lg:col-span-7">
+          <div className="relative overflow-hidden rounded-3xl border border-[#E7E2DA] bg-white shadow-xs dark:border-[#2E2723] dark:bg-[#1E1916] lg:col-span-7">
             <div className="grid h-full md:grid-cols-2">
               <div className="flex flex-col justify-between p-7 md:p-9">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] px-3 py-1 text-[0.68rem] font-semibold text-[#9A3412]">
-                    <Cake className="size-3.5" /> 48h Bespoke Cakes
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] px-3 py-1 text-[0.68rem] font-semibold text-[#9A3412] dark:bg-[#9A3412]/20 dark:text-[#FDBA74]">
+                    <Cake className="size-3.5" /> Order Your Favourite Cakes with Ease
                   </span>
-                  <h2 className="mt-4 font-display text-3xl font-bold leading-tight text-[#1C1917]">
+                  <h2 className="mt-4 font-display text-3xl font-bold leading-tight text-[#1C1917] dark:text-[#FAF8F5]">
                     Sculpted celebration &amp; wedding tiers.
                   </h2>
-                  <p className="mt-3 text-sm leading-relaxed text-[#78716C]">
-                    Choose your tiers, sponge pairing, ganache filling, inscription plaque, and Kigali atelier pickup or temperature-controlled courier delivery.
+                  <p className="mt-3 text-sm leading-relaxed text-[#78716C] dark:text-[#C5BCB3]">
+                    Choose your tiers, sponge pairing, ganache filling, inscription plaque, and pickup at{" "}
+                    {doc.business.address || PICKUP_ADDRESS} ({doc.business.pickupLandmark || PICKUP_LANDMARK}) or
+                    temperature-controlled courier delivery.
+                  </p>
+                  <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309]">
+                    <Clock className="size-3.5" /> {t("brand.availability247")}
                   </p>
                 </div>
                 <div className="mt-6 flex flex-wrap gap-3">
@@ -421,17 +579,22 @@ function Home() {
                     to="/custom-cake"
                     className="inline-flex items-center gap-2 rounded-full bg-[#9A3412] px-6 py-3 text-xs font-semibold text-white transition hover:bg-[#7C2D12] active:scale-[0.98]"
                   >
-                    Commission a Cake <ArrowRight className="size-3.5" />
+                    Request Custom Cake <ArrowRight className="size-3.5" />
                   </Link>
-                  <Link
-                    to="/contact"
-                    className="inline-flex items-center gap-2 rounded-full border border-[#E7E2DA] px-5 py-3 text-xs font-semibold text-[#1C1917] transition hover:border-[#9A3412]"
+                  <a
+                    href={buildWhatsAppOrderUrl(
+                      `Hello ${doc.business.brandName}! I would like to discuss a custom celebration cake.`,
+                      doc.business.whatsappPhone,
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 rounded-full bg-[#25D366] px-5 py-3 text-xs font-semibold text-white transition hover:opacity-95"
                   >
-                    Book Café Table
-                  </Link>
+                    <MessageCircle className="size-3.5" /> {t("nav.whatsappOrder")}
+                  </a>
                 </div>
               </div>
-              <div className="relative min-h-[260px] overflow-hidden bg-[#F4EFE8]">
+              <div className="relative min-h-[260px] overflow-hidden bg-[#F4EFE8] dark:bg-[#26201C]">
                 <img
                   src={bakeryPhotos.subWeddingCake.src}
                   alt={bakeryPhotos.subWeddingCake.caption}
@@ -442,18 +605,17 @@ function Home() {
             </div>
           </div>
 
-          {/* Chef Eric's Journal & Master Recipe Book */}
-          <div className="flex flex-col justify-between rounded-3xl border border-[#E7E2DA] bg-white p-7 shadow-xs lg:col-span-5 md:p-9">
+          <div className="flex flex-col justify-between rounded-3xl border border-[#E7E2DA] bg-white p-7 shadow-xs dark:border-[#2E2723] dark:bg-[#1E1916] lg:col-span-5 md:p-9">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] px-3 py-1 text-[0.68rem] font-semibold text-[#B45309]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] px-3 py-1 text-[0.68rem] font-semibold text-[#B45309] dark:bg-[#9A3412]/20 dark:text-[#FDBA74]">
                   <Sparkles className="size-3.5" /> Chef Eric&apos;s Atelier
                 </span>
-                <Link to="/recipes" className="text-xs font-semibold text-[#9A3412] hover:underline">
+                <Link to="/recipes" className="text-xs font-semibold text-[#9A3412] hover:underline dark:text-[#F59E0B]">
                   44 Recipes →
                 </Link>
               </div>
-              <h2 className="mt-4 font-display text-2xl font-bold text-[#1C1917]">
+              <h2 className="mt-4 font-display text-2xl font-bold text-[#1C1917] dark:text-[#FAF8F5]">
                 From the Master Book &amp; Journal
               </h2>
               <div className="mt-5 space-y-4">
@@ -464,7 +626,7 @@ function Home() {
                       key={post.id}
                       to="/blog/$slug"
                       params={{ slug: post.slug }}
-                      className="group flex items-center gap-3.5 rounded-2xl border border-[#E7E2DA] bg-[#FAF8F5] p-3 transition hover:border-[#B45309]/50 hover:bg-[#FFF7ED]"
+                      className="group flex items-center gap-3.5 rounded-2xl border border-[#E7E2DA] bg-[#FAF8F5] p-3 transition hover:border-[#B45309]/50 hover:bg-[#FFF7ED] dark:border-[#2E2723] dark:bg-[#14110F] dark:hover:bg-[#261E19]"
                     >
                       {thumb && (
                         <img
@@ -478,10 +640,10 @@ function Home() {
                         <span className="text-[0.62rem] font-semibold uppercase tracking-wider text-[#B45309]">
                           {post.category}
                         </span>
-                        <h3 className="truncate font-display text-sm font-bold text-[#1C1917] group-hover:text-[#9A3412]">
+                        <h3 className="truncate font-display text-sm font-bold text-[#1C1917] group-hover:text-[#9A3412] dark:text-[#FAF8F5]">
                           {post.title}
                         </h3>
-                        <p className="mt-0.5 truncate text-xs text-[#78716C]">{post.excerpt}</p>
+                        <p className="mt-0.5 truncate text-xs text-[#78716C] dark:text-[#A89F95]">{post.excerpt}</p>
                       </div>
                     </Link>
                   );
@@ -489,14 +651,14 @@ function Home() {
               </div>
             </div>
 
-            <div className="mt-6 flex items-center justify-between border-t border-[#E7E2DA] pt-4 text-xs">
+            <div className="mt-6 flex items-center justify-between border-t border-[#E7E2DA] pt-4 text-xs dark:border-[#2E2723]">
               <Link
                 to="/master-book"
-                className="inline-flex items-center gap-1.5 font-semibold text-[#1C1917] hover:text-[#9A3412]"
+                className="inline-flex items-center gap-1.5 font-semibold text-[#1C1917] hover:text-[#9A3412] dark:text-[#FAF8F5]"
               >
                 <BookOpen className="size-4 text-[#9A3412]" /> Explore Master Book
               </Link>
-              <Link to="/blog" className="font-semibold text-[#9A3412] hover:underline">
+              <Link to="/blog" className="font-semibold text-[#9A3412] hover:underline dark:text-[#F59E0B]">
                 Read Journal →
               </Link>
             </div>
