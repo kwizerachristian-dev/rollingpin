@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { recordSystemCheckpoint } from "@/lib/rollback.functions";
 import type { AuditLogEntry, SiteCheckpoint, SiteDocument } from "@/lib/site-config";
 
 function resolvePublicEnv() {
@@ -250,6 +251,22 @@ export const saveAdminSiteConfig = createServerFn({ method: "POST" })
           previous_state: data.checkpoint.previousState as Json,
           next_state: data.checkpoint.nextState as Json,
         } as never);
+
+        await recordSystemCheckpoint(context.supabase, {
+          actorId: context.userId,
+          actorEmail: data.checkpoint.actorName,
+          actorType: data.checkpoint.actorType,
+          module:
+            data.checkpoint.targetPage === "all" && data.checkpoint.description.toLowerCase().includes("staff")
+              ? "settings"
+              : "site_cms",
+          action: data.checkpoint.description.toLowerCase().includes("publish") ? "publish" : "update",
+          targetTable: "site_documents",
+          targetId: data.checkpoint.targetPage,
+          summary: data.checkpoint.description,
+          previousData: data.checkpoint.previousState,
+          nextData: data.checkpoint.nextState,
+        });
       }
 
       // Also keep normalized blog_posts & promotions tables in sync when present
@@ -347,6 +364,7 @@ const HEALTH_TABLES = [
   "deliveries",
   "ai_audit_logs",
   "ai_provider_configs",
+  "system_change_history",
 ] as const;
 
 export const checkSupabaseHealth = createServerFn({ method: "GET" })

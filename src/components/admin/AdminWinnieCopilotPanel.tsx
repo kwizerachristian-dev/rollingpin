@@ -2,16 +2,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   CheckCircle2,
+  ImagePlus,
   MessageSquarePlus,
   Send,
   ShieldCheck,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import winnieLogo from "@/assets/winnie-logo.jpg";
 import { useSiteConfig } from "@/hooks/use-site-config";
+import { supabase } from "@/integrations/supabase/client";
 import {
   deleteCopilotThread,
   listCopilotThreads,
@@ -21,7 +24,8 @@ import {
   type CopilotThreadMessage,
   type CopilotThreadRecord,
 } from "@/lib/ai.functions";
-import type { PageKey } from "@/lib/site-config";
+import { saveAdminMediaAsset } from "@/lib/commerce.functions";
+import type { PageKey, SiteDocument } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 
 const LOCAL_THREADS_KEY = "rolling-pin-admin-copilot-threads-v1";
@@ -57,11 +61,13 @@ export function AdminWinnieCopilotPanel({
   onDataMutated?: () => Promise<void>;
 }) {
   const queryClient = useQueryClient();
-  const { mutate: mutateSite } = useSiteConfig(true);
+  const { mutate: mutateSite, syncFromServer } = useSiteConfig(true);
   const copilotChatFn = useServerFn(winnieAdminCopilotChat);
   const listThreadsFn = useServerFn(listCopilotThreads);
   const saveThreadFn = useServerFn(saveCopilotThread);
   const deleteThreadFn = useServerFn(deleteCopilotThread);
+  const [attachedImages, setAttachedImages] = useState<Array<{ name: string; url: string }>>([]);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
 
   const threadsQuery = useQuery({
     queryKey: ["admin-copilot-threads"],
@@ -186,14 +192,67 @@ export function AdminWinnieCopilotPanel({
     }
   }
 
+  async function handleAttachFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error("Please select an image smaller than 4 MB.");
+      return;
+    }
+    setUploadingAttachment(true);
+    try {
+      let publicUrl = "";
+      if (supabase) {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+        const path = `uploads/${Date.now()}-${safeName}`;
+        const { error: uploadErr } = await supabase.storage
+          .from("bakery-media")
+          .upload(path, file, { cacheControl: "3600", upsert: true });
+        if (!uploadErr) {
+          const { data } = supabase.storage.from("bakery-media").getPublicUrl(path);
+          if (data?.publicUrl) publicUrl = data.publicUrl;
+        }
+      }
+      if (!publicUrl) {
+        publicUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Could not read selected file."));
+          reader.readAsDataURL(file);
+        });
+      }
+      await saveAdminMediaAsset({
+        data: {
+          name: file.name,
+          url: publicUrl,
+          caption: file.name.replace(/\.[^.]+$/, ""),
+          alt: file.name.replace(/\.[^.]+$/, ""),
+          source: "copilot-upload",
+        },
+      }).catch(() => {});
+      setAttachedImages((prev) => [...prev, { name: file.name, url: publicUrl }]);
+      toast.success(`Uploaded "${file.name}" to Storage & Media Library — tell Winnie which page/product should use it.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Image upload failed.");
+    } finally {
+      setUploadingAttachment(false);
+      e.target.value = "";
+    }
+  }
+
   async function sendInstruction(rawText?: string) {
     const text = (rawText ?? input).trim();
     if (!text || thinking) return;
 
+    const currentAttachments = attachedImages;
+    const displayText = currentAttachments.length
+      ? `${text}\n[Attached: ${currentAttachments.map((a) => a.name).join(", ")}]`
+      : text;
+
     const userMsg: CopilotThreadMessage = {
       id: `u-${Date.now()}`,
       role: "user",
-      text,
+      text: displayText,
       timestamp: nowTime(),
     };
     const nextTitle =
@@ -208,7 +267,10 @@ export function AdminWinnieCopilotPanel({
       updated_at: new Date().toISOString(),
     };
     setThreads((prev) => prev.map((t) => (t.id === activeThread.id ? updatedWithUser : t)));
-    if (!rawText) setInput("");
+    if (!rawText) {
+      setInput("");
+      setAttachedImages([]);
+    }
 
     setThinking(true);
     try {
@@ -217,10 +279,12 @@ export function AdminWinnieCopilotPanel({
         text: m.text,
       }));
       const res = await copilotChatFn({
-        data: { message: text, history: historyPayload },
+        data: { message: text, history: historyPayload, attachedImages: currentAttachments },
       });
 
-      if (res.siteMutations.length > 0) {
+      if (res.updatedSiteDocument && typeof res.updatedSiteDocument === "object") {
+        syncFromServer(res.updatedSiteDocument as Partial<SiteDocument>);
+      } else if (res.siteMutations.length > 0) {
         applySiteMutations(res.siteMutations);
       }
       if (res.executedOps.length > 0) {
@@ -228,6 +292,8 @@ export function AdminWinnieCopilotPanel({
         await queryClient.invalidateQueries({ queryKey: ["shop-products"] });
         await queryClient.invalidateQueries({ queryKey: ["public-categories"] });
         await queryClient.invalidateQueries({ queryKey: ["public-campaigns"] });
+        await queryClient.invalidateQueries({ queryKey: ["bakery-storage-files"] });
+        await queryClient.invalidateQueries({ queryKey: ["system-change-history"] });
         await onDataMutated?.();
         toast.success(`Winnie Copilot executed ${res.executedOps.length} operation(s).`);
       }
@@ -409,10 +475,11 @@ export function AdminWinnieCopilotPanel({
         {/* Quick Admin Prompt Chips */}
         <div className="flex gap-1.5 overflow-x-auto border-t border-[#E7E2DA] bg-white px-4 py-2.5 no-scrollbar dark:border-[#2E2723] dark:bg-[#1E1916]">
           {[
+            "Show all images on the About page and Media Library",
             "Summarize live orders, revenue, and low-stock products",
             "Set the stock of Croissant to 40",
             "Create a 10% weekend promotion code WEEKEND10",
-            "Update homepage hero heading to Freshly Baked Daily in Gikondo",
+            "Update About page hero heading to Freshly Baked Daily in Gikondo",
           ].map((prompt) => (
             <button
               key={prompt}
@@ -425,24 +492,59 @@ export function AdminWinnieCopilotPanel({
           ))}
         </div>
 
+        {/* Attached Image Preview Bar */}
+        {attachedImages.length > 0 && (
+          <div className="flex flex-wrap gap-2 border-t border-[#E7E2DA] bg-[#FAF8F5] px-4 py-2 dark:border-[#2E2723] dark:bg-[#14110F]">
+            {attachedImages.map((img) => (
+              <div
+                key={img.url}
+                className="inline-flex items-center gap-2 rounded-full border border-[#E7E2DA] bg-white px-2.5 py-1 text-[0.68rem] dark:border-[#2E2723] dark:bg-[#1E1916]"
+              >
+                <img src={img.url} alt={img.name} className="size-5 rounded-full object-cover" />
+                <span className="max-w-[140px] truncate font-medium">{img.name}</span>
+                <button
+                  type="button"
+                  onClick={() => setAttachedImages((prev) => prev.filter((x) => x.url !== img.url))}
+                  className="text-[#78716C] hover:text-red-600"
+                >
+                  <X className="size-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Composer */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void sendInstruction();
           }}
-          className="flex items-center gap-2.5 border-t border-[#E7E2DA] bg-white p-3.5 dark:border-[#2E2723] dark:bg-[#1E1916]"
+          className="flex items-center gap-2 border-t border-[#E7E2DA] bg-white p-3.5 dark:border-[#2E2723] dark:bg-[#1E1916]"
         >
+          <label
+            title="Upload an image to Storage & attach to your instruction"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2.5 text-xs font-semibold text-[#1C1917] transition hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
+          >
+            <ImagePlus className="size-4 text-[#9A3412]" />
+            <span className="hidden sm:inline">{uploadingAttachment ? "Uploading…" : "Image"}</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => void handleAttachFile(e)}
+            />
+          </label>
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Instruct Winnie Copilot (e.g., 'Add product Cinnamon Roll 1500 in Croissants' or 'Set Brown bread loaf price to 1500')…"
+            placeholder="Instruct Winnie Copilot (e.g., 'Replace the About page hero image with this' or 'Delete image ... from media')…"
             className="flex-1 rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-4 py-2.5 text-xs text-[#1C1917] outline-none focus:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
           />
           <button
             type="submit"
-            disabled={thinking}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#9A3412] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#7C2D12]"
+            disabled={thinking || uploadingAttachment}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#9A3412] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#7C2D12] disabled:opacity-50"
           >
             <Send className="size-3.5" /> Run
           </button>

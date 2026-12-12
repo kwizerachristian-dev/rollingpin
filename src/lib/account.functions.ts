@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
+import { recordSystemCheckpoint } from "@/lib/rollback.functions";
 
 type SupabaseAuthContext = {
   supabase: import("@supabase/supabase-js").SupabaseClient<Database>;
@@ -253,6 +254,11 @@ export const getAdminOverview = createServerFn({ method: "GET" })
     };
   });
 
+async function getActorEmail(context: SupabaseAuthContext): Promise<string> {
+  const res = await context.supabase.auth.getUser();
+  return res.data.user?.email || "administrator";
+}
+
 export const updateAdminOrderStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
@@ -263,11 +269,30 @@ export const updateAdminOrderStatus = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const { error } = await context.supabase
+    const actorEmail = await getActorEmail(context);
+    const { data: prev } = await context.supabase
+      .from("orders")
+      .select("*")
+      .eq("id", data.orderId)
+      .maybeSingle();
+    const { data: updated, error } = await context.supabase
       .from("orders")
       .update({ status: data.status })
-      .eq("id", data.orderId);
+      .eq("id", data.orderId)
+      .select("*")
+      .maybeSingle();
     if (error) throw new Error("Order status could not be updated.");
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "orders",
+      action: "update",
+      targetTable: "orders",
+      targetId: data.orderId,
+      summary: `Set order ${data.orderId.slice(0, 8).toUpperCase()} status to "${data.status}"`,
+      previousData: prev,
+      nextData: updated,
+    });
     return { ok: true as const };
   });
 
@@ -281,11 +306,30 @@ export const updateAdminEnquiryStatus = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const { error } = await context.supabase
+    const actorEmail = await getActorEmail(context);
+    const { data: prev } = await context.supabase
+      .from("contact_enquiries")
+      .select("*")
+      .eq("id", data.enquiryId)
+      .maybeSingle();
+    const { data: updated, error } = await context.supabase
       .from("contact_enquiries")
       .update({ status: data.status })
-      .eq("id", data.enquiryId);
+      .eq("id", data.enquiryId)
+      .select("*")
+      .maybeSingle();
     if (error) throw new Error("Enquiry status could not be updated.");
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "enquiries",
+      action: "update",
+      targetTable: "contact_enquiries",
+      targetId: data.enquiryId,
+      summary: `Marked enquiry "${(prev as { subject?: string } | null)?.subject || data.enquiryId.slice(0, 8)}" as ${data.status}`,
+      previousData: prev,
+      nextData: updated,
+    });
     return { ok: true as const };
   });
 
@@ -309,8 +353,14 @@ export const upsertAdminProduct = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const actorEmail = await getActorEmail(context);
     if (data.id) {
-      const { error } = await context.supabase
+      const { data: prev } = await context.supabase
+        .from("products")
+        .select("*")
+        .eq("id", data.id)
+        .maybeSingle();
+      const { data: updated, error } = await context.supabase
         .from("products")
         .update({
           slug: data.slug,
@@ -325,8 +375,21 @@ export const upsertAdminProduct = createServerFn({ method: "POST" })
           featured: data.featured,
           sort_order: data.sort_order,
         } as never)
-        .eq("id", data.id);
+        .eq("id", data.id)
+        .select("*")
+        .maybeSingle();
       if (error) throw new Error("Product could not be updated.");
+      await recordSystemCheckpoint(context.supabase, {
+        actorId: context.userId,
+        actorEmail,
+        module: "products",
+        action: "update",
+        targetTable: "products",
+        targetId: data.id,
+        summary: `Updated product "${data.name}" (${data.price_rwf} RWF, stock ${data.stock_quantity})`,
+        previousData: prev,
+        nextData: updated,
+      });
       return { ok: true as const };
     }
     const { data: inserted, error } = await context.supabase
@@ -344,10 +407,22 @@ export const upsertAdminProduct = createServerFn({ method: "POST" })
         featured: data.featured,
         sort_order: data.sort_order,
       } as never)
-      .select("id")
+      .select("*")
       .single();
     if (error) throw new Error("Product could not be created.");
-    return { ok: true as const, id: (inserted as { id?: string } | null)?.id };
+    const newId = (inserted as { id?: string } | null)?.id;
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "products",
+      action: "create",
+      targetTable: "products",
+      targetId: newId,
+      summary: `Created product "${data.name}" (${data.price_rwf} RWF)`,
+      previousData: null,
+      nextData: inserted,
+    });
+    return { ok: true as const, id: newId };
   });
 
 export const deleteAdminProduct = createServerFn({ method: "POST" })
@@ -355,8 +430,25 @@ export const deleteAdminProduct = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const actorEmail = await getActorEmail(context);
+    const { data: prev } = await context.supabase
+      .from("products")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await context.supabase.from("products").delete().eq("id", data.id);
     if (error) throw new Error("Product could not be deleted (it may be referenced by an existing order).");
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "products",
+      action: "delete",
+      targetTable: "products",
+      targetId: data.id,
+      summary: `Deleted product "${(prev as { name?: string } | null)?.name || data.id}"`,
+      previousData: prev,
+      nextData: null,
+    });
     return { ok: true as const };
   });
 
@@ -376,8 +468,14 @@ export const upsertAdminMenuItem = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const actorEmail = await getActorEmail(context);
     if (data.id) {
-      const { error } = await context.supabase
+      const { data: prev } = await context.supabase
+        .from("menu_items")
+        .select("*")
+        .eq("id", data.id)
+        .maybeSingle();
+      const { data: updated, error } = await context.supabase
         .from("menu_items")
         .update({
           slug: data.slug,
@@ -388,20 +486,48 @@ export const upsertAdminMenuItem = createServerFn({ method: "POST" })
           available: data.available,
           sort_order: data.sort_order,
         })
-        .eq("id", data.id);
+        .eq("id", data.id)
+        .select("*")
+        .maybeSingle();
       if (error) throw new Error("Menu item could not be updated.");
+      await recordSystemCheckpoint(context.supabase, {
+        actorId: context.userId,
+        actorEmail,
+        module: "menu_items",
+        action: "update",
+        targetTable: "menu_items",
+        targetId: data.id,
+        summary: `Updated menu dish "${data.name}"`,
+        previousData: prev,
+        nextData: updated,
+      });
       return { ok: true as const };
     }
-    const { error } = await context.supabase.from("menu_items").insert({
-      slug: data.slug,
-      name: data.name,
-      description: data.description,
-      category: data.category,
-      price_rwf: data.price_rwf,
-      available: data.available,
-      sort_order: data.sort_order,
-    });
+    const { data: inserted, error } = await context.supabase
+      .from("menu_items")
+      .insert({
+        slug: data.slug,
+        name: data.name,
+        description: data.description,
+        category: data.category,
+        price_rwf: data.price_rwf,
+        available: data.available,
+        sort_order: data.sort_order,
+      })
+      .select("*")
+      .single();
     if (error) throw new Error("Menu item could not be created.");
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "menu_items",
+      action: "create",
+      targetTable: "menu_items",
+      targetId: (inserted as { id?: string } | null)?.id ?? null,
+      summary: `Created menu dish "${data.name}"`,
+      previousData: null,
+      nextData: inserted,
+    });
     return { ok: true as const };
   });
 
@@ -410,7 +536,24 @@ export const deleteAdminMenuItem = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const actorEmail = await getActorEmail(context);
+    const { data: prev } = await context.supabase
+      .from("menu_items")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await context.supabase.from("menu_items").delete().eq("id", data.id);
     if (error) throw new Error("Menu item could not be deleted.");
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "menu_items",
+      action: "delete",
+      targetTable: "menu_items",
+      targetId: data.id,
+      summary: `Deleted menu dish "${(prev as { name?: string } | null)?.name || data.id}"`,
+      previousData: prev,
+      nextData: null,
+    });
     return { ok: true as const };
   });

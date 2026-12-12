@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
+import { recordSystemCheckpoint } from "@/lib/rollback.functions";
 
 export interface CategoryRecord {
   id: string;
@@ -199,11 +200,63 @@ const categorySchema = z.object({
   sort_order: z.number().int().default(0),
 });
 
+async function getActorEmail(context: SupabaseAuthContext): Promise<string> {
+  const res = await context.supabase.auth.getUser();
+  return res.data.user?.email || "administrator";
+}
+
+export function extractBakeryStoragePath(url?: string | null): string | null {
+  if (!url) return null;
+  const marker = "/storage/v1/object/public/bakery-media/";
+  const idx = url.indexOf(marker);
+  if (idx === -1) return null;
+  return decodeURIComponent(url.slice(idx + marker.length).split("?")[0] || "");
+}
+
+export interface StorageMediaFile {
+  name: string;
+  storagePath: string;
+  publicUrl: string;
+  createdAt: string;
+}
+
+export const listBakeryStorageFiles = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<StorageMediaFile[]> => {
+    await assertAdmin(context);
+    const results: StorageMediaFile[] = [];
+    for (const folder of ["uploads", ""]) {
+      try {
+        const { data } = await context.supabase.storage
+          .from("bakery-media")
+          .list(folder, { limit: 150, sortBy: { column: "created_at", order: "desc" } });
+        if (!Array.isArray(data)) continue;
+        for (const item of data) {
+          if (!item.name || item.id === null) continue; // skip folder placeholders
+          const storagePath = folder ? `${folder}/${item.name}` : item.name;
+          const { data: pub } = context.supabase.storage.from("bakery-media").getPublicUrl(storagePath);
+          if (pub?.publicUrl) {
+            results.push({
+              name: item.name,
+              storagePath,
+              publicUrl: pub.publicUrl,
+              createdAt: String(item.created_at ?? new Date().toISOString()),
+            });
+          }
+        }
+      } catch {
+        // Bucket folder empty or unavailable
+      }
+    }
+    return results;
+  });
+
 export const upsertAdminCategory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(categorySchema)
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const actorEmail = await getActorEmail(context);
     const payload = {
       slug: data.slug,
       name: data.name,
@@ -216,20 +269,50 @@ export const upsertAdminCategory = createServerFn({ method: "POST" })
       updated_at: new Date().toISOString(),
     };
     if (data.id) {
-      const { error } = await context.supabase
+      const { data: prev } = await context.supabase
+        .from("categories" as never)
+        .select("*")
+        .eq("id", data.id)
+        .maybeSingle();
+      const { data: updated, error } = await context.supabase
         .from("categories" as never)
         .update(payload as never)
-        .eq("id", data.id);
+        .eq("id", data.id)
+        .select("*")
+        .maybeSingle();
       if (error) throw new Error(error.message || "Could not update category.");
+      await recordSystemCheckpoint(context.supabase, {
+        actorId: context.userId,
+        actorEmail,
+        module: "categories",
+        action: "update",
+        targetTable: "categories",
+        targetId: data.id,
+        summary: `Updated category "${data.name}"`,
+        previousData: prev,
+        nextData: updated,
+      });
       return { ok: true as const };
     }
     const { data: inserted, error } = await context.supabase
       .from("categories" as never)
       .insert(payload as never)
-      .select("id")
+      .select("*")
       .single();
     if (error) throw new Error(error.message || "Could not create category.");
-    return { ok: true as const, id: (inserted as { id?: string } | null)?.id };
+    const newId = (inserted as { id?: string } | null)?.id;
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "categories",
+      action: "create",
+      targetTable: "categories",
+      targetId: newId,
+      summary: `Created category "${data.name}"`,
+      previousData: null,
+      nextData: inserted,
+    });
+    return { ok: true as const, id: newId };
   });
 
 export const deleteAdminCategory = createServerFn({ method: "POST" })
@@ -237,8 +320,25 @@ export const deleteAdminCategory = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const actorEmail = await getActorEmail(context);
+    const { data: prev } = await context.supabase
+      .from("categories" as never)
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await context.supabase.from("categories" as never).delete().eq("id", data.id);
     if (error) throw new Error(error.message || "Could not delete category.");
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "categories",
+      action: "delete",
+      targetTable: "categories",
+      targetId: data.id,
+      summary: `Deleted category "${(prev as { name?: string } | null)?.name || data.id}"`,
+      previousData: prev,
+      nextData: null,
+    });
     return { ok: true as const };
   });
 
@@ -262,6 +362,7 @@ export const upsertAdminBanner = createServerFn({ method: "POST" })
   .validator(bannerSchema)
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const actorEmail = await getActorEmail(context);
     const payload = {
       title: data.title,
       subtitle: data.subtitle,
@@ -276,15 +377,49 @@ export const upsertAdminBanner = createServerFn({ method: "POST" })
       sort_order: data.sort_order,
     };
     if (data.id) {
-      const { error } = await context.supabase
+      const { data: prev } = await context.supabase
+        .from("banners" as never)
+        .select("*")
+        .eq("id", data.id)
+        .maybeSingle();
+      const { data: updated, error } = await context.supabase
         .from("banners" as never)
         .update(payload as never)
-        .eq("id", data.id);
+        .eq("id", data.id)
+        .select("*")
+        .maybeSingle();
       if (error) throw new Error(error.message || "Could not update banner.");
+      await recordSystemCheckpoint(context.supabase, {
+        actorId: context.userId,
+        actorEmail,
+        module: "banners",
+        action: "update",
+        targetTable: "banners",
+        targetId: data.id,
+        summary: `Updated banner "${data.title}"`,
+        previousData: prev,
+        nextData: updated,
+      });
       return { ok: true as const };
     }
-    const { error } = await context.supabase.from("banners" as never).insert(payload as never);
+    const { data: inserted, error } = await context.supabase
+      .from("banners" as never)
+      .insert(payload as never)
+      .select("*")
+      .single();
     if (error) throw new Error(error.message || "Could not create banner.");
+    const newId = (inserted as { id?: string } | null)?.id ?? null;
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "banners",
+      action: "create",
+      targetTable: "banners",
+      targetId: newId,
+      summary: `Created banner "${data.title}"`,
+      previousData: null,
+      nextData: inserted,
+    });
     return { ok: true as const };
   });
 
@@ -293,8 +428,25 @@ export const deleteAdminBanner = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const actorEmail = await getActorEmail(context);
+    const { data: prev } = await context.supabase
+      .from("banners" as never)
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await context.supabase.from("banners" as never).delete().eq("id", data.id);
     if (error) throw new Error(error.message || "Could not delete banner.");
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "banners",
+      action: "delete",
+      targetTable: "banners",
+      targetId: data.id,
+      summary: `Deleted banner "${(prev as { title?: string } | null)?.title || data.id}"`,
+      previousData: prev,
+      nextData: null,
+    });
     return { ok: true as const };
   });
 
@@ -322,6 +474,7 @@ export const upsertAdminPromotion = createServerFn({ method: "POST" })
   .validator(promotionSchema)
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const actorEmail = await getActorEmail(context);
     const payload = {
       slug: data.slug,
       title: data.title,
@@ -340,17 +493,53 @@ export const upsertAdminPromotion = createServerFn({ method: "POST" })
       ends_at: data.ends_at || null,
     };
     if (data.id) {
-      const { error } = await context.supabase
+      const { data: prev } = await context.supabase
+        .from("promotions" as never)
+        .select("*")
+        .eq("id", data.id)
+        .maybeSingle();
+      const { data: updated, error } = await context.supabase
         .from("promotions" as never)
         .update(payload as never)
-        .eq("id", data.id);
+        .eq("id", data.id)
+        .select("*")
+        .maybeSingle();
       if (error) throw new Error(error.message || "Could not update promotion.");
+      await recordSystemCheckpoint(context.supabase, {
+        actorId: context.userId,
+        actorEmail,
+        module: "promotions",
+        action: "update",
+        targetTable: "promotions",
+        targetId: data.id,
+        summary: `Updated promotion "${data.title}"`,
+        previousData: prev,
+        nextData: updated,
+      });
       return { ok: true as const };
     }
-    const { error } = await context.supabase
+    const { data: prevBySlug } = await context.supabase
       .from("promotions" as never)
-      .upsert(payload as never, { onConflict: "slug" });
+      .select("*")
+      .eq("slug", data.slug)
+      .maybeSingle();
+    const { data: upserted, error } = await context.supabase
+      .from("promotions" as never)
+      .upsert(payload as never, { onConflict: "slug" })
+      .select("*")
+      .maybeSingle();
     if (error) throw new Error(error.message || "Could not create promotion.");
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "promotions",
+      action: prevBySlug ? "update" : "create",
+      targetTable: "promotions",
+      targetId: ((upserted ?? prevBySlug) as { id?: string } | null)?.id ?? null,
+      summary: `${prevBySlug ? "Updated" : "Created"} promotion "${data.title}"`,
+      previousData: prevBySlug ?? null,
+      nextData: upserted,
+    });
     return { ok: true as const };
   });
 
@@ -359,8 +548,25 @@ export const deleteAdminPromotion = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const actorEmail = await getActorEmail(context);
+    const { data: prev } = await context.supabase
+      .from("promotions" as never)
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await context.supabase.from("promotions" as never).delete().eq("id", data.id);
     if (error) throw new Error(error.message || "Could not delete promotion.");
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "promotions",
+      action: "delete",
+      targetTable: "promotions",
+      targetId: data.id,
+      summary: `Deleted promotion "${(prev as { title?: string } | null)?.title || data.id}"`,
+      previousData: prev,
+      nextData: null,
+    });
     return { ok: true as const };
   });
 
@@ -377,23 +583,82 @@ export const saveAdminMediaAsset = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const actorEmail = await getActorEmail(context);
     const { data: inserted, error } = await context.supabase
       .from("media_assets" as never)
       .insert(data as never)
       .select("id, name, url, caption, alt, source, created_at")
       .single();
     if (error) throw new Error(error.message || "Could not save media asset.");
-    return inserted as MediaAssetRecord;
+    const rec = inserted as MediaAssetRecord;
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "media_assets",
+      action: "create",
+      targetTable: "media_assets",
+      targetId: rec.id,
+      summary: `Added media asset "${rec.name}"`,
+      previousData: null,
+      nextData: rec,
+    });
+    return rec;
   });
 
 export const deleteAdminMediaAsset = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ id: z.string().uuid() }))
+  .validator(
+    z.object({
+      id: z.string().uuid().optional(),
+      url: z.string().trim().max(4000).optional(),
+      storagePath: z.string().trim().max(500).optional(),
+      name: z.string().trim().max(200).optional(),
+    }),
+  )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const { error } = await context.supabase.from("media_assets" as never).delete().eq("id", data.id);
-    if (error) throw new Error(error.message || "Could not delete media asset.");
-    return { ok: true as const };
+    const actorEmail = await getActorEmail(context);
+
+    let prevRow: Record<string, unknown> | null = null;
+    if (data.id) {
+      const { data: existing } = await context.supabase
+        .from("media_assets" as never)
+        .select("*")
+        .eq("id", data.id)
+        .maybeSingle();
+      prevRow = (existing as Record<string, unknown> | null) ?? null;
+      const { error } = await context.supabase.from("media_assets" as never).delete().eq("id", data.id);
+      if (error) throw new Error(error.message || "Could not delete media asset.");
+    } else if (data.url) {
+      const { data: existing } = await context.supabase
+        .from("media_assets" as never)
+        .select("*")
+        .eq("url", data.url)
+        .maybeSingle();
+      prevRow = (existing as Record<string, unknown> | null) ?? null;
+      await context.supabase.from("media_assets" as never).delete().eq("url", data.url);
+    }
+
+    const storagePath =
+      data.storagePath ||
+      extractBakeryStoragePath(data.url || (typeof prevRow?.["url"] === "string" ? prevRow["url"] : null));
+    if (storagePath) {
+      await context.supabase.storage.from("bakery-media").remove([storagePath]);
+    }
+
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "media_assets",
+      action: "delete",
+      targetTable: "media_assets",
+      targetId: (typeof prevRow?.["id"] === "string" ? prevRow["id"] : data.id) ?? null,
+      summary: `Deleted media "${data.name || (typeof prevRow?.["name"] === "string" ? prevRow["name"] : storagePath || "asset")}"`,
+      previousData: prevRow,
+      nextData: null,
+    });
+
+    return { ok: true as const, removedStoragePath: storagePath };
   });
 
 const storefrontOrderSchema = z.object({
@@ -498,13 +763,32 @@ export const updateAdminOrderManagement = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const actorEmail = await getActorEmail(context);
+    const { data: prev } = await context.supabase
+      .from("orders")
+      .select("*")
+      .eq("id", data.orderId)
+      .maybeSingle();
     const patch: Record<string, string> = {};
     if (data.status) patch["status"] = data.status;
     if (data.payment_status) patch["payment_status"] = data.payment_status;
-    const { error } = await context.supabase
+    const { data: updated, error } = await context.supabase
       .from("orders")
       .update(patch as never)
-      .eq("id", data.orderId);
+      .eq("id", data.orderId)
+      .select("*")
+      .maybeSingle();
     if (error) throw new Error(error.message || "Could not update order.");
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      module: "orders",
+      action: "update",
+      targetTable: "orders",
+      targetId: data.orderId,
+      summary: `Updated order ${data.orderId.slice(0, 8).toUpperCase()} (${Object.values(patch).join(" · ")})`,
+      previousData: prev,
+      nextData: updated,
+    });
     return { ok: true as const };
   });

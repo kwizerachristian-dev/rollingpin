@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   cloneSiteDocument,
   createDefaultSiteDocument,
+  mergeSiteDocumentWithDefaults,
   PAGE_LABELS,
   type AuditLogEntry,
   type PageKey,
@@ -66,45 +67,7 @@ function isRealBrowser(): boolean {
   );
 }
 
-function mergeDocWithDefaults(partial?: Partial<SiteDocument> | null): SiteDocument {
-  const base = createDefaultSiteDocument();
-  if (!partial) return base;
-
-  const mergedBiz = { ...base.business, ...(partial.business ?? {}) };
-  const rawAddr = String(mergedBiz.address ?? "");
-  const isLegacyAddr =
-    !rawAddr.trim() ||
-    /kigali heights|boulevard de la r|blvd|avenue de l['’]école/i.test(rawAddr);
-  if (isLegacyAddr) {
-    mergedBiz.address = base.business.address;
-    mergedBiz.pickupLandmark = base.business.pickupLandmark;
-    mergedBiz.googleMapsUrl = base.business.googleMapsUrl;
-  }
-
-  const rawLandmark = String(mergedBiz.pickupLandmark ?? "");
-  if (/kigali heights|boulevard|avenue de l['’]école/i.test(rawLandmark) || !rawLandmark.trim()) {
-    mergedBiz.pickupLandmark = base.business.pickupLandmark;
-  }
-
-  // Strip APOMA / legacy whatsapp handles if inherited from an earlier stored document
-  if (Array.isArray(mergedBiz.paymentMethods)) {
-    const cleanedMethods = mergedBiz.paymentMethods.filter((m) => !/apoma|chatcash/i.test(m));
-    mergedBiz.paymentMethods = cleanedMethods.length > 0 ? cleanedMethods : base.business.paymentMethods;
-  }
-  mergedBiz.whatsappPhone = mergedBiz.whatsappPhone || base.business.whatsappPhone;
-  if (!mergedBiz.whatsappUrl || mergedBiz.whatsappUrl.includes("250787333729")) {
-    mergedBiz.whatsappUrl = base.business.whatsappUrl;
-  }
-
-  return {
-    ...base,
-    ...partial,
-    business: mergedBiz,
-    pages: { ...base.pages, ...(partial.pages ?? {}) },
-    masterBook: { ...base.masterBook, ...(partial.masterBook ?? {}) },
-    operationalSettings: { ...base.operationalSettings, ...(partial.operationalSettings ?? {}) },
-  };
-}
+const mergeDocWithDefaults = mergeSiteDocumentWithDefaults;
 
 function loadFromStorage(): SiteCmsStore {
   if (hydrated) return memoryStore;
@@ -174,6 +137,25 @@ async function syncStoreToSupabase(
     currentSyncStatus = "offline";
   }
   notify();
+}
+
+export function applyServerSiteDocument(nextDoc: Partial<SiteDocument>) {
+  const merged = mergeDocWithDefaults(nextDoc);
+  const cur = loadFromStorage();
+  const now = new Date().toISOString();
+  persistLocal({
+    ...cur,
+    draft: cloneSiteDocument(merged),
+    published: cloneSiteDocument(merged),
+    lastSavedAt: now,
+    lastPublishedAt: now,
+  });
+}
+
+export async function refreshSiteConfigFromRemote(): Promise<void> {
+  remoteAdminFetched = false;
+  remotePublicFetched = false;
+  await hydrateSiteConfigFromSupabase(true);
 }
 
 export async function hydrateSiteConfigFromSupabase(isAdminMode: boolean): Promise<void> {
@@ -510,5 +492,7 @@ export function useSiteConfig(useDraft = false) {
     publishPage: publishSitePage,
     rollback: rollbackSiteCheckpoint,
     recordAudit: recordSiteAuditLog,
+    syncFromServer: applyServerSiteDocument,
+    refreshFromRemote: refreshSiteConfigFromRemote,
   };
 }

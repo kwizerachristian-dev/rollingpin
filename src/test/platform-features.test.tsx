@@ -23,6 +23,7 @@ import {
   enrichProducts,
   resolveProductTaxonomy,
 } from "@/lib/catalog";
+import { extractBakeryStoragePath } from "@/lib/commerce.functions";
 import { PICKUP_ADDRESS, PICKUP_LANDMARK, WHATSAPP_PHONE } from "@/lib/contact";
 import { CurrencyProvider } from "@/lib/currency";
 import { I18nProvider } from "@/lib/i18n";
@@ -359,5 +360,20 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     const bananaLoafTax = resolveProductTaxonomy("Birthday & Celebration Cakes", "banana-loaf");
     expect(bananaLoafTax.collectionSlug).toBe("cakes");
     expect(bananaLoafTax.subcategoryName).toBe("Birthday & Celebration Cakes");
+
+    // About page exposes 6 CMS image/content sections + storage path extractor parses bakery-media URLs
+    expect(docBefore.pages.about.map((s) => s.id)).toEqual([
+      "about-hero",
+      "about-story",
+      "about-quality",
+      "about-craft",
+      "about-founder",
+      "about-team",
+    ]);
+    expect(
+      extractBakeryStoragePath(
+        "https://odictciupsuamwvomfmt.supabase.co/storage/v1/object/public/bakery-media/uploads/1797-cake.jpg",
+      ),
+    ).toBe("uploads/1797-cake.jpg");
   });
 });

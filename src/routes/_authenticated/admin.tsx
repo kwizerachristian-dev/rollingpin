@@ -452,7 +452,7 @@ function AdminPage() {
             {activeModule === "contact" && <AdminContactSocialPanel />}
             {activeModule === "editor" && <VisualSiteEditor actorEmail={actorEmail} />}
             {activeModule === "integrations" && <AdminIntegrationsPanel actorEmail={actorEmail} />}
-            {activeModule === "settings" && <AdminSettingsPanel actorEmail={actorEmail} />}
+            {activeModule === "settings" && <AdminSettingsPanel actorEmail={actorEmail} onReload={reloadAllAdminData} />}
           </div>
         </div>
       </div>

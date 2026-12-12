@@ -68,8 +68,13 @@ import { BAKERY_COLLECTIONS, formatRwf, MENU_CATEGORIES, resolveProductTaxonomy,
 import { buildWhatsAppOrderUrl, PICKUP_ADDRESS } from "@/lib/contact";
 import { formatUsdAmount } from "@/lib/currency";
 import { DEFAULT_TRANSLATIONS, LOCALES, type Locale } from "@/lib/i18n";
-import { resolveSiteImage, type DeliveryRecord, type StaffMember } from "@/lib/site-config";
+import { resolveSiteImage, type DeliveryRecord, type SiteDocument, type StaffMember } from "@/lib/site-config";
 import { checkSupabaseHealth } from "@/lib/site-config.functions";
+import {
+  listSystemChangeHistory,
+  rollbackSystemChange,
+  type SystemCheckpointRecord,
+} from "@/lib/rollback.functions";
 import { cn } from "@/lib/utils";
 
 export interface AdminOrderRow {
@@ -2314,31 +2319,246 @@ export function AdminTranslationsPanel({ actorEmail }: { actorEmail: string }) {
   );
 }
 
-// 10. SETTINGS & AUDIT (Multi-Atelier + RRA/EBM + Staff + Supabase Health)
-export function AdminSettingsPanel({ actorEmail }: { actorEmail: string }) {
-  const { draft, auditLogs, dbSyncStatus, mutate } = useSiteConfig(true);
+// 10. SETTINGS, SYSTEM ROLLBACK & AUDIT (Multi-Atelier + RRA/EBM + Staff + Full-System Rollback)
+export function AdminSettingsPanel({
+  actorEmail,
+  onReload,
+}: {
+  actorEmail: string;
+  onReload?: () => Promise<void>;
+}) {
+  const queryClient = useQueryClient();
+  const { draft, auditLogs, dbSyncStatus, mutate, syncFromServer } = useSiteConfig(true);
   const [staffName, setStaffName] = useState("");
   const [staffEmail, setStaffEmail] = useState("");
   const [staffRole, setStaffRole] = useState<StaffMember["role"]>("pastry_staff");
   const [ebmTin, setEbmTin] = useState("104829104");
+  const [moduleFilter, setModuleFilter] = useState<string>("all");
+  const [historySearch, setHistorySearch] = useState("");
+  const [expandedDiffId, setExpandedDiffId] = useState<string | null>(null);
+  const [rollingBackId, setRollingBackId] = useState<string | null>(null);
+
   const healthQuery = useQuery({
     queryKey: ["supabase-health"],
     queryFn: () => checkSupabaseHealth(),
     retry: false,
   });
 
+  const historyQuery = useQuery({
+    queryKey: ["system-change-history"],
+    queryFn: () => listSystemChangeHistory(),
+    retry: false,
+  });
+
+  const rollbackFn = useServerFn(rollbackSystemChange);
+
   const healthyTables = (healthQuery.data?.tables ?? []).filter((t) => t.status === "ok").length;
+  const totalTables = healthQuery.data?.tables?.length || 18;
+  const historyItems: SystemCheckpointRecord[] = useMemo(() => historyQuery.data ?? [], [historyQuery.data]);
+
+  const filteredHistory = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    return historyItems.filter((item) => {
+      if (moduleFilter !== "all" && item.module !== moduleFilter) return false;
+      if (!q) return true;
+      return (
+        item.summary.toLowerCase().includes(q) ||
+        item.actor_email.toLowerCase().includes(q) ||
+        item.module.toLowerCase().includes(q)
+      );
+    });
+  }, [historyItems, moduleFilter, historySearch]);
+
+  async function handleSystemRollback(item: SystemCheckpointRecord) {
+    setRollingBackId(item.id);
+    try {
+      const res = await rollbackFn({
+        data: { changeId: item.id, source: item.source },
+      });
+      if (res.restoredSiteDocument && typeof res.restoredSiteDocument === "object") {
+        syncFromServer(res.restoredSiteDocument as Partial<SiteDocument>);
+      }
+      await Promise.all([
+        historyQuery.refetch(),
+        queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+        queryClient.invalidateQueries({ queryKey: ["shop-products"] }),
+        queryClient.invalidateQueries({ queryKey: ["public-categories"] }),
+        queryClient.invalidateQueries({ queryKey: ["public-campaigns"] }),
+        queryClient.invalidateQueries({ queryKey: ["bakery-storage-files"] }),
+        ...(onReload ? [onReload()] : []),
+      ]);
+      toast.success(res.summary || "Change rolled back cleanly.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not roll back that change.");
+    } finally {
+      setRollingBackId(null);
+    }
+  }
 
   return (
     <div className="space-y-6">
       <ModuleAnalyticsStrip
         metrics={[
-          { label: "Supabase Schema", value: `${healthyTables}/13`, sublabel: `Sync status: ${dbSyncStatus}`, highlight: true, sparkline: [7, 10, 12, healthyTables, healthyTables] },
-          { label: "Pickup Hub", value: "Gikondo", sublabel: "785 KK 785 St · At École Les Poussins", sparkline: [2, 2, 2, 2, 2] },
+          { label: "Supabase Schema", value: `${healthyTables}/${totalTables}`, sublabel: `Sync status: ${dbSyncStatus}`, highlight: true, sparkline: [7, 10, 12, healthyTables, healthyTables] },
+          { label: "Rollback Points", value: String(historyItems.length), sublabel: "DB + CMS + Copilot checkpoints", sparkline: [2, 4, 6, historyItems.length, historyItems.length] },
           { label: "Authorized Team", value: String(draft.staffMembers.length), sublabel: "Role-gated admins & bakers", sparkline: [2, 2, 3, draft.staffMembers.length, draft.staffMembers.length] },
           { label: "Immutable Audit Log", value: String(auditLogs.length), sublabel: "Price, stock & Winnie AI trail", sparkline: [1, 3, 5, 8, auditLogs.length] },
         ]}
       />
+
+      {/* SYSTEM-WIDE CHANGE HISTORY & ONE-CLICK ROLLBACK */}
+      <div className="rounded-2xl border border-[#E7E2DA] bg-white p-6 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E7E2DA] pb-4 dark:border-[#2E2723]">
+          <div className="flex items-center gap-2.5">
+            <RotateCcw className="size-5 text-[#9A3412]" />
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+                System Change Checkpoints &amp; Rollback ({historyItems.length})
+              </h2>
+              <p className="text-xs text-[#78716C] dark:text-[#A89F95]">
+                Every change across Products, Categories, Orders, Banners, Promotions, Media, Settings, CMS Pages &amp; Winnie AI Copilot can be inspected and rolled back to its prior state.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void historyQuery.refetch()}
+            className="rounded-full text-xs"
+          >
+            <RefreshCw className="mr-1.5 size-3.5" /> Refresh History
+          </Button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: "all", label: "All Changes" },
+              { id: "site_cms", label: "CMS Pages" },
+              { id: "products", label: "Products" },
+              { id: "categories", label: "Categories" },
+              { id: "media_assets", label: "Media" },
+              { id: "orders", label: "Orders" },
+              { id: "banners", label: "Banners" },
+              { id: "promotions", label: "Promos" },
+              { id: "settings", label: "Settings" },
+            ].map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setModuleFilter(chip.id)}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-[0.68rem] font-semibold transition",
+                  moduleFilter === chip.id
+                    ? "border-[#9A3412] bg-[#9A3412] text-white"
+                    : "border-[#E7E2DA] bg-[#FAF8F5] text-[#78716C] hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F]",
+                )}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+          <input
+            value={historySearch}
+            onChange={(e) => setHistorySearch(e.target.value)}
+            placeholder="Search summary or actor…"
+            className="w-full rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-1.5 text-xs outline-none focus:border-[#9A3412] sm:w-60 dark:border-[#2E2723] dark:bg-[#14110F]"
+          />
+        </div>
+
+        <div className="mt-4 max-h-[460px] space-y-2.5 overflow-y-auto pr-1">
+          {filteredHistory.length === 0 ? (
+            <p className="py-8 text-center text-xs text-[#78716C]">
+              No system checkpoints match this filter yet. Future edits, saves, deletions, and Winnie Copilot changes appear here automatically with one-click rollback.
+            </p>
+          ) : (
+            filteredHistory.map((item) => {
+              const isExpanded = expandedDiffId === item.id;
+              const canRollback =
+                item.action !== "rollback" &&
+                (item.previous_data !== null || item.action === "create") &&
+                !item.rolled_back_at;
+              return (
+                <div
+                  key={`${item.source}-${item.id}`}
+                  className="rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3.5 text-xs dark:border-[#2E2723] dark:bg-[#14110F]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-[#FFF7ED] px-2 py-0.5 font-mono text-[0.62rem] font-bold uppercase text-[#9A3412]">
+                          {item.module} · {item.action}
+                        </span>
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-[0.6rem] font-semibold",
+                            item.actor_type === "ai_agent"
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-stone-200 text-stone-800 dark:bg-stone-800 dark:text-stone-200",
+                          )}
+                        >
+                          {item.actor_type === "ai_agent" ? "Winnie Copilot" : "Admin"} · {item.actor_email}
+                        </span>
+                        {item.rolled_back_at && (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[0.6rem] font-semibold text-emerald-800">
+                            Rolled back
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 font-semibold text-[#1C1917] dark:text-[#FAF8F5]">{item.summary}</p>
+                      <p className="mt-0.5 font-mono text-[0.65rem] text-[#78716C]">
+                        {new Date(item.created_at).toLocaleString()}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedDiffId(isExpanded ? null : item.id)}
+                        className="rounded-full border border-[#E7E2DA] bg-white px-3 py-1.5 text-[0.68rem] font-semibold hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#1E1916]"
+                      >
+                        {isExpanded ? "Hide Snapshot" : "Before / After"}
+                      </button>
+                      {canRollback && (
+                        <button
+                          type="button"
+                          disabled={rollingBackId === item.id}
+                          onClick={() => void handleSystemRollback(item)}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#9A3412] px-3.5 py-1.5 text-[0.68rem] font-semibold text-white transition hover:bg-[#7C2D12] disabled:opacity-50"
+                        >
+                          <RotateCcw className="size-3" />
+                          {rollingBackId === item.id ? "Rolling back…" : "Rollback"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="mt-3 grid gap-2 border-t border-[#E7E2DA] pt-3 md:grid-cols-2 dark:border-[#2E2723]">
+                      <div className="rounded-lg border border-[#E7E2DA] bg-white p-2.5 dark:border-[#2E2723] dark:bg-[#1E1916]">
+                        <p className="mb-1 text-[0.62rem] font-bold uppercase tracking-wider text-[#78716C]">
+                          Before Change
+                        </p>
+                        <pre className="max-h-40 overflow-auto font-mono text-[0.64rem] text-[#1C1917] dark:text-[#FAF8F5]">
+                          {JSON.stringify(item.previous_data, null, 2)?.slice(0, 1400) || "null (newly created)"}
+                        </pre>
+                      </div>
+                      <div className="rounded-lg border border-[#E7E2DA] bg-white p-2.5 dark:border-[#2E2723] dark:bg-[#1E1916]">
+                        <p className="mb-1 text-[0.62rem] font-bold uppercase tracking-wider text-[#9A3412]">
+                          After Change
+                        </p>
+                        <pre className="max-h-40 overflow-auto font-mono text-[0.64rem] text-[#1C1917] dark:text-[#FAF8F5]">
+                          {JSON.stringify(item.next_data, null, 2)?.slice(0, 1400) || "null (deleted)"}
+                        </pre>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
 
       {/* Live Supabase Health Card */}
       <div className="rounded-2xl border border-[#E7E2DA] bg-white p-6">

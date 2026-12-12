@@ -1,4 +1,5 @@
-import { Copy, Eye, Image as ImageIcon, Layers, MapPin, Pencil, Plus, Save, Search, Share2, Tag, Trash2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Copy, Eye, Image as ImageIcon, Layers, MapPin, Pencil, Plus, RotateCcw, Save, Search, Share2, Tag, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { bakeryPhotos } from "@/assets/bakery";
@@ -10,6 +11,7 @@ import {
   deleteAdminBanner,
   deleteAdminCategory,
   deleteAdminMediaAsset,
+  listBakeryStorageFiles,
   upsertAdminBanner,
   upsertAdminCategory,
   type BannerRecord,
@@ -789,41 +791,71 @@ export function AdminMediaLibraryPanel({
   mediaAssets: MediaAssetRecord[];
   onReload: () => Promise<void>;
 }) {
-  const [filter, setFilter] = useState<"all" | "uploaded" | "storefront" | "book">("all");
+  const { draft, mutate } = useSiteConfig(true);
+  const [filter, setFilter] = useState<"all" | "uploaded" | "storage" | "storefront" | "book">("all");
   const [query, setQuery] = useState("");
   const [previewItem, setPreviewItem] = useState<{ title: string; url: string; caption: string } | null>(null);
   const [newUrl, setNewUrl] = useState("");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const storageQuery = useQuery({
+    queryKey: ["bakery-storage-files"],
+    queryFn: () => listBakeryStorageFiles(),
+    staleTime: 30_000,
+  });
+
+  const hiddenUrls = useMemo(() => new Set(draft.hiddenMediaUrls ?? []), [draft.hiddenMediaUrls]);
 
   const combinedItems = useMemo(() => {
     const uploaded = mediaAssets.map((a) => ({
       id: a.id,
-      dbId: a.id,
+      dbId: a.id as string | null,
+      storagePath: null as string | null,
       title: a.name,
       url: a.url,
       caption: a.caption || a.alt || "Uploaded bakery asset",
       source: "uploaded" as const,
       createdAt: a.created_at,
     }));
-    const storefront = Object.values(bakeryPhotos).map((p) => ({
-      id: `bakery-${p.key}`,
-      dbId: null as string | null,
-      title: p.key,
-      url: p.src,
-      caption: p.caption,
-      source: "storefront" as const,
-      createdAt: "",
-    }));
-    const book = Object.values(photos).map((p) => ({
-      id: `book-${p.key}`,
-      dbId: null as string | null,
-      title: p.key,
-      url: p.src,
-      caption: p.caption,
-      source: "book" as const,
-      createdAt: "",
-    }));
-    return [...uploaded, ...storefront, ...book];
-  }, [mediaAssets]);
+    const seenUrls = new Set(uploaded.map((u) => u.url));
+    const storageOnly = (storageQuery.data ?? [])
+      .filter((f) => !seenUrls.has(f.publicUrl))
+      .map((f) => ({
+        id: `storage-${f.storagePath}`,
+        dbId: null as string | null,
+        storagePath: f.storagePath,
+        title: f.name,
+        url: f.publicUrl,
+        caption: `Storage: ${f.storagePath}`,
+        source: "storage" as const,
+        createdAt: f.createdAt,
+      }));
+    const storefront = Object.values(bakeryPhotos)
+      .filter((p) => !hiddenUrls.has(p.src))
+      .map((p) => ({
+        id: `bakery-${p.key}`,
+        dbId: null as string | null,
+        storagePath: null as string | null,
+        title: p.key,
+        url: p.src,
+        caption: p.caption,
+        source: "storefront" as const,
+        createdAt: "",
+      }));
+    const book = Object.values(photos)
+      .filter((p) => !hiddenUrls.has(p.src))
+      .map((p) => ({
+        id: `book-${p.key}`,
+        dbId: null as string | null,
+        storagePath: null as string | null,
+        title: p.key,
+        url: p.src,
+        caption: p.caption,
+        source: "book" as const,
+        createdAt: "",
+      }));
+    return [...uploaded, ...storageOnly, ...storefront, ...book];
+  }, [mediaAssets, storageQuery.data, hiddenUrls]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -843,13 +875,40 @@ export function AdminMediaLibraryPanel({
     }
   }
 
-  async function handleDelete(dbId: string, title: string) {
+  async function handleDelete(item: (typeof combinedItems)[number]) {
+    setDeletingId(item.id);
     try {
-      await deleteAdminMediaAsset({ data: { id: dbId } });
-      await onReload();
-      toast.success(`Removed "${title}" from Media Library.`);
+      if (item.source === "uploaded" || item.source === "storage") {
+        await deleteAdminMediaAsset({
+          data: {
+            ...(item.dbId ? { id: item.dbId } : {}),
+            url: item.url,
+            ...(item.storagePath ? { storagePath: item.storagePath } : {}),
+            name: item.title,
+          },
+        });
+        await Promise.all([onReload(), storageQuery.refetch()]);
+        toast.success(`Deleted "${item.title}" from Media Library & Storage.`);
+      } else {
+        mutate(
+          (doc) => {
+            doc.hiddenMediaUrls = Array.from(new Set([...(doc.hiddenMediaUrls ?? []), item.url]));
+            doc.mediaLibrary = doc.mediaLibrary.filter((m) => m.url !== item.url);
+          },
+          {
+            targetPage: "all",
+            description: `Removed media "${item.title}" from Media Library`,
+            actor: "Administrator",
+            actorType: "admin",
+            autoPublish: true,
+          },
+        );
+        toast.success(`Removed "${item.title}" from Media Library (recoverable in Settings Rollback).`);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not delete media asset.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -858,18 +917,41 @@ export function AdminMediaLibraryPanel({
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E7E2DA] bg-white p-5 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
         <div>
           <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-[#9A3412]">
-            Centralized Asset Vault
+            Centralized Asset Vault &amp; File Storage
           </p>
           <h2 className="mt-1 font-display text-2xl font-bold text-[#1C1917] dark:text-[#FAF8F5]">
             Media Library ({combinedItems.length})
           </h2>
           <p className="mt-1 text-xs text-[#78716C]">
-            Browse, upload, copy URLs, and reuse bakery photography across Products, Banners, Categories, Blog Posts, and Visual Pages.
+            Browse, upload, copy URLs, and delete images across Storage, Uploaded Assets, Storefront Photography, and Book Plates.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {(["all", "uploaded", "storefront", "book"] as const).map((tab) => (
+          {(draft.hiddenMediaUrls?.length ?? 0) > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                mutate(
+                  (doc) => {
+                    doc.hiddenMediaUrls = [];
+                  },
+                  {
+                    targetPage: "all",
+                    description: "Restored hidden built-in media plates",
+                    actor: "Administrator",
+                    actorType: "admin",
+                    autoPublish: true,
+                  },
+                );
+                toast.success("Restored removed built-in plates.");
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-[#9A3412]/40 bg-[#FFF7ED] px-3 py-1.5 text-xs font-semibold text-[#9A3412]"
+            >
+              <RotateCcw className="size-3" /> Restore ({draft.hiddenMediaUrls?.length})
+            </button>
+          )}
+          {(["all", "uploaded", "storage", "storefront", "book"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
@@ -973,16 +1055,15 @@ export function AdminMediaLibraryPanel({
                 >
                   <Eye className="size-3" />
                 </button>
-                {item.dbId && (
-                  <button
-                    type="button"
-                    aria-label={`Delete ${item.title}`}
-                    onClick={() => void handleDelete(item.dbId!, item.title)}
-                    className="rounded-full border border-[#E7E2DA] p-1.5 text-red-600 hover:bg-red-50 dark:border-[#2E2723]"
-                  >
-                    <Trash2 className="size-3" />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  aria-label={`Delete ${item.title}`}
+                  disabled={deletingId === item.id}
+                  onClick={() => void handleDelete(item)}
+                  className="rounded-full border border-[#E7E2DA] p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-40 dark:border-[#2E2723]"
+                >
+                  <Trash2 className="size-3" />
+                </button>
               </div>
             </div>
           </div>

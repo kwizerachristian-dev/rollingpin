@@ -189,6 +189,7 @@ export interface SiteDocument {
   blogPosts: BlogPost[];
   promotions: PromotionItem[];
   mediaLibrary: MediaAsset[];
+  hiddenMediaUrls?: string[] | undefined;
   deliveries: DeliveryRecord[];
   staffMembers: StaffMember[];
   translationOverrides?: Record<string, Record<string, string>> | undefined;
@@ -520,14 +521,75 @@ export function createDefaultSiteDocument(): SiteDocument {
       about: [
         {
           id: "about-hero",
-          label: "Our Story Header",
+          label: "About Hero Banner",
           eyebrow: "Our Story",
           heading: "The Art of Fine Baking in Kigali.",
-          body: "From morning sourdough and flaky croissants to celebratory tiered cakes crafted with passion, purpose, and quality ingredients.",
-          imageKey: "team",
+          body: "The Rolling Pin Bakery is Kigali’s home for artisan breads, laminated croissants, bespoke wedding and celebration cakes, and timeless pastries baked fresh every day.",
+          imageKey: "heroAssortment",
+          imageAlt: "The Rolling Pin Bakery assortment",
           layout: "hero",
           visible: true,
           order: 1,
+        },
+        {
+          id: "about-story",
+          label: "Our Story & Craft",
+          eyebrow: "01 · Our Story",
+          heading: "Born from Early Mornings & Honest Craft",
+          body: "Founded with a clear conviction—that Kigali deserves an artisan bakery matching international patisserie standards—The Rolling Pin Bakery blends classical French dough fermentation and chocolate work with warmth, hospitality, and community spirit.",
+          imageKey: "braided",
+          imageAlt: "Hand-braided milk loaves baked fresh daily",
+          layout: "editorial-split",
+          visible: true,
+          order: 2,
+        },
+        {
+          id: "about-quality",
+          label: "Commitment to Quality",
+          eyebrow: "Ingredients",
+          heading: "Our Commitment to Quality",
+          body: "We work strictly with selected stone-milled flours, cultured butter, real vanilla, fresh orchard fruits, and Belgian chocolate couverture—avoiding shortcuts and artificial improvers across every product line.",
+          imageKey: "collectionBreads",
+          imageAlt: "Artisan breads and sourdough loaves",
+          layout: "cards",
+          visible: true,
+          order: 3,
+        },
+        {
+          id: "about-craft",
+          label: "Baking Craftsmanship",
+          eyebrow: "Technique",
+          heading: "Our Baking Craftsmanship",
+          body: "From 24-hour cold-fermented sourdough and precision multi-layer butter lamination to mirror chocolate glazes and piped wedding tiers, every technique follows strict pastry-kitchen discipline.",
+          imageKey: "operaProduction",
+          imageAlt: "Signature layered pastry craftsmanship",
+          layout: "cards",
+          visible: true,
+          order: 4,
+        },
+        {
+          id: "about-founder",
+          label: "Founder & Head Chef",
+          eyebrow: "Founder & Head Chef",
+          heading: "Chef Eric Murangwa & Craft Leadership",
+          body: "Trained in classical French patisserie and plated gastronomy, Head Chef Eric guides recipe development, apprentice mentorship, and custom celebration design across The Rolling Pin Bakery.",
+          imageKey: "team",
+          imageAlt: "Founder Chef Eric with bakery pastry leadership",
+          layout: "editorial-split",
+          visible: true,
+          order: 5,
+        },
+        {
+          id: "about-team",
+          label: "Our Bakery Team",
+          eyebrow: "Our People",
+          heading: "Our Team",
+          body: "Behind every box of morning croissants, glazed donut, meat pie, or wedding cake stands a dedicated brigade of bakers, decorators, packers, and couriers working seamlessly together.",
+          imageKey: "teamwork",
+          imageAlt: "The Rolling Pin Bakery culinary and pastry team",
+          layout: "editorial-split",
+          visible: true,
+          order: 6,
         },
       ],
       collections: [
@@ -735,4 +797,43 @@ export function createDefaultSiteDocument(): SiteDocument {
 
 export function cloneSiteDocument(doc: SiteDocument): SiteDocument {
   return JSON.parse(JSON.stringify(doc)) as SiteDocument;
+}
+
+export function mergeSiteDocumentWithDefaults(partial?: Partial<SiteDocument> | null): SiteDocument {
+  const base = createDefaultSiteDocument();
+  if (!partial) return base;
+
+  const mergedBiz = { ...base.business, ...(partial.business ?? {}) };
+  const rawAddr = String(mergedBiz.address ?? "");
+  const isLegacyAddr =
+    !rawAddr.trim() ||
+    /kigali heights|boulevard de la r|blvd|avenue de l['’]école/i.test(rawAddr);
+  if (isLegacyAddr) {
+    mergedBiz.address = base.business.address;
+    mergedBiz.pickupLandmark = base.business.pickupLandmark;
+    mergedBiz.googleMapsUrl = base.business.googleMapsUrl;
+  }
+
+  const rawLandmark = String(mergedBiz.pickupLandmark ?? "");
+  if (/kigali heights|boulevard|avenue de l['’]école/i.test(rawLandmark) || !rawLandmark.trim()) {
+    mergedBiz.pickupLandmark = base.business.pickupLandmark;
+  }
+
+  if (Array.isArray(mergedBiz.paymentMethods)) {
+    const cleanedMethods = mergedBiz.paymentMethods.filter((m) => !/apoma|chatcash/i.test(m));
+    mergedBiz.paymentMethods = cleanedMethods.length > 0 ? cleanedMethods : base.business.paymentMethods;
+  }
+  mergedBiz.whatsappPhone = mergedBiz.whatsappPhone || base.business.whatsappPhone;
+  if (!mergedBiz.whatsappUrl || mergedBiz.whatsappUrl.includes("250787333729")) {
+    mergedBiz.whatsappUrl = base.business.whatsappUrl;
+  }
+
+  return {
+    ...base,
+    ...partial,
+    business: mergedBiz,
+    pages: { ...base.pages, ...(partial.pages ?? {}) },
+    masterBook: { ...base.masterBook, ...(partial.masterBook ?? {}) },
+    operationalSettings: { ...base.operationalSettings, ...(partial.operationalSettings ?? {}) },
+  };
 }
