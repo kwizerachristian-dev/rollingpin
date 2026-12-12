@@ -21,6 +21,7 @@ import winnieLogo from "@/assets/winnie-logo.jpg";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { useCart } from "@/hooks/use-cart";
 import { useSiteConfig } from "@/hooks/use-site-config";
+import { supabase } from "@/integrations/supabase/client";
 import { upsertAdminProduct, verifyAdminRole } from "@/lib/account.functions";
 import { processAiMessage, type AiProposedChange } from "@/lib/ai-agent-engine";
 import { chatWithAiConcierge } from "@/lib/ai.functions";
@@ -271,8 +272,10 @@ export function RollingPinAiAgent({
       let liveResponse: { usedLiveModel: boolean; reply: string; matchedSlugs: string[] } | null = null;
       if (!isCmsEditCmd) {
         try {
+          const sessionRes = user ? await supabase.auth.getSession() : null;
+          const authToken = sessionRes?.data.session?.access_token;
           liveResponse = await liveAiFn({
-            data: { message: text, locale: lang, currency, pathname },
+            data: { message: text, locale: lang, currency, pathname, authToken },
           });
         } catch {
           liveResponse = null;

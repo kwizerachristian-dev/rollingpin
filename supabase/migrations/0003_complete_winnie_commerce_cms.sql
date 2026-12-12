@@ -5,9 +5,9 @@
 CREATE TABLE IF NOT EXISTS public.ai_provider_configs (
   provider TEXT PRIMARY KEY CHECK (provider IN ('openrouter', 'openai', 'anthropic', 'gemini')),
   api_key TEXT NOT NULL DEFAULT '',
-  model TEXT NOT NULL DEFAULT 'anthropic/claude-3.5-sonnet',
+  model TEXT NOT NULL DEFAULT 'openai/gpt-4o-mini',
   temperature NUMERIC NOT NULL DEFAULT 0.4 CHECK (temperature >= 0 AND temperature <= 1.5),
-  system_persona TEXT NOT NULL DEFAULT 'You are Winnie, the warm, elegant Pastry Concierge and Sales Assistant for The Rolling Pin Bakery in Kigali, Rwanda (KK 785 St, Gikondo, at Ecole Les Poussins, opposite Imvugo Niyo Ngiro Clinic).',
+  system_persona TEXT NOT NULL DEFAULT 'You are Winnie, the warm, elegant Pastry Concierge and Sales Assistant for The Rolling Pin Bakery in Kigali, Rwanda (785 KK 785 St, At École Les Poussins, Gikondo, opposite Imvugo Niyo Ngiro Clinic).',
   auto_sync_catalog BOOLEAN NOT NULL DEFAULT true,
   active BOOLEAN NOT NULL DEFAULT false,
   updated_by UUID REFERENCES auth.users(id),

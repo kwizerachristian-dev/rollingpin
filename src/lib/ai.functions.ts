@@ -179,9 +179,9 @@ export const testAdminAiConnection = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     let storedKey = "";
-    let storedModel = "anthropic/claude-3.5-sonnet";
+    let storedModel = "openai/gpt-4o-mini";
     let storedPersona =
-      "You are Chef Eric's warm Pastry Concierge for The Rolling Pin Bakery & Atelier in Kigali, Rwanda.";
+      "You are Winnie – Your Sales Assistant for The Rolling Pin Bakery in Kigali, Rwanda (785 KK 785 St, At École Les Poussins, Gikondo, opposite Imvugo Niyo Ngiro Clinic; WhatsApp +250783354419).";
     let storedTemp = 0.4;
 
     try {
@@ -259,13 +259,64 @@ const publicChatSchema = z.object({
   locale: z.enum(["en", "fr", "rw"]).default("en"),
   currency: z.enum(["RWF", "USD"]).default("RWF"),
   pathname: z.string().max(120).default("/"),
+  authToken: z.string().max(4000).optional(),
 });
 
 export const chatWithAiConcierge = createServerFn({ method: "POST" })
   .validator(publicChatSchema)
   .handler(async ({ data }) => {
-    const apiKey = process.env["OPENROUTER_API_KEY"] || "";
     const { url, key } = resolvePublicEnv();
+    const serviceRoleKey = process.env["SUPABASE_SERVICE_ROLE_KEY"] || "";
+
+    let runtimeApiKey = process.env["OPENROUTER_API_KEY"] || "";
+    let runtimeModel = process.env["OPENROUTER_MODEL"] || "openai/gpt-4o-mini";
+    let runtimeTemp = 0.4;
+    let runtimePersona = "";
+
+    // Load saved OpenRouter API key, selected model, temperature & persona server-side when possible
+    if (url && (serviceRoleKey || (key && data.authToken))) {
+      try {
+        const authKey = serviceRoleKey || key;
+        const vaultClient = createClient<Database>(url, authKey, {
+          auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+          ...(serviceRoleKey
+            ? {}
+            : {
+                global: {
+                  headers: { Authorization: `Bearer ${data.authToken}` },
+                },
+              }),
+        });
+        const { data: cfg } = await vaultClient
+          .from("ai_provider_configs" as never)
+          .select("api_key, model, temperature, system_persona, active")
+          .eq("provider", "openrouter")
+          .maybeSingle();
+        const row = cfg as {
+          api_key?: string;
+          model?: string;
+          temperature?: number;
+          system_persona?: string;
+          active?: boolean;
+        } | null;
+        if (row) {
+          if (row.api_key?.trim() && row.active !== false) {
+            runtimeApiKey = row.api_key.trim();
+          }
+          if (row.model?.trim()) {
+            runtimeModel = row.model.trim();
+          }
+          if (typeof row.temperature === "number") {
+            runtimeTemp = Number(row.temperature);
+          }
+          if (row.system_persona?.trim()) {
+            runtimePersona = row.system_persona.trim();
+          }
+        }
+      } catch {
+        // Proceed with env configuration cleanly
+      }
+    }
 
     let catalogSummary = "";
     let productSlugs: string[] = [];
@@ -291,13 +342,14 @@ export const chatWithAiConcierge = createServerFn({ method: "POST" })
       }
     }
 
-    if (!apiKey) {
+    if (!runtimeApiKey) {
       return { usedLiveModel: false as const, reply: "", matchedSlugs: [] as string[] };
     }
 
     try {
       const systemPrompt = [
-        "You are Winnie – Your Sales Assistant for The Rolling Pin Bakery & Atelier in Kigali, Rwanda (Pickup: KK 785 St, Kigali, Rwanda — At École Les Poussins, Gikondo, opposite Imvugo Niyo Ngiro Clinic; Official WhatsApp Orders: +250783354419; Phone: +250 787 333 729; Email: chefericnorman@gmail.com).",
+        runtimePersona ||
+          "You are Winnie – Your Sales Assistant for The Rolling Pin Bakery in Kigali, Rwanda (Pickup: 785 KK 785 St, At École Les Poussins, Gikondo, opposite Imvugo Niyo Ngiro Clinic; Official WhatsApp Orders: +250783354419; Phone: +250 787 333 729; Email: chefericnorman@gmail.com).",
         "Always reply in plain conversational sentences without markdown asterisks (**), bullet hashes (#), or walls of text. Keep replies warm, friendly, under 3 short sentences.",
         `Customer language: ${data.locale.toUpperCase()} (respond in English if EN, Kinyarwanda if RW, French if FR), display currency: ${data.currency}.`,
         "Online ordering is available 24/7 with freshly baked delivery across Kigali and easy custom cake ordering.",
@@ -309,14 +361,14 @@ export const chatWithAiConcierge = createServerFn({ method: "POST" })
       const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${runtimeApiKey}`,
           "Content-Type": "application/json",
           "HTTP-Referer": "https://therollingpin.rw",
-          "X-Title": "The Rolling Pin Bakery Atelier",
+          "X-Title": "The Rolling Pin Bakery",
         },
         body: JSON.stringify({
-          model: process.env["OPENROUTER_MODEL"] || "openai/gpt-4o-mini",
-          temperature: 0.4,
+          model: runtimeModel,
+          temperature: runtimeTemp,
           max_tokens: 220,
           messages: [
             { role: "system", content: systemPrompt },

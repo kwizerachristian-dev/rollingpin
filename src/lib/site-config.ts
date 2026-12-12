@@ -265,7 +265,7 @@ export function createDefaultSiteDocument(): SiteDocument {
       tiktokUrl: "https://tiktok.com/@therollingpinrw",
       googleMapsUrl: MAPS_URL_DEFAULT,
       deliveryFeeRwf: 2500,
-      footerNote: "© 2026 The Rolling Pin Bakery · KK 785 St, Gikondo, Kigali",
+      footerNote: "© 2026 The Rolling Pin Bakery · 785 KK 785 St, At École Les Poussins, Gikondo",
       paymentMethods: ["MoMo Pay", "MTN Mobile Money", "Airtel Money", "Bank Transfer", "Pay on Pickup"],
       navigationLabels: {
         shop: "Shop",

@@ -67,10 +67,37 @@ function isRealBrowser(): boolean {
 function mergeDocWithDefaults(partial?: Partial<SiteDocument> | null): SiteDocument {
   const base = createDefaultSiteDocument();
   if (!partial) return base;
+
+  const mergedBiz = { ...base.business, ...(partial.business ?? {}) };
+  const rawAddr = String(mergedBiz.address ?? "");
+  const isLegacyAddr =
+    !rawAddr.trim() ||
+    /kigali heights|boulevard de la r|blvd|avenue de l['’]école/i.test(rawAddr);
+  if (isLegacyAddr) {
+    mergedBiz.address = base.business.address;
+    mergedBiz.pickupLandmark = base.business.pickupLandmark;
+    mergedBiz.googleMapsUrl = base.business.googleMapsUrl;
+  }
+
+  const rawLandmark = String(mergedBiz.pickupLandmark ?? "");
+  if (/kigali heights|boulevard|avenue de l['’]école/i.test(rawLandmark) || !rawLandmark.trim()) {
+    mergedBiz.pickupLandmark = base.business.pickupLandmark;
+  }
+
+  // Strip APOMA / legacy whatsapp handles if inherited from an earlier stored document
+  if (Array.isArray(mergedBiz.paymentMethods)) {
+    const cleanedMethods = mergedBiz.paymentMethods.filter((m) => !/apoma|chatcash/i.test(m));
+    mergedBiz.paymentMethods = cleanedMethods.length > 0 ? cleanedMethods : base.business.paymentMethods;
+  }
+  mergedBiz.whatsappPhone = mergedBiz.whatsappPhone || base.business.whatsappPhone;
+  if (!mergedBiz.whatsappUrl || mergedBiz.whatsappUrl.includes("250787333729")) {
+    mergedBiz.whatsappUrl = base.business.whatsappUrl;
+  }
+
   return {
     ...base,
     ...partial,
-    business: { ...base.business, ...(partial.business ?? {}) },
+    business: mergedBiz,
     pages: { ...base.pages, ...(partial.pages ?? {}) },
     masterBook: { ...base.masterBook, ...(partial.masterBook ?? {}) },
     operationalSettings: { ...base.operationalSettings, ...(partial.operationalSettings ?? {}) },

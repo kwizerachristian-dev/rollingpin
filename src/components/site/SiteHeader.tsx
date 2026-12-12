@@ -169,7 +169,7 @@ export function SiteHeader() {
     { label: t("nav.ourStory"), sub: "Heritage & baking craft", to: "/about" as const },
     { label: t("nav.menu"), sub: "Complete bakery catalogue", to: "/menu" as const },
     { label: t("nav.blog"), sub: "Stories & tips from our kitchen", to: "/blog" as const },
-    { label: t("nav.contact"), sub: "KK 785 St, Gikondo & WhatsApp", to: "/contact" as const },
+    { label: t("nav.contact"), sub: "785 KK 785 St, Gikondo & WhatsApp", to: "/contact" as const },
   ];
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -215,7 +215,7 @@ export function SiteHeader() {
                   {doc.business.brandName}
                 </span>
                 <span className="block text-[0.62rem] font-medium text-[#78716C]">
-                  KK 785 St · Open 24/7
+                  785 KK 785 St · Open 24/7
                 </span>
               </div>
             </Link>

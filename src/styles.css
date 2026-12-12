@@ -344,8 +344,32 @@ html.dark .divide-\[\#E7E2DA\] > :not(:last-child) {
   }
 }
 
+.only-print {
+  display: none;
+}
+
 @media print {
-  .no-print {
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm 14mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #1c1917 !important;
+  }
+  .no-print,
+  .print-hide-ordering {
     display: none !important;
+  }
+  .only-print {
+    display: block !important;
+  }
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .print-keep-with-next {
+    break-after: avoid;
+    page-break-after: avoid;
   }
 }

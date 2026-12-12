@@ -314,7 +314,7 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
 
     // Official Gikondo pickup address & WhatsApp number
     expect(WHATSAPP_PHONE).toBe("+250783354419");
-    expect(PICKUP_ADDRESS).toContain("KK 785 St");
-    expect(PICKUP_LANDMARK).toContain("École Les Poussins");
+    expect(PICKUP_ADDRESS).toBe("785 KK 785 St");
+    expect(PICKUP_LANDMARK).toBe("At École Les Poussins, Gikondo, opposite Imvugo Niyo Ngiro Clinic");
   });
 });

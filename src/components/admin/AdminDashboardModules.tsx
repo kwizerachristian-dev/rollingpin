@@ -767,7 +767,7 @@ export function AdminOrdersAndEnquiriesPanel({
 
 // 4. DELIVERIES (Kigali Zone Dispatch Board)
 const KIGALI_ZONES = [
-  { zone: "KK 785 St · Gikondo Pickup", fee: 0, eta: "Ready at counter" },
+  { zone: "785 KK 785 St · Gikondo Pickup", fee: 0, eta: "Ready at counter" },
   { zone: "Kicukiro / Sonatubes", fee: 2000, eta: "20–30 min" },
   { zone: "Kimihurura / Kacyiru", fee: 2500, eta: "25–35 min" },
   { zone: "Nyarutarama / Kiyovu", fee: 2500, eta: "30–40 min" },
@@ -2312,7 +2312,7 @@ export function AdminSettingsPanel({ actorEmail }: { actorEmail: string }) {
       <ModuleAnalyticsStrip
         metrics={[
           { label: "Supabase Schema", value: `${healthyTables}/13`, sublabel: `Sync status: ${dbSyncStatus}`, highlight: true, sparkline: [7, 10, 12, healthyTables, healthyTables] },
-          { label: "Pickup Hub", value: "Gikondo", sublabel: "KK 785 St, Kigali, Rwanda · 24/7", sparkline: [2, 2, 2, 2, 2] },
+          { label: "Pickup Hub", value: "Gikondo", sublabel: "785 KK 785 St · At École Les Poussins", sparkline: [2, 2, 2, 2, 2] },
           { label: "Authorized Team", value: String(draft.staffMembers.length), sublabel: "Role-gated admins & bakers", sparkline: [2, 2, 3, draft.staffMembers.length, draft.staffMembers.length] },
           { label: "Immutable Audit Log", value: String(auditLogs.length), sublabel: "Price, stock & Winnie AI trail", sparkline: [1, 3, 5, 8, auditLogs.length] },
         ]}
@@ -2360,7 +2360,7 @@ export function AdminSettingsPanel({ actorEmail }: { actorEmail: string }) {
             <p className="font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">Pickup Kitchen &amp; EBM Tax Configuration</p>
             <div className="grid gap-3 sm:grid-cols-2 text-xs">
               <div className="rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3 dark:border-[#2E2723] dark:bg-[#14110F]">
-                <p className="font-bold text-[#1C1917] dark:text-[#FAF8F5]">KK 785 St · Gikondo Bakery</p>
+                <p className="font-bold text-[#1C1917] dark:text-[#FAF8F5]">785 KK 785 St · Gikondo Bakery</p>
                 <p className="mt-0.5 text-[#78716C] dark:text-[#A89F95]">At École Les Poussins, opposite Imvugo Niyo Ngiro Clinic</p>
               </div>
               <div className="rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3 dark:border-[#2E2723] dark:bg-[#14110F]">

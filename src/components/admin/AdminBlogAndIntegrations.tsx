@@ -19,7 +19,7 @@ import {
   Utensils,
   Video,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ImagePickerField } from "@/components/admin/ImagePickerField";
 import { ModuleAnalyticsStrip } from "@/components/admin/ModuleAnalyticsStrip";
@@ -36,11 +36,13 @@ import { resolveSiteImage, type BlogPost } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 
 const OPENROUTER_MODELS = [
-  "anthropic/claude-3.5-sonnet",
   "openai/gpt-4o-mini",
+  "anthropic/claude-3.5-sonnet",
   "google/gemini-2.5-flash",
   "meta-llama/llama-3.3-70b-instruct",
 ] as const;
+
+const DEFAULT_OPENROUTER_MODEL = "openai/gpt-4o-mini";
 
 export function AdminBloggerWorkspace({
   actorEmail,
@@ -419,17 +421,34 @@ export function AdminIntegrationsPanel({ actorEmail }: { actorEmail: string }) {
     retry: false,
   });
 
-  const openRouterCfg = vaultQuery.data?.configs.find((c) => c.provider === "openrouter");
   const [provider, setProvider] = useState<AiProviderId>("openrouter");
+
+  const activeCfg = vaultQuery.data?.configs.find((c) => c.provider === provider);
+  const openRouterCfg = vaultQuery.data?.configs.find((c) => c.provider === "openrouter");
   const [apiKeyInput, setApiKeyInput] = useState("");
-  const [model, setModel] = useState(openRouterCfg?.model ?? "anthropic/claude-3.5-sonnet");
+  const [model, setModel] = useState(openRouterCfg?.model || DEFAULT_OPENROUTER_MODEL);
   const [temperature, setTemperature] = useState(String(openRouterCfg?.temperature ?? 0.4));
   const [persona, setPersona] = useState(
-    openRouterCfg?.systemPersona ??
-      "You are Winnie – Your Sales Assistant for The Rolling Pin Bakery & Atelier in Kigali, Rwanda.",
+    openRouterCfg?.systemPersona ||
+      "You are Winnie – Your Sales Assistant for The Rolling Pin Bakery in Kigali, Rwanda (785 KK 785 St, At École Les Poussins, Gikondo, opposite Imvugo Niyo Ngiro Clinic).",
   );
   const [autoSync, setAutoSync] = useState(openRouterCfg?.autoSyncCatalog ?? true);
   const [saving, setSaving] = useState(false);
+
+  // Sync saved provider configuration into state whenever DB query loads or provider switches
+  useEffect(() => {
+    if (!vaultQuery.data) return;
+    if (activeCfg) {
+      setModel(activeCfg.model || DEFAULT_OPENROUTER_MODEL);
+      setTemperature(String(activeCfg.temperature ?? 0.4));
+      if (activeCfg.systemPersona) setPersona(activeCfg.systemPersona);
+      setAutoSync(activeCfg.autoSyncCatalog);
+    } else {
+      setModel(DEFAULT_OPENROUTER_MODEL);
+      setTemperature("0.4");
+      setAutoSync(true);
+    }
+  }, [activeCfg, vaultQuery.data, provider]);
 
   const [testPrompt, setTestPrompt] = useState("Recommend a cake for 15 guests in Kigali.");
   const [testing, setTesting] = useState(false);
@@ -443,7 +462,7 @@ export function AdminIntegrationsPanel({ actorEmail }: { actorEmail: string }) {
         data: {
           provider,
           apiKey: apiKeyInput.trim() || undefined,
-          model,
+          model: model.trim() || DEFAULT_OPENROUTER_MODEL,
           temperature: Math.min(1.5, Math.max(0, Number(temperature) || 0.4)),
           systemPersona: persona,
           autoSyncCatalog: autoSync,
@@ -452,7 +471,7 @@ export function AdminIntegrationsPanel({ actorEmail }: { actorEmail: string }) {
       });
       setApiKeyInput("");
       await queryClient.invalidateQueries({ queryKey: ["admin-ai-vault"] });
-      toast.success(`Saved ${provider.toUpperCase()} server key vault (${res.maskedKey || "updated"}).`);
+      toast.success(`Saved ${provider.toUpperCase()} (${model}) to vault (${res.maskedKey || "updated"}).`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save API configuration. Ensure 0002 migration is applied.");
     } finally {

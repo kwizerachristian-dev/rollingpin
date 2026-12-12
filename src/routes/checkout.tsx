@@ -32,7 +32,7 @@ const PAYMENT_INSTRUCTIONS: Record<string, string> = {
   "MTN Mobile Money": "Our bakery team will verify your MTN Mobile Money payment after you confirm via WhatsApp.",
   "Airtel Money": "Our bakery team will share the Airtel Money verification prompt after submitting.",
   "Bank Transfer": "Bank transfer details will be shared immediately on WhatsApp & order confirmation.",
-  "Pay on Pickup": "Settle in person at KK 785 St, Gikondo when collecting your fresh bakes.",
+  "Pay on Pickup": "Settle in person at 785 KK 785 St, At École Les Poussins, Gikondo when collecting your fresh bakes.",
 };
 
 function CheckoutPage() {

@@ -23,7 +23,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Artisan breads, French viennoiserie, signature patisserie, and custom celebration cakes prepared fresh daily at KK 785 St, Gikondo, Kigali.",
+          "Artisan breads, French viennoiserie, signature patisserie, and custom celebration cakes prepared fresh daily at 785 KK 785 St, At École Les Poussins, Gikondo, Kigali.",
       },
     ],
   }),
@@ -33,7 +33,7 @@ export const Route = createFileRoute("/")({
 const DEFAULT_HERO_SLIDES = [
   {
     id: "hero-1",
-    badge: `KK 785 St, Kigali · ${AVAILABILITY_BADGE}`,
+    badge: `785 KK 785 St, Gikondo · ${AVAILABILITY_BADGE}`,
     title: "Artisan bread, patisserie, and celebration cakes crafted daily.",
     subtitle:
       "Hand-laminated croissants, fresh-baked milk loaves, Blackberry Opera cakes, and custom celebration tiers baked in Gikondo by Head Chef Eric.",
@@ -58,7 +58,7 @@ const DEFAULT_HERO_SLIDES = [
     badge: "Fast & Reliable Delivery · Online 24/7",
     title: "Freshly baked every morning, ready to order anytime.",
     subtitle:
-      "Order online 24/7 for pickup at KK 785 St, Gikondo (opposite Imvugo Niyo Ngiro Clinic) or fast courier delivery across Kigali.",
+      "Order online 24/7 for pickup at 785 KK 785 St (At École Les Poussins, Gikondo, opposite Imvugo Niyo Ngiro Clinic) or fast courier delivery across Kigali.",
     image: bakeryPhotos.collectionPastries.src,
     alt: bakeryPhotos.collectionPastries.caption,
     ctaTo: "/menu",
@@ -346,7 +346,9 @@ function Home() {
               onChange={(e) => setFinderLocation(e.target.value)}
               className="mt-1.5 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 text-sm font-medium text-[#1C1917] outline-none focus:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
             >
-              <option value="pickup-gikondo">Pickup · {doc.business.address || PICKUP_ADDRESS}</option>
+              <option value="pickup-gikondo">
+                Pickup · {doc.business.address || PICKUP_ADDRESS} ({doc.business.pickupLandmark || PICKUP_LANDMARK})
+              </option>
               <option value="delivery-kigali">Courier · Fast Kigali Delivery</option>
             </select>
           </label>
