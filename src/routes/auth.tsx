@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { useSignOut } from "@/hooks/use-sign-out";
 import { supabase } from "@/integrations/supabase/client";
+import { verifyAdminRole } from "@/lib/account.functions";
 import { useI18n } from "@/lib/i18n";
 import { safeAuthDestination } from "@/lib/auth";
 
@@ -40,9 +42,26 @@ function AuthPage() {
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   const { user, isLoading } = useAuthUser();
+  const adminCheck = useQuery({
+    queryKey: ["auth-admin-check", user?.id ?? "anon"],
+    queryFn: () => verifyAdminRole(),
+    enabled: Boolean(user),
+    retry: false,
+  });
   const navigate = useNavigate();
   const signOut = useSignOut();
   const { t } = useI18n();
+
+  async function resolveSignedInTarget(): Promise<typeof redirectPath> {
+    if (search.redirect && search.redirect !== "/account") return redirectPath;
+    try {
+      const check = await verifyAdminRole();
+      if (check.isAdmin) return "/admin";
+    } catch {
+      // Fall back to standard destination
+    }
+    return redirectPath;
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -73,7 +92,8 @@ function AuthPage() {
         if (signInError) throw signInError;
         toast.success("Welcome back.");
       }
-      await navigate({ to: redirectPath });
+      const target = await resolveSignedInTarget();
+      await navigate({ to: target });
     } catch {
       setError(mode === "register" ? "Registration could not be completed. Check your details and try again." : mode === "forgot" ? "A reset email could not be sent. Check the address and try again." : "The email or password was not accepted. Please try again.");
     } finally {
@@ -89,10 +109,24 @@ function AuthPage() {
       <section className="mx-auto max-w-xl px-5 pb-28">
         {!isLoading && user ? (
           <div className="border hairline bg-card p-8 text-center">
-            <p className="eyebrow text-brass">Signed in</p>
+            <p className="eyebrow text-brass">{adminCheck.data?.isAdmin ? "Administrator signed in" : "Signed in"}</p>
             <h2 className="mt-4 text-4xl">{user.email}</h2>
-            <p className="mt-4 text-muted-foreground">Your customer account is active.</p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3"><Link to="/account" className="eyebrow bg-primary px-6 py-3 text-primary-foreground">Open my account</Link><button onClick={() => void signOut()} className="eyebrow border border-foreground/30 px-6 py-3">Sign out</button></div>
+            <p className="mt-4 text-muted-foreground">
+              {adminCheck.data?.isAdmin ? "Your administrator and customer account are active." : "Your customer account is active."}
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              {adminCheck.data?.isAdmin && (
+                <Link to="/admin" className="eyebrow bg-primary px-6 py-3 text-primary-foreground">
+                  Open Admin Dashboard
+                </Link>
+              )}
+              <Link to="/account" className="eyebrow border border-foreground/30 px-6 py-3">
+                Open my account
+              </Link>
+              <button onClick={() => void signOut()} className="eyebrow border border-foreground/30 px-6 py-3">
+                Sign out
+              </button>
+            </div>
           </div>
         ) : (
           <div className="border hairline bg-card p-6 md:p-8">

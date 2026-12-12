@@ -1,4 +1,4 @@
-export const authDestinations = ["/", "/shop", "/account", "/admin"] as const;
+export const authDestinations = ["/", "/shop", "/account", "/checkout", "/admin"] as const;
 export type AuthDestination = (typeof authDestinations)[number];
 
 export function safeAuthDestination(value: string | undefined): AuthDestination {

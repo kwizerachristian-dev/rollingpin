@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { verifyAdminRole } from "@/lib/account.functions";
 import { safeAuthDestination } from "@/lib/auth";
 
 export const Route = createFileRoute("/auth_/callback")({
@@ -27,7 +28,16 @@ function AuthCallback() {
         const { data } = await supabase.auth.getSession();
         if (!active) return;
         if (data.session) {
-          await navigate({ to: safeAuthDestination(search.redirect), replace: true });
+          let target = safeAuthDestination(search.redirect);
+          if (!search.redirect || target === "/account") {
+            try {
+              const adminCheck = await verifyAdminRole();
+              if (adminCheck.isAdmin) target = "/admin";
+            } catch {
+              // Keep standard destination if role check fails
+            }
+          }
+          await navigate({ to: target, replace: true });
         } else {
           setFailed(true);
         }
