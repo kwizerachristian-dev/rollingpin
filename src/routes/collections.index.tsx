@@ -2,7 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { BakeryBreadcrumbs } from "@/components/site/BakeryBreadcrumbs";
 import { Reveal } from "@/components/site/Reveal";
+import { CustomSectionsRenderer } from "@/components/site/CustomSections";
 import { WhyChooseUsBand } from "@/components/site/WhyChooseUsBand";
+import { useSiteConfig } from "@/hooks/use-site-config";
 import { BAKERY_COLLECTIONS } from "@/lib/catalog";
 import { useI18n, type TranslationKey } from "@/lib/i18n";
 import { resolveSiteImage } from "@/lib/site-config";
@@ -22,6 +24,7 @@ export const Route = createFileRoute("/collections/")({
 });
 
 function CollectionsOverview() {
+  const { doc } = useSiteConfig(false);
   const { t } = useI18n();
 
   return (
@@ -90,6 +93,7 @@ function CollectionsOverview() {
         </div>
       </section>
 
+      <CustomSectionsRenderer sections={doc.pages.collections} />
       <WhyChooseUsBand />
     </div>
   );

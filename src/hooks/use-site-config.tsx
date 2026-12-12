@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import {
   cloneSiteDocument,
   createDefaultSiteDocument,
+  PAGE_LABELS,
   type AuditLogEntry,
   type PageKey,
+  type PageSection,
   type SiteCheckpoint,
   type SiteDocument,
 } from "@/lib/site-config";
@@ -348,6 +350,47 @@ export function publishSiteDraft(actor = "Administrator"): SiteCheckpoint {
   return checkpoint;
 }
 
+export function publishSitePage(pageKey: PageKey, actor = "Administrator"): SiteCheckpoint {
+  const cur = loadFromStorage();
+  const now = new Date().toISOString();
+  const nextPublished = cloneSiteDocument(cur.published);
+  nextPublished.pages[pageKey] = JSON.parse(JSON.stringify(cur.draft.pages[pageKey] ?? [])) as PageSection[];
+
+  const checkpoint: SiteCheckpoint = {
+    id: `pub-${pageKey}-${Date.now()}`,
+    timestamp: now,
+    actor,
+    actorType: "admin",
+    targetPage: pageKey,
+    description: `Published "${PAGE_LABELS[pageKey]}" page live`,
+    previousState: cloneSiteDocument(cur.published),
+    nextState: nextPublished,
+  };
+
+  const auditEntry: AuditLogEntry = {
+    id: `audit-${Date.now()}`,
+    timestamp: now,
+    actor,
+    actorRole: "Administrator",
+    action: "publish_page",
+    targetPage: pageKey,
+    summary: `Published "${PAGE_LABELS[pageKey]}" page changes to live website`,
+    confirmed: true,
+  };
+
+  const nextStore: SiteCmsStore = {
+    ...cur,
+    published: nextPublished,
+    checkpoints: [checkpoint, ...cur.checkpoints].slice(0, MAX_CHECKPOINTS),
+    auditLogs: [auditEntry, ...cur.auditLogs].slice(0, 60),
+    lastPublishedAt: now,
+  };
+
+  persistLocal(nextStore);
+  void syncStoreToSupabase(nextStore, checkpoint);
+  return checkpoint;
+}
+
 export function rollbackSiteCheckpoint(
   checkpointId: string,
   mode: "previous" | "next" = "previous",
@@ -464,6 +507,7 @@ export function useSiteConfig(useDraft = false) {
     getPageSections,
     mutate: applySiteMutation,
     publish: publishSiteDraft,
+    publishPage: publishSitePage,
     rollback: rollbackSiteCheckpoint,
     recordAudit: recordSiteAuditLog,
   };

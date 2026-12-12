@@ -1,12 +1,15 @@
-import { Eye, Layers, MapPin, Pencil, Plus, Save, Share2, Tag, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Copy, Eye, Image as ImageIcon, Layers, MapPin, Pencil, Plus, Save, Search, Share2, Tag, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { bakeryPhotos } from "@/assets/bakery";
 import type { AdminProductRow } from "@/components/admin/AdminDashboardModules";
 import { ImagePickerField } from "@/components/admin/ImagePickerField";
+import { photos } from "@/data/book";
 import { useSiteConfig } from "@/hooks/use-site-config";
 import {
   deleteAdminBanner,
   deleteAdminCategory,
+  deleteAdminMediaAsset,
   upsertAdminBanner,
   upsertAdminCategory,
   type BannerRecord,
@@ -773,5 +776,245 @@ export function AdminContactSocialPanel() {
         </div>
       </div>
     </form>
+  );
+}
+
+/* ============================================================================
+ * 4. MEDIA LIBRARY PANEL (All Uploaded + Storefront + Master Book Imagery)
+ * ========================================================================== */
+export function AdminMediaLibraryPanel({
+  mediaAssets,
+  onReload,
+}: {
+  mediaAssets: MediaAssetRecord[];
+  onReload: () => Promise<void>;
+}) {
+  const [filter, setFilter] = useState<"all" | "uploaded" | "storefront" | "book">("all");
+  const [query, setQuery] = useState("");
+  const [previewItem, setPreviewItem] = useState<{ title: string; url: string; caption: string } | null>(null);
+  const [newUrl, setNewUrl] = useState("");
+
+  const combinedItems = useMemo(() => {
+    const uploaded = mediaAssets.map((a) => ({
+      id: a.id,
+      dbId: a.id,
+      title: a.name,
+      url: a.url,
+      caption: a.caption || a.alt || "Uploaded bakery asset",
+      source: "uploaded" as const,
+      createdAt: a.created_at,
+    }));
+    const storefront = Object.values(bakeryPhotos).map((p) => ({
+      id: `bakery-${p.key}`,
+      dbId: null as string | null,
+      title: p.key,
+      url: p.src,
+      caption: p.caption,
+      source: "storefront" as const,
+      createdAt: "",
+    }));
+    const book = Object.values(photos).map((p) => ({
+      id: `book-${p.key}`,
+      dbId: null as string | null,
+      title: p.key,
+      url: p.src,
+      caption: p.caption,
+      source: "book" as const,
+      createdAt: "",
+    }));
+    return [...uploaded, ...storefront, ...book];
+  }, [mediaAssets]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return combinedItems.filter((item) => {
+      if (filter !== "all" && item.source !== filter) return false;
+      if (!q) return true;
+      return item.title.toLowerCase().includes(q) || item.caption.toLowerCase().includes(q);
+    });
+  }, [combinedItems, filter, query]);
+
+  async function handleCopy(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Image URL copied to clipboard.");
+    } catch {
+      toast.info(url);
+    }
+  }
+
+  async function handleDelete(dbId: string, title: string) {
+    try {
+      await deleteAdminMediaAsset({ data: { id: dbId } });
+      await onReload();
+      toast.success(`Removed "${title}" from Media Library.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not delete media asset.");
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E7E2DA] bg-white p-5 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
+        <div>
+          <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-[#9A3412]">
+            Centralized Asset Vault
+          </p>
+          <h2 className="mt-1 font-display text-2xl font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+            Media Library ({combinedItems.length})
+          </h2>
+          <p className="mt-1 text-xs text-[#78716C]">
+            Browse, upload, copy URLs, and reuse bakery photography across Products, Banners, Categories, Blog Posts, and Visual Pages.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(["all", "uploaded", "storefront", "book"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setFilter(tab)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
+                filter === tab
+                  ? "bg-[#9A3412] text-white"
+                  : "border border-[#E7E2DA] bg-[#FAF8F5] text-[#78716C] hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F]"
+              }`}
+            >
+              {tab === "all" ? `All (${combinedItems.length})` : tab}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Upload / Add Image Box */}
+      <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
+        <div className="rounded-2xl border border-[#E7E2DA] bg-white p-5 dark:border-[#2E2723] dark:bg-[#1E1916]">
+          <h3 className="mb-3 flex items-center gap-2 font-display text-base font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+            <ImageIcon className="size-4 text-[#9A3412]" /> Upload or Add to Media Library
+          </h3>
+          <ImagePickerField
+            label="Upload File or Paste Image URL"
+            imageUrl={newUrl}
+            mediaAssets={mediaAssets}
+            onChange={(next) => setNewUrl(next.imageUrl)}
+            onMediaSaved={() => {
+              void onReload();
+            }}
+          />
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-[#E7E2DA] bg-white p-5 dark:border-[#2E2723] dark:bg-[#1E1916]">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#78716C]">Quick Search</p>
+            <div className="relative mt-2">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#78716C]" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search filenames, cake photos, book captions…"
+                className="w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] py-2.5 pl-9 pr-4 text-xs dark:border-[#2E2723] dark:bg-[#14110F]"
+              />
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-3 text-center">
+            <div className="rounded-xl bg-[#FAF8F5] p-3 dark:bg-[#14110F]">
+              <p className="font-display text-lg font-bold text-[#9A3412]">{mediaAssets.length}</p>
+              <p className="text-[0.68rem] text-[#78716C]">Uploaded Assets</p>
+            </div>
+            <div className="rounded-xl bg-[#FAF8F5] p-3 dark:bg-[#14110F]">
+              <p className="font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+                {Object.keys(bakeryPhotos).length}
+              </p>
+              <p className="text-[0.68rem] text-[#78716C]">Storefront Photos</p>
+            </div>
+            <div className="rounded-xl bg-[#FAF8F5] p-3 dark:bg-[#14110F]">
+              <p className="font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+                {Object.keys(photos).length}
+              </p>
+              <p className="text-[0.68rem] text-[#78716C]">Master Book Plates</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Media Grid */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+        {filtered.map((item) => (
+          <div
+            key={item.id}
+            className="group overflow-hidden rounded-2xl border border-[#E7E2DA] bg-white shadow-2xs transition hover:border-[#9A3412]/50 dark:border-[#2E2723] dark:bg-[#1E1916]"
+          >
+            <div className="relative aspect-[4/3] overflow-hidden bg-[#FAF8F5] dark:bg-[#14110F]">
+              <img
+                src={item.url}
+                alt={item.caption}
+                className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+              />
+              <span className="absolute left-2 top-2 rounded-full bg-black/65 px-2 py-0.5 text-[0.58rem] font-semibold uppercase tracking-wider text-white">
+                {item.source}
+              </span>
+            </div>
+            <div className="p-3">
+              <p className="truncate text-xs font-bold text-[#1C1917] dark:text-[#FAF8F5]">{item.title}</p>
+              <p className="mt-0.5 truncate text-[0.68rem] text-[#78716C]">{item.caption}</p>
+              <div className="mt-2.5 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void handleCopy(item.url)}
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-full border border-[#E7E2DA] py-1 text-[0.65rem] font-semibold hover:border-[#9A3412] hover:text-[#9A3412] dark:border-[#2E2723]"
+                >
+                  <Copy className="size-3" /> Copy URL
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Preview ${item.title}`}
+                  onClick={() => setPreviewItem({ title: item.title, url: item.url, caption: item.caption })}
+                  className="rounded-full border border-[#E7E2DA] p-1.5 text-[#78716C] hover:border-[#9A3412] hover:text-[#9A3412] dark:border-[#2E2723]"
+                >
+                  <Eye className="size-3" />
+                </button>
+                {item.dbId && (
+                  <button
+                    type="button"
+                    aria-label={`Delete ${item.title}`}
+                    onClick={() => void handleDelete(item.dbId!, item.title)}
+                    className="rounded-full border border-[#E7E2DA] p-1.5 text-red-600 hover:bg-red-50 dark:border-[#2E2723]"
+                  >
+                    <Trash2 className="size-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {previewItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setPreviewItem(null)}
+        >
+          <div
+            className="max-w-2xl overflow-hidden rounded-3xl bg-white p-4 dark:bg-[#1E1916]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img src={previewItem.url} alt={previewItem.title} className="max-h-[70vh] w-full rounded-2xl object-contain" />
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <div>
+                <p className="font-display text-base font-bold">{previewItem.title}</p>
+                <p className="text-xs text-[#78716C]">{previewItem.caption}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewItem(null)}
+                className="rounded-full bg-[#9A3412] px-4 py-1.5 text-xs font-semibold text-white"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

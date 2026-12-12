@@ -14,11 +14,12 @@ import { AuthSocialButtons } from "@/components/site/AuthSocialButtons";
 import { BakeryLogo } from "@/components/site/BakeryLogo";
 import { RollingPinAiAgent } from "@/components/site/RollingPinAiAgent";
 import { SiteHeader } from "@/components/site/SiteHeader";
-import { applySiteMutation, rollbackSiteCheckpoint } from "@/hooks/use-site-config";
+import { applySiteMutation, publishSitePage, rollbackSiteCheckpoint } from "@/hooks/use-site-config";
 import { processAiMessage } from "@/lib/ai-agent-engine";
 import {
   ALL_SUBCATEGORIES,
   BAKERY_COLLECTIONS,
+  PRODUCT_META_BY_SLUG,
   enrichProducts,
   resolveProductTaxonomy,
 } from "@/lib/catalog";
@@ -316,5 +317,47 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     expect(WHATSAPP_PHONE).toBe("+250783354419");
     expect(PICKUP_ADDRESS).toBe("785 KK 785 St");
     expect(PICKUP_LANDMARK).toBe("At École Les Poussins, Gikondo, opposite Imvugo Niyo Ngiro Clinic");
+  });
+
+  it("supports per-page Visual Site Editor publishing and exact menu product variations/taxonomy", () => {
+    const docBefore = createDefaultSiteDocument();
+    expect(docBefore.pages.collections).toBeDefined();
+    expect(docBefore.pages.blog).toBeDefined();
+    expect(docBefore.pages["custom-cake"]).toBeDefined();
+
+    // Stage drafts on two separate pages, then publish only one page live individually
+    const firstCheckpoint = applySiteMutation(
+      (doc) => {
+        if (doc.pages.menu[0]) doc.pages.menu[0].heading = "Edited Menu Heading";
+      },
+      { targetPage: "menu", description: "Edit Menu heading", actor: "admin", actorType: "admin", autoPublish: false },
+    );
+    applySiteMutation(
+      (doc) => {
+        if (doc.pages.blog[0]) doc.pages.blog[0].heading = "Staged Blog Heading";
+      },
+      { targetPage: "blog", description: "Edit Blog heading", actor: "admin", actorType: "admin", autoPublish: false },
+    );
+
+    const publishedMenuCp = publishSitePage("menu", "chefericnorman@gmail.com");
+    expect(publishedMenuCp.nextState.pages.menu[0]?.heading).toBe("Edited Menu Heading");
+    expect(publishedMenuCp.nextState.pages.blog[0]?.heading).not.toBe("Staged Blog Heading");
+    rollbackSiteCheckpoint(firstCheckpoint.id, "previous", "test", true);
+
+    // Exact menu products & price/flavour variants
+    expect(PRODUCT_META_BY_SLUG["birthday-cake"]?.sizes?.length).toBe(3);
+    expect(PRODUCT_META_BY_SLUG["strawberry-tartelettes"]?.sizes?.[0]?.priceDeltaRwf).toBe(0);
+    expect(PRODUCT_META_BY_SLUG["strawberry-tartelettes"]?.sizes?.[1]?.priceDeltaRwf).toBe(18000);
+    expect(PRODUCT_META_BY_SLUG["chocolate-tartlets"]?.sizes?.[1]?.priceDeltaRwf).toBe(18000);
+    expect(PRODUCT_META_BY_SLUG["cookies-packet"]?.flavours).toEqual(["Vanilla", "Marble", "Chocolate Chip"]);
+
+    // Apple pie must map to Pastries & Treats -> Pastries & Treats (never Meat Pies)
+    const applePieTax = resolveProductTaxonomy("Pastries & Treats", "apple-pie");
+    expect(applePieTax.collectionSlug).toBe("pastries-treats");
+    expect(applePieTax.subcategoryName).not.toBe("Meat Pies");
+
+    const bananaLoafTax = resolveProductTaxonomy("Birthday & Celebration Cakes", "banana-loaf");
+    expect(bananaLoafTax.collectionSlug).toBe("cakes");
+    expect(bananaLoafTax.subcategoryName).toBe("Birthday & Celebration Cakes");
   });
 });

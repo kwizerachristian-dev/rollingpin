@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { BakeryBreadcrumbs } from "@/components/site/BakeryBreadcrumbs";
+import { CustomSectionsRenderer } from "@/components/site/CustomSections";
 import { useSiteConfig } from "@/hooks/use-site-config";
 import { useI18n } from "@/lib/i18n";
 import { resolveSiteImage } from "@/lib/site-config";
@@ -259,6 +260,7 @@ function BlogIndexPage() {
           </div>
         </div>
       </section>
+      <CustomSectionsRenderer sections={doc.pages.blog} />
     </div>
   );
 }

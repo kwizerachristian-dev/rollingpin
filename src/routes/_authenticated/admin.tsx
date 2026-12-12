@@ -4,8 +4,10 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Bot,
   FolderTree,
   Globe,
+  Image as ImageIcon,
   ImagePlus,
   KeyRound,
   LayoutDashboard,
@@ -47,7 +49,9 @@ import {
   AdminBannersPanel,
   AdminCategoriesFullPanel,
   AdminContactSocialPanel,
+  AdminMediaLibraryPanel,
 } from "@/components/admin/AdminMediaAndContactPanels";
+import { AdminWinnieCopilotPanel } from "@/components/admin/AdminWinnieCopilotPanel";
 import { VisualSiteEditor } from "@/components/admin/VisualSiteEditor";
 import { BakeryLogo } from "@/components/site/BakeryLogo";
 import { useAuthUser } from "@/hooks/use-auth-user";
@@ -74,10 +78,12 @@ export const Route = createFileRoute("/_authenticated/admin")({
 
 type AdminModule =
   | "dashboard"
+  | "winnie-copilot"
   | "orders"
   | "deliveries"
   | "inventory"
   | "categories"
+  | "media"
   | "banners"
   | "customers"
   | "blog"
@@ -99,6 +105,7 @@ const ADMIN_GROUPS: NavGroup[] = [
     group: "Commerce",
     items: [
       { id: "dashboard", label: "Overview", icon: LayoutDashboard },
+      { id: "winnie-copilot", label: "Winnie AI Copilot", icon: Bot },
       { id: "orders", label: "Orders & Requests", icon: ShoppingBag },
       { id: "deliveries", label: "Kigali Deliveries", icon: Truck },
     ],
@@ -108,6 +115,7 @@ const ADMIN_GROUPS: NavGroup[] = [
     items: [
       { id: "inventory", label: "Products / Inventory", icon: Package },
       { id: "categories", label: "Categories", icon: FolderTree },
+      { id: "media", label: "Media Library", icon: ImageIcon },
     ],
   },
   {
@@ -382,6 +390,12 @@ function AdminPage() {
                 onNavigateTab={(t) => setActiveModule(t as AdminModule)}
               />
             )}
+            {activeModule === "winnie-copilot" && (
+              <AdminWinnieCopilotPanel
+                actorEmail={actorEmail}
+                onDataMutated={reloadAllAdminData}
+              />
+            )}
             {activeModule === "analytics" && (
               <AdminAnalyticsPanel orders={data.orders} enquiries={data.enquiries} />
             )}
@@ -402,6 +416,12 @@ function AdminPage() {
               <AdminCategoriesFullPanel
                 categories={data.categories}
                 products={data.products}
+                mediaAssets={data.mediaAssets}
+                onReload={reloadAllAdminData}
+              />
+            )}
+            {activeModule === "media" && (
+              <AdminMediaLibraryPanel
                 mediaAssets={data.mediaAssets}
                 onReload={reloadAllAdminData}
               />
@@ -444,10 +464,10 @@ function AdminPage() {
       >
         {[
           { id: "dashboard" as AdminModule, label: "Overview", icon: LayoutDashboard },
+          { id: "winnie-copilot" as AdminModule, label: "Copilot", icon: Bot },
           { id: "orders" as AdminModule, label: "Orders", icon: ShoppingBag },
           { id: "inventory" as AdminModule, label: "Products", icon: Package },
-          { id: "blog" as AdminModule, label: "Blog", icon: BookOpen },
-          { id: "integrations" as AdminModule, label: "AI Keys", icon: KeyRound },
+          { id: "media" as AdminModule, label: "Media", icon: ImageIcon },
         ].map((item) => {
           const Icon = item.icon;
           const active = activeModule === item.id;
@@ -476,7 +496,9 @@ function AdminPage() {
             className="w-full max-w-3xl rounded-3xl border border-[#E7E2DA] bg-white p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-[#E7E2DA] pb-3">
-              <span className="font-display text-lg font-bold text-[#1C1917]">All Operations Modules (13)</span>
+              <span className="font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+                All Operations Modules ({FLAT_MODULES.length})
+              </span>
               <button type="button" onClick={() => setLauncherOpen(false)} className="rounded-full border border-[#E7E2DA] p-1.5">
                 <X className="size-4" />
               </button>

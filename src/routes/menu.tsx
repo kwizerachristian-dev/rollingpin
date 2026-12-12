@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { BakeryBreadcrumbs } from "@/components/site/BakeryBreadcrumbs";
 import { BakeryLogo } from "@/components/site/BakeryLogo";
 import { CheckoutDrawer } from "@/components/site/CheckoutDrawer";
+import { CustomSectionsRenderer } from "@/components/site/CustomSections";
 import { WhyChooseUsBand } from "@/components/site/WhyChooseUsBand";
 import { useCart } from "@/hooks/use-cart";
 import { useSiteConfig } from "@/hooks/use-site-config";
@@ -635,6 +636,7 @@ function BakeryMenuPage() {
       </footer>
 
       <div className="no-print">
+        <CustomSectionsRenderer sections={doc.pages.menu} />
         <WhyChooseUsBand />
       </div>
       {viewMode === "online" && (

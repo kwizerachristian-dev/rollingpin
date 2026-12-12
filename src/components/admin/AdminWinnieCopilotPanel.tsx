@@ -1,0 +1,453 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  CheckCircle2,
+  MessageSquarePlus,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import winnieLogo from "@/assets/winnie-logo.jpg";
+import { useSiteConfig } from "@/hooks/use-site-config";
+import {
+  deleteCopilotThread,
+  listCopilotThreads,
+  saveCopilotThread,
+  winnieAdminCopilotChat,
+  type CopilotSiteMutation,
+  type CopilotThreadMessage,
+  type CopilotThreadRecord,
+} from "@/lib/ai.functions";
+import type { PageKey } from "@/lib/site-config";
+import { cn } from "@/lib/utils";
+
+const LOCAL_THREADS_KEY = "rolling-pin-admin-copilot-threads-v1";
+const ACTIVE_THREAD_KEY = "rolling-pin-admin-copilot-active-v1";
+
+function nowTime() {
+  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function makeWelcomeMessage(): CopilotThreadMessage {
+  return {
+    id: `welcome-${Date.now()}`,
+    role: "assistant",
+    timestamp: nowTime(),
+    text: "Hello! I am Winnie AI Copilot inside your Admin Workspace. You are already signed in as an Administrator — ask me for live order/inventory analytics or instruct me directly to create/edit/delete products, adjust stock or prices, update orders, launch promotions, or edit and publish website pages.",
+  };
+}
+
+function createFreshThread(): CopilotThreadRecord {
+  return {
+    id: `local-${Date.now()}`,
+    title: "New Copilot Session",
+    messages: [makeWelcomeMessage()],
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export function AdminWinnieCopilotPanel({
+  actorEmail,
+  onDataMutated,
+}: {
+  actorEmail: string;
+  onDataMutated?: () => Promise<void>;
+}) {
+  const queryClient = useQueryClient();
+  const { mutate: mutateSite } = useSiteConfig(true);
+  const copilotChatFn = useServerFn(winnieAdminCopilotChat);
+  const listThreadsFn = useServerFn(listCopilotThreads);
+  const saveThreadFn = useServerFn(saveCopilotThread);
+  const deleteThreadFn = useServerFn(deleteCopilotThread);
+
+  const threadsQuery = useQuery({
+    queryKey: ["admin-copilot-threads"],
+    queryFn: () => listThreadsFn(),
+    staleTime: 30_000,
+  });
+
+  const [threads, setThreads] = useState<CopilotThreadRecord[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem(LOCAL_THREADS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as CopilotThreadRecord[];
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch {
+        // Ignore storage read error
+      }
+    }
+    return [createFreshThread()];
+  });
+
+  const [activeId, setActiveId] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      return window.localStorage.getItem(ACTIVE_THREAD_KEY) || "";
+    }
+    return "";
+  });
+
+  // Hydrate saved Supabase threads seamlessly once loaded
+  useEffect(() => {
+    const dbThreads = threadsQuery.data ?? [];
+    if (dbThreads.length > 0) {
+      setThreads(dbThreads);
+      setActiveId((prev) => (prev && dbThreads.some((t) => t.id === prev) ? prev : dbThreads[0]!.id));
+    } else if (!activeId && threads[0]) {
+      setActiveId(threads[0].id);
+    }
+  }, [threadsQuery.data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Persist locally on every thread change so zero context is ever lost
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(LOCAL_THREADS_KEY, JSON.stringify(threads.slice(0, 30)));
+      if (activeId) window.localStorage.setItem(ACTIVE_THREAD_KEY, activeId);
+    } catch {
+      // Ignore storage write error
+    }
+  }, [threads, activeId]);
+
+  const activeThread = threads.find((t) => t.id === activeId) ?? threads[0] ?? createFreshThread();
+  const [input, setInput] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [activeThread.messages.length, thinking]);
+
+  function applySiteMutations(mutations: CopilotSiteMutation[]) {
+    for (const m of mutations) {
+      if (m.type === "update_site_page" && m.page) {
+        const pg = m.page as PageKey;
+        mutateSite(
+          (doc) => {
+            const list = doc.pages[pg];
+            if (!list || list.length === 0) return;
+            const target = list[0]!;
+            if (m.heading) target.heading = m.heading;
+            if (m.body) target.body = m.body;
+            if (m.eyebrow) target.eyebrow = m.eyebrow;
+          },
+          {
+            targetPage: pg,
+            description: `Winnie Copilot updated ${pg} page`,
+            actor: actorEmail,
+            actorType: "ai_agent",
+            autoPublish: true,
+          },
+        );
+      } else if (m.type === "update_business_contact") {
+        mutateSite(
+          (doc) => {
+            if (m.phone) {
+              doc.business.phone = m.phone;
+              doc.business.phoneDisplay = m.phone;
+            }
+            if (m.whatsappPhone) doc.business.whatsappPhone = m.whatsappPhone;
+            if (m.email) doc.business.email = m.email;
+            if (m.address) doc.business.address = m.address;
+          },
+          {
+            targetPage: "contact",
+            description: "Winnie Copilot updated business contact details",
+            actor: actorEmail,
+            actorType: "ai_agent",
+            autoPublish: true,
+          },
+        );
+      }
+    }
+  }
+
+  async function persistThreadToDb(thread: CopilotThreadRecord) {
+    try {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(thread.id);
+      const res = await saveThreadFn({
+        data: {
+          ...(isUuid ? { id: thread.id } : {}),
+          title: thread.title,
+          messages: thread.messages,
+        },
+      });
+      if (res.id && !isUuid) {
+        const newUuid = res.id;
+        setThreads((prev) => prev.map((t) => (t.id === thread.id ? { ...t, id: newUuid } : t)));
+        setActiveId(newUuid);
+      }
+    } catch {
+      // LocalStorage preserves full history automatically even before 0005 SQL
+    }
+  }
+
+  async function sendInstruction(rawText?: string) {
+    const text = (rawText ?? input).trim();
+    if (!text || thinking) return;
+
+    const userMsg: CopilotThreadMessage = {
+      id: `u-${Date.now()}`,
+      role: "user",
+      text,
+      timestamp: nowTime(),
+    };
+    const nextTitle =
+      activeThread.title === "New Copilot Session"
+        ? text.slice(0, 48)
+        : activeThread.title;
+
+    const updatedWithUser: CopilotThreadRecord = {
+      ...activeThread,
+      title: nextTitle,
+      messages: [...activeThread.messages, userMsg],
+      updated_at: new Date().toISOString(),
+    };
+    setThreads((prev) => prev.map((t) => (t.id === activeThread.id ? updatedWithUser : t)));
+    if (!rawText) setInput("");
+
+    setThinking(true);
+    try {
+      const historyPayload = updatedWithUser.messages.slice(-14).map((m) => ({
+        role: m.role,
+        text: m.text,
+      }));
+      const res = await copilotChatFn({
+        data: { message: text, history: historyPayload },
+      });
+
+      if (res.siteMutations.length > 0) {
+        applySiteMutations(res.siteMutations);
+      }
+      if (res.executedOps.length > 0) {
+        await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+        await queryClient.invalidateQueries({ queryKey: ["shop-products"] });
+        await queryClient.invalidateQueries({ queryKey: ["public-categories"] });
+        await queryClient.invalidateQueries({ queryKey: ["public-campaigns"] });
+        await onDataMutated?.();
+        toast.success(`Winnie Copilot executed ${res.executedOps.length} operation(s).`);
+      }
+
+      const aiMsg: CopilotThreadMessage = {
+        id: `a-${Date.now()}`,
+        role: "assistant",
+        text: res.reply,
+        timestamp: nowTime(),
+        executedOps: res.executedOps.length > 0 ? res.executedOps : undefined,
+      };
+      const finalThread: CopilotThreadRecord = {
+        ...updatedWithUser,
+        messages: [...updatedWithUser.messages, aiMsg],
+        updated_at: new Date().toISOString(),
+      };
+      setThreads((prev) => prev.map((t) => (t.id === updatedWithUser.id ? finalThread : t)));
+      void persistThreadToDb(finalThread);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Winnie Copilot could not complete that request.");
+    } finally {
+      setThinking(false);
+    }
+  }
+
+  function startNewThread() {
+    const fresh = createFreshThread();
+    setThreads((prev) => [fresh, ...prev]);
+    setActiveId(fresh.id);
+  }
+
+  async function removeThread(id: string) {
+    const remaining = threads.filter((t) => t.id !== id);
+    if (remaining.length === 0) {
+      const fresh = createFreshThread();
+      setThreads([fresh]);
+      setActiveId(fresh.id);
+    } else {
+      setThreads(remaining);
+      if (activeId === id) setActiveId(remaining[0]!.id);
+    }
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id)) {
+      await deleteThreadFn({ data: { id } }).catch(() => {});
+    }
+  }
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[290px_1fr]">
+      {/* Left Conversation History Sidebar */}
+      <aside className="flex h-[calc(100vh-12rem)] min-h-[520px] flex-col rounded-2xl border border-[#E7E2DA] bg-white p-4 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
+        <div className="flex items-center justify-between border-b border-[#E7E2DA] pb-3 dark:border-[#2E2723]">
+          <div>
+            <p className="font-display text-sm font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+              Copilot Memory
+            </p>
+            <p className="text-[0.65rem] text-[#78716C] dark:text-[#A89F95]">
+              Saved conversations ({threads.length})
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={startNewThread}
+            className="inline-flex items-center gap-1 rounded-full bg-[#9A3412] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#7C2D12]"
+          >
+            <MessageSquarePlus className="size-3.5" /> New
+          </button>
+        </div>
+
+        <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
+          {threads.map((thread) => (
+            <div
+              key={thread.id}
+              className={cn(
+                "group flex items-start justify-between gap-2 rounded-xl border p-3 transition",
+                thread.id === activeThread.id
+                  ? "border-[#9A3412] bg-[#FFF7ED] dark:border-[#F59E0B]/50 dark:bg-[#2C1E15]"
+                  : "border-[#E7E2DA] bg-[#FAF8F5] hover:border-[#9A3412]/40 dark:border-[#2E2723] dark:bg-[#14110F]",
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => setActiveId(thread.id)}
+                className="min-w-0 flex-1 text-left"
+              >
+                <p className="truncate font-display text-xs font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+                  {thread.title}
+                </p>
+                <p className="mt-0.5 text-[0.62rem] text-[#78716C] dark:text-[#A89F95]">
+                  {thread.messages.length} msgs · {new Date(thread.updated_at).toLocaleDateString()}
+                </p>
+              </button>
+              <button
+                type="button"
+                aria-label="Delete thread"
+                onClick={() => void removeThread(thread.id)}
+                className="rounded p-1 text-[#78716C] opacity-60 hover:text-red-600 group-hover:opacity-100"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </aside>
+
+      {/* Main Dedicated Admin Winnie Copilot Workspace */}
+      <section className="flex h-[calc(100vh-12rem)] min-h-[520px] flex-col overflow-hidden rounded-2xl border border-[#E7E2DA] bg-white shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E2DA] bg-[#FAF8F5] px-5 py-3.5 dark:border-[#2E2723] dark:bg-[#14110F]">
+          <div className="flex items-center gap-3">
+            <img
+              src={winnieLogo}
+              alt="Winnie AI Copilot"
+              className="size-10 rounded-full border border-[#E7E2DA] object-cover dark:border-[#2E2723]"
+            />
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+                Winnie AI Copilot
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF7ED] px-2.5 py-0.5 text-[0.65rem] font-semibold text-[#9A3412] dark:bg-[#9A3412]/25 dark:text-[#FDBA74]">
+                  <ShieldCheck className="size-3" /> Authorized Operations Access
+                </span>
+              </h2>
+              <p className="text-xs text-[#78716C] dark:text-[#A89F95]">
+                Direct CRUD control over products, stock, categories, orders, promos &amp; pages — zero re-auth prompts.
+              </p>
+            </div>
+          </div>
+        </header>
+
+        {/* Message Stream */}
+        <div
+          ref={scrollRef}
+          className="flex-1 space-y-4 overflow-y-auto bg-[#FAF8F5]/60 p-5 dark:bg-[#14110F]/60"
+        >
+          {activeThread.messages.map((msg) => (
+            <div
+              key={msg.id}
+              className={cn("flex flex-col gap-1.5", msg.role === "user" ? "items-end" : "items-start")}
+            >
+              <div
+                className={cn(
+                  "max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-2xs",
+                  msg.role === "user"
+                    ? "rounded-br-xs bg-[#9A3412] text-white"
+                    : "rounded-bl-xs border border-[#E7E2DA] bg-white text-[#1C1917] dark:border-[#2E2723] dark:bg-[#1E1916] dark:text-[#FAF8F5]",
+                )}
+              >
+                <p className="whitespace-pre-wrap">{msg.text}</p>
+                <span
+                  className={cn(
+                    "mt-1 block text-right text-[0.6rem] tabular-nums",
+                    msg.role === "user" ? "text-white/75" : "text-[#78716C] dark:text-[#A89F95]",
+                  )}
+                >
+                  {msg.timestamp}
+                </span>
+              </div>
+
+              {msg.executedOps && msg.executedOps.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {msg.executedOps.map((op) => (
+                    <span
+                      key={op}
+                      className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-[0.68rem] font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                    >
+                      <CheckCircle2 className="size-3" /> {op}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+
+          {thinking && (
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-[#E7E2DA] bg-white px-4 py-2.5 text-xs text-[#78716C] dark:border-[#2E2723] dark:bg-[#1E1916]">
+              <Sparkles className="size-3.5 animate-pulse text-[#9A3412]" /> Winnie Copilot is analyzing &amp; executing…
+            </div>
+          )}
+        </div>
+
+        {/* Quick Admin Prompt Chips */}
+        <div className="flex gap-1.5 overflow-x-auto border-t border-[#E7E2DA] bg-white px-4 py-2.5 no-scrollbar dark:border-[#2E2723] dark:bg-[#1E1916]">
+          {[
+            "Summarize live orders, revenue, and low-stock products",
+            "Set the stock of Croissant to 40",
+            "Create a 10% weekend promotion code WEEKEND10",
+            "Update homepage hero heading to Freshly Baked Daily in Gikondo",
+          ].map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() => void sendInstruction(prompt)}
+              className="shrink-0 rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-1 text-[0.68rem] font-medium text-[#1C1917] transition hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+
+        {/* Composer */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void sendInstruction();
+          }}
+          className="flex items-center gap-2.5 border-t border-[#E7E2DA] bg-white p-3.5 dark:border-[#2E2723] dark:bg-[#1E1916]"
+        >
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Instruct Winnie Copilot (e.g., 'Add product Cinnamon Roll 1500 in Croissants' or 'Set Brown bread loaf price to 1500')…"
+            className="flex-1 rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-4 py-2.5 text-xs text-[#1C1917] outline-none focus:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
+          />
+          <button
+            type="submit"
+            disabled={thinking}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#9A3412] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#7C2D12]"
+          >
+            <Send className="size-3.5" /> Run
+          </button>
+        </form>
+      </section>
+    </div>
+  );
+}

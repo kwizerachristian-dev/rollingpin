@@ -14,14 +14,17 @@ import {
 
 export type PageKey =
   | "home"
+  | "about"
+  | "collections"
   | "shop"
   | "menu"
+  | "custom-cake"
   | "head-chef"
   | "creations"
   | "recipes"
   | "master-book"
-  | "contact"
-  | "about";
+  | "blog"
+  | "contact";
 
 export type SectionLayout =
   | "hero"
@@ -223,14 +226,17 @@ export interface AuditLogEntry {
 
 export const PAGE_LABELS: Record<PageKey, string> = {
   home: "Home",
+  about: "Our Story",
+  collections: "Collections",
   shop: "Shop",
   menu: "Menu",
+  "custom-cake": "Custom Cakes",
   "head-chef": "Head Chef",
   creations: "Creations",
   recipes: "Recipes",
   "master-book": "Master Book Gallery",
+  blog: "Blog & Journal",
   contact: "Contact",
-  about: "Our Story",
 };
 
 export function resolveSiteImage(imageKey?: string | null, imageUrl?: string | null): { src: string; caption: string } | undefined {
@@ -519,6 +525,45 @@ export function createDefaultSiteDocument(): SiteDocument {
           heading: "The Art of Fine Baking in Kigali.",
           body: "From morning sourdough and flaky croissants to celebratory tiered cakes crafted with passion, purpose, and quality ingredients.",
           imageKey: "team",
+          layout: "hero",
+          visible: true,
+          order: 1,
+        },
+      ],
+      collections: [
+        {
+          id: "collections-hero",
+          label: "Collections Showcase Header",
+          eyebrow: "Four Signature Collections",
+          heading: "Cakes, Breads, Pastries & Savouries.",
+          body: "Every handcrafted collection baked daily at 785 KK 785 St, Gikondo with French lamination and East African warmth.",
+          imageKey: "opera",
+          layout: "hero",
+          visible: true,
+          order: 1,
+        },
+      ],
+      "custom-cake": [
+        {
+          id: "custom-cake-hero",
+          label: "Custom Cake Commissions Header",
+          eyebrow: "Bespoke Celebration Cakes",
+          heading: "Made for your special moments.",
+          body: "Birthday cakes, multi-tier weddings, and bespoke corporate centrepieces tailored to your flavours, inscription, and celebration date.",
+          imageKey: "celebration",
+          layout: "hero",
+          visible: true,
+          order: 1,
+        },
+      ],
+      blog: [
+        {
+          id: "blog-hero",
+          label: "Culinary Journal & Stories Header",
+          eyebrow: "Chef Eric's Journal",
+          heading: "Notes from the Pastry Kitchen.",
+          body: "Seasonal releases, sourdough notes, dessert architecture, and behind-the-scenes stories from The Rolling Pin Bakery.",
+          imageKey: "teamGlazing",
           layout: "hero",
           visible: true,
           order: 1,

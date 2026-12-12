@@ -386,6 +386,16 @@ export const saveAdminMediaAsset = createServerFn({ method: "POST" })
     return inserted as MediaAssetRecord;
   });
 
+export const deleteAdminMediaAsset = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { error } = await context.supabase.from("media_assets" as never).delete().eq("id", data.id);
+    if (error) throw new Error(error.message || "Could not delete media asset.");
+    return { ok: true as const };
+  });
+
 const storefrontOrderSchema = z.object({
   items: z
     .array(z.object({ product_id: z.string().uuid(), quantity: z.number().int().min(1).max(20) }))

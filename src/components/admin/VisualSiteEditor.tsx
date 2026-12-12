@@ -43,12 +43,16 @@ type ViewportMode = "desktop" | "tablet" | "mobile";
 
 const ALL_PAGES: PageKey[] = [
   "home",
+  "about",
+  "collections",
   "shop",
   "menu",
+  "custom-cake",
   "head-chef",
   "creations",
   "recipes",
   "master-book",
+  "blog",
   "contact",
 ];
 
@@ -71,6 +75,7 @@ export function VisualSiteEditor({ actorEmail }: { actorEmail: string }) {
     lastPublishedAt,
     mutate,
     publish,
+    publishPage,
     rollback,
   } = useSiteConfig(true);
 
@@ -244,11 +249,16 @@ export function VisualSiteEditor({ actorEmail }: { actorEmail: string }) {
     }
   };
 
+  const pageHasDraftChanges = (page: PageKey) =>
+    JSON.stringify(draft.pages[page] ?? []) !== JSON.stringify(published.pages[page] ?? []);
+
+  const selectedPageHasChanges = pageHasDraftChanges(selectedPage);
+
   return (
     <div className="space-y-6">
       <ModuleAnalyticsStrip
         metrics={[
-          { label: "Managed Pages", value: String(ALL_PAGES.length), sublabel: `${sections.length} sections on ${PAGE_LABELS[selectedPage]}`, highlight: true, sparkline: [4, 5, 6, 8, 8] },
+          { label: "Managed Pages", value: String(ALL_PAGES.length), sublabel: `${sections.length} sections on ${PAGE_LABELS[selectedPage]}`, highlight: true, sparkline: [4, 6, 8, 10, ALL_PAGES.length] },
           { label: "Media Library", value: String(activeDoc.mediaLibrary.length), sublabel: "Curated & uploaded assets", sparkline: [12, 16, 18, 22, activeDoc.mediaLibrary.length] },
           { label: "Custom Recipes", value: String(activeDoc.customRecipes.length), sublabel: "+ 44 Master Book recipes", sparkline: [1, 2, 3, 4, activeDoc.customRecipes.length] },
           { label: "Checkpoints", value: String(checkpoints.length), sublabel: hasUnpublishedChanges ? "Draft staged" : "Synced live", sparkline: [1, 2, 4, 5, checkpoints.length] },
@@ -259,7 +269,10 @@ export function VisualSiteEditor({ actorEmail }: { actorEmail: string }) {
         <div>
           <p className="eyebrow text-brass">Visual Website Builder & Site Configuration</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {hasUnpublishedChanges ? "Unpublished draft changes pending" : "Live website matches draft"}
+            {selectedPageHasChanges
+              ? `${PAGE_LABELS[selectedPage]} has unpublished edits`
+              : `${PAGE_LABELS[selectedPage]} matches live`}
+            {hasUnpublishedChanges && !selectedPageHasChanges ? " · Other pages have staged edits" : ""}
             {lastSavedAt ? ` · Autosaved ${new Date(lastSavedAt).toLocaleTimeString()}` : ""}
             {lastPublishedAt ? ` · Last published ${new Date(lastPublishedAt).toLocaleTimeString()}` : ""}
           </p>
@@ -275,13 +288,27 @@ export function VisualSiteEditor({ actorEmail }: { actorEmail: string }) {
           </button>
           <Button
             type="button"
+            variant="outline"
+            onClick={() => {
+              publishPage(selectedPage, actorEmail);
+              toast.success(`Published "${PAGE_LABELS[selectedPage]}" live!`);
+            }}
+            className={cn(
+              "eyebrow h-auto gap-1.5 px-4 py-2.5 text-[0.65rem]",
+              selectedPageHasChanges ? "border-[#9A3412] bg-[#FFF7ED] text-[#9A3412] hover:bg-[#9A3412] hover:text-white" : "",
+            )}
+          >
+            <Check className="size-3.5" /> Publish {PAGE_LABELS[selectedPage]} Live
+          </Button>
+          <Button
+            type="button"
             onClick={() => {
               publish(actorEmail);
-              toast.success("All visual edits published to the live website.");
+              toast.success("All visual edits across every page published live.");
             }}
             className="eyebrow h-auto gap-2 bg-primary px-5 py-2.5 text-white transition hover:bg-brand"
           >
-            <Check className="size-4" /> Publish Live
+            <Check className="size-4" /> Publish All Pages
           </Button>
         </div>
       </div>
@@ -319,23 +346,35 @@ export function VisualSiteEditor({ actorEmail }: { actorEmail: string }) {
           <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
             <div className="flex flex-wrap items-center gap-1.5 border hairline bg-card p-3">
               <span className="eyebrow mr-2 text-[0.6rem] text-brass">Page:</span>
-              {ALL_PAGES.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => {
-                    setSelectedPage(p);
-                    const first = [...(draft.pages[p] ?? [])].sort((a, b) => a.order - b.order)[0];
-                    if (first) setSelectedSectionId(first.id);
-                  }}
-                  className={cn(
-                    "px-2.5 py-1 text-xs transition",
-                    selectedPage === p ? "bg-brand text-white font-medium" : "hover:bg-paper",
-                  )}
-                >
-                  {PAGE_LABELS[p]}
-                </button>
-              ))}
+              {ALL_PAGES.map((p) => {
+                const dirty = pageHasDraftChanges(p);
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => {
+                      setSelectedPage(p);
+                      const first = [...(draft.pages[p] ?? [])].sort((a, b) => a.order - b.order)[0];
+                      if (first) setSelectedSectionId(first.id);
+                    }}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition",
+                      selectedPage === p ? "bg-brand text-white font-medium" : "hover:bg-paper",
+                    )}
+                  >
+                    <span>{PAGE_LABELS[p]}</span>
+                    {dirty && (
+                      <span
+                        title="Unpublished changes on this page"
+                        className={cn(
+                          "size-1.5 rounded-full",
+                          selectedPage === p ? "bg-[#FDE68A]" : "bg-[#9A3412]",
+                        )}
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             <form onSubmit={runAiInstruction} className="flex items-center gap-2 border hairline bg-card px-3 py-2">

@@ -951,6 +951,7 @@ export function AdminInventoryPanel({
   const [mode, setMode] = useState<"shop" | "menu">("shop");
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
   const [selectedFilterCategory, setSelectedFilterCategory] = useState<string>("all");
+  const [showArchived, setShowArchived] = useState(false);
   const [addingCategoryOpen, setAddingCategoryOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategorySubcategories, setNewCategorySubcategories] = useState("");
@@ -1150,7 +1151,14 @@ export function AdminInventoryPanel({
     toast.success(`Imported ${imported} CSV product row(s) into Supabase.`);
   }
 
-  const allListItems = mode === "shop" ? products : menuItems;
+  const archivedCount = useMemo(
+    () => (mode === "shop" ? products : menuItems).filter((item) => !item.available).length,
+    [mode, products, menuItems],
+  );
+  const allListItems = useMemo(() => {
+    const source = mode === "shop" ? products : menuItems;
+    return showArchived ? source : source.filter((item) => item.available);
+  }, [mode, products, menuItems, showArchived]);
   const listItems =
     selectedFilterCategory === "all"
       ? allListItems
@@ -1223,6 +1231,20 @@ export function AdminInventoryPanel({
               className="inline-flex items-center gap-1 rounded-full bg-[#FFF7ED] px-3.5 py-2 text-xs font-semibold text-[#9A3412] hover:bg-[#9A3412] hover:text-white"
             >
               <Plus className="size-3.5" /> Add Product in {selectedFilterCategory}
+            </button>
+          )}
+          {archivedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowArchived((v) => !v)}
+              className={cn(
+                "rounded-full border px-3 py-2 text-xs font-medium",
+                showArchived
+                  ? "border-[#9A3412] bg-[#FFF7ED] text-[#9A3412]"
+                  : "border-[#E7E2DA] bg-white text-[#78716C] dark:border-[#2E2723] dark:bg-[#1E1916]",
+              )}
+            >
+              {showArchived ? `Hide Archived (${archivedCount})` : `Show Archived (${archivedCount})`}
             </button>
           )}
         </div>

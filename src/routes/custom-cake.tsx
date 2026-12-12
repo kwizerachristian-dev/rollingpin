@@ -5,9 +5,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { bakeryPhotos } from "@/assets/bakery";
 import { BakeryBreadcrumbs } from "@/components/site/BakeryBreadcrumbs";
+import { CustomSectionsRenderer } from "@/components/site/CustomSections";
 import { Button } from "@/components/ui/button";
 import { photos } from "@/data/book";
 import { useAuthUser } from "@/hooks/use-auth-user";
+import { useSiteConfig } from "@/hooks/use-site-config";
 import { supabase } from "@/integrations/supabase/client";
 import { submitContactEnquiry } from "@/lib/catalog.functions";
 import { buildWhatsAppOrderUrl } from "@/lib/contact";
@@ -29,6 +31,7 @@ export const Route = createFileRoute("/custom-cake")({
 
 function CustomCakePage() {
   const { user } = useAuthUser();
+  const { doc } = useSiteConfig(false);
   const { t } = useI18n();
   const submitEnquiryFn = useServerFn(submitContactEnquiry);
   const userMeta = (user?.user_metadata ?? {}) as Record<string, unknown>;
@@ -380,6 +383,7 @@ function CustomCakePage() {
           </div>
         </aside>
       </section>
+      <CustomSectionsRenderer sections={doc.pages["custom-cake"]} />
     </div>
   );
 }

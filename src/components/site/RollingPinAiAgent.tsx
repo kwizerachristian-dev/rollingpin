@@ -1,16 +1,13 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Cake,
-  Check,
   CheckCircle2,
   Headphones,
   MessageCircle,
   Plus,
-  RotateCcw,
   Send,
-  ShieldCheck,
   ShoppingBag,
   Truck,
   X,
@@ -22,12 +19,9 @@ import { useAuthUser } from "@/hooks/use-auth-user";
 import { useCart } from "@/hooks/use-cart";
 import { useSiteConfig } from "@/hooks/use-site-config";
 import { supabase } from "@/integrations/supabase/client";
-import { upsertAdminProduct, verifyAdminRole } from "@/lib/account.functions";
-import { processAiMessage, type AiProposedChange } from "@/lib/ai-agent-engine";
 import { chatWithAiConcierge } from "@/lib/ai.functions";
 import { enrichProducts } from "@/lib/catalog";
 import { listMenuItems, listShopProducts, submitContactEnquiry } from "@/lib/catalog.functions";
-import { upsertAdminCategory } from "@/lib/commerce.functions";
 import { buildWhatsAppOrderUrl, PICKUP_ADDRESS } from "@/lib/contact";
 import { useCurrency } from "@/lib/currency";
 import { useI18n } from "@/lib/i18n";
@@ -44,12 +38,6 @@ interface ChatMessage {
   suggestedProductSlugs?: string[] | undefined;
   widget?: RichWidgetType | undefined;
   suggestedLinks?: Array<{ label: string; to: string }> | undefined;
-  proposal?: AiProposedChange | undefined;
-  dbProposal?: {
-    summary: string;
-    run: () => Promise<void>;
-  } | undefined;
-  proposalStatus?: "pending" | "applied_draft" | "published" | "cancelled" | undefined;
 }
 
 function nowStamp() {
@@ -95,13 +83,11 @@ export function RollingPinAiAgent({
   const pathname = useLocation({ select: (l) => l.pathname });
   const { user } = useAuthUser();
   const cart = useCart();
-  const queryClient = useQueryClient();
   const { currency, formatPrice } = useCurrency();
   const { lang, t } = useI18n();
-  const verifyFn = useServerFn(verifyAdminRole);
   const liveAiFn = useServerFn(chatWithAiConcierge);
   const submitEnquiryFn = useServerFn(submitContactEnquiry);
-  const { doc, checkpoints, rollback } = useSiteConfig(false);
+  const { doc } = useSiteConfig(false);
 
   const ctaLines = useMemo(
     () => [t("winnie.cta1"), t("winnie.cta2"), t("winnie.cta3"), t("winnie.title")],
@@ -116,36 +102,27 @@ export function RollingPinAiAgent({
     return () => clearInterval(id);
   }, [open, ctaLines.length]);
 
-  const { data: adminCheck } = useQuery({
-    queryKey: ["ai-admin-verify", user?.id ?? "anon"],
-    queryFn: async () => {
-      if (!user) return { isAdmin: false };
-      try {
-        return await verifyFn();
-      } catch {
-        return { isAdmin: false };
-      }
-    },
-    staleTime: 30_000,
-  });
+  const isAdminRoute = pathname.startsWith("/admin");
 
   const { data: rawProducts = [] } = useQuery({
     queryKey: ["shop-products"],
     queryFn: () => listShopProducts(),
-    enabled: open,
+    enabled: open && !isAdminRoute,
     staleTime: 60_000,
   });
 
   const { data: menuItems = [] } = useQuery({
     queryKey: ["ai-menu-items"],
     queryFn: () => listMenuItems(),
-    enabled: open,
+    enabled: open && !isAdminRoute,
     staleTime: 120_000,
   });
 
   const enrichedProducts = useMemo(() => enrichProducts(rawProducts), [rawProducts]);
-  const isAdmin = Boolean(adminCheck?.isAdmin);
-  const actorName = user?.email ?? "Administrator";
+
+  // Customer-facing Winnie strictly handles shopping, menus, recommendations & enquiries
+  const isAdmin = false;
+  const actorName = user?.email ?? "Guest";
 
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
@@ -191,127 +168,75 @@ export function RollingPinAiAgent({
 
     setThinking(true);
     try {
-      // Admin Copilot real Supabase command parser (Add product / Add category)
-      if (isAdmin) {
-        const addProdMatch = text.match(/^(?:add|create)\s+product\s+([^,]+?)(?:\s+price\s+(\d+))?(?:\s+category\s+(.+))?$/i);
-        if (addProdMatch) {
-          const prodName = addProdMatch[1]!.trim();
-          const prodPrice = Number(addProdMatch[2] || 12000);
-          const prodCategory = (addProdMatch[3] || "Desserts").trim();
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: `a-db-${Date.now()}`,
-              role: "assistant",
-              timestamp: nowStamp(),
-              text: `I prepared a new product record for "${prodName}" (${prodPrice.toLocaleString()} RWF · ${prodCategory}). Confirm below to write it directly to Supabase.`,
-              proposalStatus: "pending",
-              dbProposal: {
-                summary: `Create product "${prodName}" in "${prodCategory}" at ${prodPrice} RWF`,
-                run: async () => {
-                  await upsertAdminProduct({
-                    data: {
-                      slug: prodName.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-                      name: prodName,
-                      description: `${prodName} freshly prepared at The Rolling Pin Bakery.`,
-                      category: prodCategory,
-                      price_rwf: prodPrice,
-                      stock_quantity: 12,
-                      image_key: "opera",
-                      available: true,
-                      featured: false,
-                      sort_order: rawProducts.length + 1,
-                    },
-                  });
-                  await queryClient.invalidateQueries({ queryKey: ["shop-products"] });
-                  await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
-                },
-              },
-            },
-          ]);
-          return;
-        }
-
-        const addCatMatch = text.match(/^(?:add|create)\s+category\s+(.+)$/i);
-        if (addCatMatch) {
-          const catName = addCatMatch[1]!.trim();
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: `a-cat-${Date.now()}`,
-              role: "assistant",
-              timestamp: nowStamp(),
-              text: `Ready to add the "${catName}" category to your database and storefront filters. Confirm below to publish.`,
-              proposalStatus: "pending",
-              dbProposal: {
-                summary: `Create storefront category "${catName}"`,
-                run: async () => {
-                  await upsertAdminCategory({
-                    data: {
-                      slug: catName.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-                      name: catName,
-                      description: `${catName} baked fresh daily at The Rolling Pin Bakery.`,
-                      subcategories: [],
-                      visible: true,
-                      sort_order: 10,
-                    },
-                  });
-                  await queryClient.invalidateQueries({ queryKey: ["public-categories"] });
-                  await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
-                },
-              },
-            },
-          ]);
-          return;
-        }
-      }
-
-      const isCmsEditCmd =
-        isAdmin && /replace|update|change|add recipe|section|publish|rollback|restore/.test(lower);
-
       let liveResponse: { usedLiveModel: boolean; reply: string; matchedSlugs: string[] } | null = null;
-      if (!isCmsEditCmd) {
-        try {
-          const sessionRes = user ? await supabase.auth.getSession() : null;
-          const authToken = sessionRes?.data.session?.access_token;
-          liveResponse = await liveAiFn({
-            data: { message: text, locale: lang, currency, pathname, authToken },
-          });
-        } catch {
-          liveResponse = null;
+      try {
+        const sessionRes = user ? await supabase.auth.getSession() : null;
+        const authToken = sessionRes?.data.session?.access_token;
+        const historyPayload = messages.slice(-10).map((m) => ({
+          role: m.role,
+          text: m.text,
+        }));
+        liveResponse = await liveAiFn({
+          data: {
+            message: text,
+            history: historyPayload,
+            locale: lang,
+            currency,
+            pathname,
+            authToken,
+          },
+        });
+      } catch {
+        liveResponse = null;
+      }
+
+      let fallbackText = "";
+      let matchedSlugs: string[] = [];
+      let suggestedLinks: Array<{ label: string; to: string }> = [
+        { label: "Browse Shop", to: "/shop" },
+        { label: "Restaurant Menu", to: "/menu" },
+      ];
+
+      if (liveResponse?.usedLiveModel && liveResponse.reply) {
+        fallbackText = liveResponse.reply;
+        matchedSlugs = liveResponse.matchedSlugs ?? [];
+      } else {
+        const matchedProducts = enrichedProducts.filter(
+          (p) =>
+            lower.includes(p.name.toLowerCase()) ||
+            lower.includes(p.collectionTitle.toLowerCase()) ||
+            /bread|loaf|cake|croissant|mousse|pastry|recommend|best|menu|gato|umugati|donut|muffin|tart|cookie|pie/.test(lower),
+        );
+        matchedSlugs = matchedProducts.slice(0, 4).map((p) => p.slug);
+
+        if (wantsCustomCake) {
+          fallbackText =
+            lang === "rw"
+              ? "Twakora umutsima wihariye uko ubyifuza! Hitamo ingano, ubwoko, itariki n'amazina hasi aha, cyangwa uvugane natwe kuri WhatsApp +250783354419."
+              : lang === "fr"
+                ? "Avec plaisir ! Configurez votre gâteau sur mesure ci-dessous (taille, saveur, date, message) ou commandez sur WhatsApp au +250783354419."
+                : "I would love to prepare a custom celebration cake for you! Configure your size, flavour, inscription, and pickup date right below.";
+          suggestedLinks = [{ label: "Custom Cake Page", to: "/custom-cake" }];
+        } else if (wantsCheckout) {
+          fallbackText =
+            cart.lines.length > 0
+              ? `Your bag has ${cart.lines.length} item(s) totalling ${formatPrice(cart.total)}. Complete delivery details below or confirm directly via WhatsApp.`
+              : "Your bag is currently empty — browse our fresh daily menu or tap + Bag on any recommendation below.";
+        } else if (wantsOrderTrack) {
+          fallbackText = `For live order updates or pickup at ${doc.business.address}, check your order status below or reach our bakery desk on WhatsApp ${doc.business.whatsappPhone || "+250783354419"}.`;
+          suggestedLinks = [{ label: "My Orders", to: "/account" }];
+        } else if (matchedProducts.length > 0) {
+          const preview = matchedProducts
+            .slice(0, 3)
+            .map((p) => `${p.name} (${formatPrice(p.price_rwf)})`)
+            .join(", ");
+          fallbackText = `Here are fresh picks from Chef Eric's kitchen today: ${preview}. Tap + Bag on any item below or visit us at ${doc.business.address}.`;
+        } else {
+          fallbackText = `Welcome to ${doc.business.brandName}! Ask me about our daily breads, pastries, custom birthday cakes, prices in RWF, or directions to ${doc.business.address}.`;
         }
       }
 
-      const fallbackReply = processAiMessage({
-        message: text,
-        pathname,
-        selectedPage: editorContext?.selectedPage,
-        selectedSectionId: editorContext?.selectedSectionId,
-        isAdmin,
-        doc,
-        checkpoints,
-        shopProducts: rawProducts,
-        menuItems,
-        locale: lang,
-      });
-
-      const finalText =
-        liveResponse?.usedLiveModel && liveResponse.reply
-          ? liveResponse.reply
-          : cleanPlainText(fallbackReply.text);
-
-      const matchedSlugs =
-        liveResponse?.matchedSlugs?.length
-          ? liveResponse.matchedSlugs
-          : enrichedProducts
-              .filter(
-                (p) =>
-                  lower.includes(p.name.toLowerCase()) ||
-                  lower.includes(p.collectionTitle.toLowerCase()) ||
-                  /bread|loaf|cake|croissant|mousse|pastry|recommend|best|menu|gato|umugati/.test(lower),
-              )
-              .slice(0, 4)
-              .map((p) => p.slug);
+      const finalText = cleanPlainText(fallbackText);
 
       setMessages((prev) => [
         ...prev,
@@ -329,9 +254,7 @@ export function RollingPinAiAgent({
               : wantsOrderTrack
                 ? "order_stepper"
                 : undefined,
-          suggestedLinks: fallbackReply.suggestedLinks,
-          proposal: fallbackReply.proposal,
-          proposalStatus: fallbackReply.proposal ? "pending" : undefined,
+          suggestedLinks,
         },
       ]);
     } finally {
@@ -434,40 +357,10 @@ export function RollingPinAiAgent({
     }
   }
 
-  function applyProposal(msgId: string, publishNow: boolean) {
-    const target = messages.find((m) => m.id === msgId);
-    if (!target) return;
-    if (target.dbProposal) {
-      void target.dbProposal
-        .run()
-        .then(() => {
-          setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, proposalStatus: "published" } : m)));
-          toast.success("Database action executed by Winnie Admin Copilot.");
-        })
-        .catch((err) => {
-          toast.error(err instanceof Error ? err.message : "Could not execute database update.");
-        });
-      return;
-    }
-    if (!target.proposal) return;
-    target.proposal.execute(publishNow, actorName);
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.id === msgId ? { ...m, proposalStatus: publishNow ? "published" : "applied_draft" } : m,
-      ),
-    );
-    toast.success(publishNow ? "Published live with checkpoint." : "Saved draft with checkpoint.");
-  }
-
-  function handleRollbackFromChat() {
-    const latest = checkpoints[0];
-    if (!latest) return;
-    const ok = rollback(latest.id, "previous", actorName, true);
-    if (ok) toast.success(`Rolled back: ${latest.description}`);
-  }
-
   const cakeEstimateRwf =
     cakeSize.startsWith("1 kg") ? 38000 : cakeSize.startsWith("2 kg") ? 65000 : 115000;
+
+  if (isAdminRoute) return null;
 
   return (
     <div className="no-print fixed bottom-4 right-4 z-[70] sm:bottom-5 sm:right-5">
@@ -510,11 +403,6 @@ export function RollingPinAiAgent({
                 </p>
                 <p className="flex items-center gap-1 text-[0.66rem] text-white/80">
                   <span>{t("winnie.status")}</span>
-                  {isAdmin && (
-                    <span className="inline-flex items-center gap-0.5 rounded bg-white/15 px-1.5 py-0.5 font-semibold text-[#FDE68A]">
-                      <ShieldCheck className="size-2.5" /> Copilot
-                    </span>
-                  )}
                 </p>
               </div>
             </div>
@@ -774,47 +662,6 @@ export function RollingPinAiAgent({
                     </div>
                   )}
 
-                  {/* Admin Copilot Action Confirmation */}
-                  {(msg.proposal || msg.dbProposal) && isAdmin && (
-                    <div className="w-full rounded-2xl border border-[#B45309]/40 bg-white p-3 text-xs dark:bg-[#202C33]">
-                      <p className="font-semibold text-[#9A3412] dark:text-[#FDBA74]">
-                        Winnie Admin Copilot {msg.proposal ? `· ${msg.proposal.targetPage}` : "· Database"}
-                      </p>
-                      <p className="mt-0.5 text-[#78716C] dark:text-[#C5BCB3]">
-                        {msg.dbProposal?.summary || msg.proposal?.summary}
-                      </p>
-                      {msg.proposalStatus === "pending" ? (
-                        <div className="mt-2.5 flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => applyProposal(msg.id, true)}
-                            className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#9A3412] py-1.5 font-semibold text-white"
-                          >
-                            <Check className="size-3" /> Confirm &amp; Execute
-                          </button>
-                          {msg.proposal && (
-                            <button
-                              type="button"
-                              onClick={() => applyProposal(msg.id, false)}
-                              className="rounded-full border border-[#E7E2DA] px-3 py-1.5 font-semibold"
-                            >
-                              Draft
-                            </button>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="mt-2 flex items-center justify-between text-[#78716C]">
-                          <span>Executed &amp; saved</span>
-                          {msg.proposal && (
-                            <button type="button" onClick={handleRollbackFromChat} className="inline-flex items-center gap-1 text-[#9A3412] underline">
-                              <RotateCcw className="size-3" /> Rollback
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
                   {msg.suggestedLinks && msg.suggestedLinks.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {msg.suggestedLinks.map((lnk) => (
@@ -882,7 +729,7 @@ export function RollingPinAiAgent({
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={isAdmin ? "Ask Winnie or give an admin command…" : t("winnie.placeholder")}
+              placeholder={t("winnie.placeholder")}
               className="flex-1 rounded-full border border-[#E7E2DA] bg-white px-4 py-2 text-xs text-[#1C1917] placeholder:text-[#78716C] outline-none focus:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#2A3942] dark:text-[#FAF8F5]"
             />
             <button

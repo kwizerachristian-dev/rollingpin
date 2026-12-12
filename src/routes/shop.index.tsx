@@ -5,8 +5,10 @@ import { useEffect, useMemo, useState } from "react";
 import { BakeryBreadcrumbs } from "@/components/site/BakeryBreadcrumbs";
 import { BakeryProductCard } from "@/components/site/BakeryProductCard";
 import { CheckoutDrawer } from "@/components/site/CheckoutDrawer";
+import { CustomSectionsRenderer } from "@/components/site/CustomSections";
 import { WhyChooseUsBand } from "@/components/site/WhyChooseUsBand";
 import { useCart } from "@/hooks/use-cart";
+import { useSiteConfig } from "@/hooks/use-site-config";
 import { BAKERY_COLLECTIONS, enrichProducts, type CollectionSlug } from "@/lib/catalog";
 import { listShopProducts } from "@/lib/catalog.functions";
 import { listPublicBannersAndPromotions } from "@/lib/commerce.functions";
@@ -50,6 +52,7 @@ function ShopIndexPage() {
   const [cartOpen, setCartOpen] = useState(basket === "open");
 
   const cart = useCart();
+  const { doc } = useSiteConfig(false);
   const { t } = useI18n();
 
   const { data: campaignsData } = useQuery({
@@ -230,6 +233,7 @@ function ShopIndexPage() {
         )}
       </section>
 
+      <CustomSectionsRenderer sections={doc.pages.shop} />
       <WhyChooseUsBand />
       <CheckoutDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
     </div>

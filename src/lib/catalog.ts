@@ -294,19 +294,30 @@ export function resolveProductTaxonomy(
   const cat = rawCategory.trim().toLowerCase();
   const s = slug.trim().toLowerCase();
 
-  // Snacks & Savouries
+  // Snacks & Savouries (keep Apple Pie out of Meat Pies)
   if (cat.includes("samosa") || s.includes("samosa")) {
     return { collectionSlug: "snacks-savouries", collectionTitle: "Snacks & Savouries", subcategoryName: "Samosas" };
   }
   if (cat.includes("sausage") || s.includes("sausage")) {
     return { collectionSlug: "snacks-savouries", collectionTitle: "Snacks & Savouries", subcategoryName: "Sausage Rolls" };
   }
-  if (cat.includes("meat pie") || cat.includes("savouries") || cat.includes("snacks") || s.includes("pie")) {
+  if (cat.includes("meat pie") || cat.includes("savouries") || cat.includes("snacks") || (s.includes("pie") && !s.includes("apple"))) {
     return { collectionSlug: "snacks-savouries", collectionTitle: "Snacks & Savouries", subcategoryName: "Meat Pies" };
   }
 
+  // Cakes (check before Breads so Banana Loaf maps to Cakes when in Cakes category)
+  if (cat.includes("wedding") || s.includes("wedding")) {
+    return { collectionSlug: "cakes", collectionTitle: "Cakes", subcategoryName: "Wedding Cakes" };
+  }
+  if (cat.includes("custom cake") || s.includes("custom-")) {
+    return { collectionSlug: "cakes", collectionTitle: "Cakes", subcategoryName: "Custom Cakes" };
+  }
+  if ((cat.includes("cake") && !cat.includes("cupcake")) || s.includes("banana-loaf")) {
+    return { collectionSlug: "cakes", collectionTitle: "Cakes", subcategoryName: "Birthday & Celebration Cakes" };
+  }
+
   // Breads
-  if (cat.includes("whole wheat") || s.includes("whole-wheat")) {
+  if (cat.includes("whole wheat") || s.includes("whole-wheat") || s.includes("wheat-bread")) {
     return { collectionSlug: "breads", collectionTitle: "Breads", subcategoryName: "Whole Wheat Bread" };
   }
   if (cat.includes("brown") || s.includes("brown")) {
@@ -314,17 +325,6 @@ export function resolveProductTaxonomy(
   }
   if (cat.includes("white") || cat.includes("bread") || s.includes("loaf") || s.includes("baguette")) {
     return { collectionSlug: "breads", collectionTitle: "Breads", subcategoryName: "White Bread" };
-  }
-
-  // Cakes
-  if (cat.includes("wedding") || s.includes("wedding")) {
-    return { collectionSlug: "cakes", collectionTitle: "Cakes", subcategoryName: "Wedding Cakes" };
-  }
-  if (cat.includes("custom cake") || s.includes("custom-")) {
-    return { collectionSlug: "cakes", collectionTitle: "Cakes", subcategoryName: "Custom Cakes" };
-  }
-  if (cat.includes("cake") && !cat.includes("cupcake")) {
-    return { collectionSlug: "cakes", collectionTitle: "Cakes", subcategoryName: "Birthday & Celebration Cakes" };
   }
 
   // Pastries & Treats
@@ -352,7 +352,7 @@ export function mapShopCategory(raw: string, slug = ""): SubcategoryName {
   return resolveProductTaxonomy(raw, slug).subcategoryName;
 }
 
-const PRODUCT_META_BY_SLUG: Record<
+export const PRODUCT_META_BY_SLUG: Record<
   string,
   Partial<
     Pick<
@@ -361,6 +361,46 @@ const PRODUCT_META_BY_SLUG: Record<
     >
   >
 > = {
+  "birthday-cake": {
+    stockCount: 10,
+    leadTime: "Freshly baked to order",
+    ingredientsInfo: "Soft celebratory butter sponge with whipped buttercream or ganache finish.",
+    sizes: [
+      { label: '6" inches', priceDeltaRwf: 0 },
+      { label: '10" inches', priceDeltaRwf: 5000 },
+      { label: '12" inches', priceDeltaRwf: 10000 },
+    ],
+    flavours: ["Vanilla Cream", "Rich Chocolate", "Marble Swirl"],
+    toppings: [{ label: "Custom Birthday Plaque", priceDeltaRwf: 0 }],
+    customizable: true,
+  },
+  "strawberry-tartelettes": {
+    stockCount: 24,
+    leadTime: "Baked fresh daily",
+    ingredientsInfo: "Crisp sweet shortcrust pastry, vanilla pastry cream, glazed fresh strawberries.",
+    sizes: [
+      { label: "1 Piece", priceDeltaRwf: 0 },
+      { label: "Box", priceDeltaRwf: 18000 },
+    ],
+    flavours: ["Fresh Strawberry & Custard"],
+  },
+  "chocolate-tartlets": {
+    stockCount: 24,
+    leadTime: "Baked fresh daily",
+    ingredientsInfo: "Crisp cocoa pastry shell filled with silky Belgian dark chocolate ganache.",
+    sizes: [
+      { label: "1 Piece", priceDeltaRwf: 0 },
+      { label: "Box", priceDeltaRwf: 18000 },
+    ],
+    flavours: ["Belgian Dark Chocolate"],
+  },
+  "cookies-packet": {
+    stockCount: 30,
+    leadTime: "Same-day counter",
+    ingredientsInfo: "Crisp-edged butter cookies baked in-house daily.",
+    sizes: [{ label: "Standard Packet", priceDeltaRwf: 0 }],
+    flavours: ["Vanilla", "Marble", "Chocolate Chip"],
+  },
   "braided-milk-loaf": {
     stockCount: 18,
     leadTime: "Same-day morning bake",
