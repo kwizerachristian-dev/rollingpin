@@ -42,6 +42,24 @@ export function useEditorialMotion(scopeRef: RefObject<HTMLElement | null>) {
         });
       }
 
+      const staggerCards = gsap.utils.toArray<HTMLElement>("[data-stagger-card]");
+      if (staggerCards.length > 0) {
+        const triggerEl = staggerCards[0]?.parentElement ?? staggerCards[0] ?? scope;
+        gsap.from(staggerCards, {
+          y: 18,
+          opacity: 0,
+          duration: 0.65,
+          stagger: 0.05,
+          ease: "power3.out",
+          clearProps: "transform,opacity",
+          scrollTrigger: {
+            trigger: triggerEl,
+            start: "top 88%",
+            once: true,
+          },
+        });
+      }
+
       const parallaxEls = gsap.utils.toArray<HTMLElement>("[data-parallax]");
       for (const el of parallaxEls) {
         const speed = Number(el.dataset["parallax"] ?? "28");

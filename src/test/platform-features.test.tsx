@@ -21,6 +21,7 @@ import {
   enrichProducts,
   resolveProductTaxonomy,
 } from "@/lib/catalog";
+import { CurrencyProvider } from "@/lib/currency";
 import { I18nProvider } from "@/lib/i18n";
 import { ensureGsap, prefersReducedMotion } from "@/lib/motion";
 import { createDefaultSiteDocument } from "@/lib/site-config";
@@ -32,10 +33,12 @@ async function renderHeaderOnly(initialPath = "/") {
     component: () => (
       <QueryClientProvider client={queryClient}>
         <I18nProvider>
-          <SiteHeader />
-          <main>
-            <Outlet />
-          </main>
+          <CurrencyProvider>
+            <SiteHeader />
+            <main>
+              <Outlet />
+            </main>
+          </CurrencyProvider>
         </I18nProvider>
       </QueryClientProvider>
     ),
@@ -115,65 +118,54 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     }
   });
 
-  it("renders blurred glass desktop nav, Collections dropdown, and RW/EN/FR language switcher", async () => {
+  it("renders single-row sticky header with Menu & Bakery dropdown, search bar, currency/language switcher, and mobile drawer", async () => {
     await renderHeaderOnly("/");
     const navEl = screen.getByLabelText("Main");
     const mainNav = within(navEl);
 
-    expect(navEl.querySelector('a[href="/"]')?.textContent).toContain("Home");
-    expect(navEl.querySelector('a[href="/about"]')?.textContent).toContain("Our Story");
-    expect(navEl.querySelector('a[href="/collections"]')?.textContent).toContain("Collections");
-    expect(navEl.querySelector('a[href="/menu"]')?.textContent).toContain("Menu");
-    expect(navEl.querySelector('a[href="/blog"]')?.textContent).toContain("Blog");
-    expect(navEl.querySelector('a[href="/contact"]')?.textContent).toContain("Contact");
+    expect(mainNav.getByLabelText("Search bakery menu")).toBeInTheDocument();
+    expect(mainNav.getByLabelText("Menu & Bakery categories")).toBeInTheDocument();
 
-    // Collections dropdown reveals strictly 4 main collections
-    fireEvent.click(mainNav.getByLabelText("Open Collections submenu"));
-    const submenuEl = mainNav.getByLabelText("Collections submenu");
+    // Menu & Bakery dropdown opens all categories
+    fireEvent.click(mainNav.getByLabelText("Menu & Bakery categories"));
+    const submenuEl = mainNav.getByLabelText("Menu and Bakery categories");
     expect(submenuEl.querySelector('a[href="/collections/cakes"]')).not.toBeNull();
     expect(submenuEl.querySelector('a[href="/collections/breads"]')).not.toBeNull();
     expect(submenuEl.querySelector('a[href="/collections/pastries-treats"]')).not.toBeNull();
-    expect(submenuEl.querySelector('a[href="/collections/snacks-savouries"]')).not.toBeNull();
+    expect(submenuEl.querySelector('a[href="/menu"]')).not.toBeNull();
 
-    // Switch language to French and verify customer UI updates immediately
-    fireEvent.click(mainNav.getByLabelText("Language"));
-    const langMenu = mainNav.getByLabelText("Select Language");
-    fireEvent.click(within(langMenu).getByText("Français"));
-    expect(navEl.querySelector('a[href="/"]')?.textContent).toContain("Accueil");
-    expect(navEl.querySelector('a[href="/about"]')?.textContent).toContain("Notre Histoire");
+    // Switch language & currency cleanly
+    fireEvent.click(mainNav.getByLabelText("Language & Currency"));
+    const menu = mainNav.getByLabelText("Select Language and Currency");
+    fireEvent.click(within(menu).getByText("Français"));
+    expect(mainNav.getByText("FR")).toBeInTheDocument();
 
-    // Switch to Kinyarwanda and verify translation updates immediately
-    fireEvent.click(mainNav.getByLabelText("Langue"));
-    fireEvent.click(within(mainNav.getByLabelText("Select Language")).getByText("Kinyarwanda"));
-    expect(navEl.querySelector('a[href="/"]')?.textContent).toContain("Ahabanza");
-    expect(navEl.querySelector('a[href="/contact"]')?.textContent).toContain("Tuvugishe");
+    fireEvent.click(mainNav.getByLabelText("Langue & Currency"));
+    fireEvent.click(within(mainNav.getByLabelText("Select Language and Currency")).getByText("USD"));
+    expect(mainNav.getByText("USD")).toBeInTheDocument();
 
-    // Switch back to English cleanly
-    fireEvent.click(mainNav.getByLabelText("Ururimi"));
-    fireEvent.click(within(mainNav.getByLabelText("Select Language")).getByText("English"));
+    fireEvent.click(mainNav.getByLabelText("Langue & Currency"));
+    fireEvent.click(within(mainNav.getByLabelText("Select Language and Currency")).getByText("English"));
+    fireEvent.click(mainNav.getByLabelText("Language & Currency"));
+    fireEvent.click(within(mainNav.getByLabelText("Select Language and Currency")).getByText("RWF"));
   });
 
   it("opens the hamburger mobile drawer reliably at any scroll position outside <header>", async () => {
     await renderHeaderOnly("/");
     const header = document.querySelector("header")!;
-    expect(header.className).not.toContain("backdrop-blur");
 
     Object.defineProperty(window, "scrollY", { value: 650, writable: true, configurable: true });
     fireEvent.scroll(window);
 
     fireEvent.click(screen.getByLabelText("Open menu"));
-    const mobileNav = screen.getByLabelText("Mobile");
-    const drawer = document.getElementById("mobile-navigation-drawer")!;
+    const dialog = screen.getByRole("dialog", { name: "Mobile navigation" });
 
-    expect(header.contains(drawer)).toBe(false);
-    expect(drawer.getAttribute("aria-hidden")).toBe("false");
+    expect(header.contains(dialog)).toBe(false);
+    expect(dialog.querySelector('a[href="/collections/cakes"]')).not.toBeNull();
+    expect(dialog.querySelector('a[href="/collections/snacks-savouries"]')).not.toBeNull();
 
-    fireEvent.click(within(mobileNav).getByLabelText("Toggle Collections submenu"));
-    expect(mobileNav.querySelector('a[href="/collections/cakes"]')).not.toBeNull();
-    expect(mobileNav.querySelector('a[href="/collections/snacks-savouries"]')).not.toBeNull();
-
-    fireEvent.click(mobileNav.querySelector('a[href="/contact"]')!);
-    expect(drawer.getAttribute("aria-hidden")).toBe("true");
+    fireEvent.click(screen.getByLabelText("Close menu"));
+    expect(screen.queryByRole("dialog", { name: "Mobile navigation" })).toBeNull();
   });
 
   it("enforces strictly 4 collections & 14 subcategories without inventing unbacked shop prices", () => {

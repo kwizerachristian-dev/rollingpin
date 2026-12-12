@@ -343,6 +343,7 @@ const HEALTH_TABLES = [
   "promotions",
   "deliveries",
   "ai_audit_logs",
+  "ai_provider_configs",
 ] as const;
 
 export const checkSupabaseHealth = createServerFn({ method: "GET" })

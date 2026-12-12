@@ -22,7 +22,13 @@ const menuProductsQueryOptions = queryOptions({
   staleTime: 60_000,
 });
 
+type MenuSearch = { q?: string | undefined; col?: string | undefined };
+
 export const Route = createFileRoute("/menu")({
+  validateSearch: (search: Record<string, unknown>): MenuSearch => ({
+    q: typeof search["q"] === "string" && search["q"] ? search["q"] : undefined,
+    col: typeof search["col"] === "string" && search["col"] ? search["col"] : undefined,
+  }),
   loader: ({ context }) => context.queryClient.ensureQueryData(menuProductsQueryOptions),
   head: () => ({
     meta: [
@@ -38,11 +44,14 @@ export const Route = createFileRoute("/menu")({
 });
 
 function BakeryMenuPage() {
+  const { q, col } = Route.useSearch();
   const { data: rawProducts } = useSuspenseQuery(menuProductsQueryOptions);
   const products = useMemo(() => enrichProducts(rawProducts), [rawProducts]);
 
-  const [query, setQuery] = useState("");
-  const [selectedCollection, setSelectedCollection] = useState<"all" | CollectionSlug>("all");
+  const [query, setQuery] = useState(q ?? "");
+  const [selectedCollection, setSelectedCollection] = useState<"all" | CollectionSlug>(
+    (col as CollectionSlug) || "all",
+  );
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("All");
   const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc" | "newest">("featured");
   const [onlyAvailable, setOnlyAvailable] = useState(true);

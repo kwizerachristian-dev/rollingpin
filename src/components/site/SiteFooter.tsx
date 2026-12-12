@@ -38,7 +38,7 @@ export function SiteFooter() {
           email: cleaned,
           phone: "",
           subject: "Newsletter Subscription",
-          message: `Subscribed via site footer on ${pathname}.`,
+          message: `Subscribed via footer on ${pathname}.`,
           company: "",
         },
       });
@@ -53,92 +53,89 @@ export function SiteFooter() {
   }
 
   return (
-    <footer className="no-print bg-burgundy-dark text-ivory">
-      <div className="mx-auto grid max-w-7xl gap-12 px-5 py-16 md:grid-cols-2 lg:grid-cols-[1.3fr_0.85fr_0.9fr_1.15fr] md:px-10 md:py-20">
-        {/* Brand column */}
+    <footer className="no-print border-t border-[#E7E2DA] bg-[#1C1917] text-[#FAF8F5]">
+      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 md:grid-cols-2 lg:grid-cols-[1.35fr_0.85fr_0.9fr_1.15fr] md:px-8 md:py-20">
+        {/* Column 1: Brand & Contact */}
         <div>
           <Link to="/" aria-label="The Rolling Pin Bakery — Home" className="inline-flex">
-            <BakeryLogo surface="dark" className="h-24 w-[126px]" />
+            <BakeryLogo surface="dark" className="h-20 w-[108px]" />
           </Link>
-          <p className="mt-5 font-display text-3xl text-ivory">{business.brandName}</p>
-          <p className="mt-3 max-w-sm text-sm leading-relaxed text-ivory/75">
+          <p className="mt-4 font-display text-2xl font-bold text-white">{business.brandName}</p>
+          <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#A8A29E]">
             {business.tagline}
           </p>
-          <div className="mt-6 space-y-1.5 text-sm text-ivory/85">
-            <p className="text-gold-warm">{business.address} · {business.city}</p>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 pt-2">
-              <a href={`mailto:${email}`} className="hover:text-gold-warm underline-offset-4 hover:underline">
+          <div className="mt-5 space-y-1.5 text-sm text-[#E7E2DA]">
+            <p className="font-medium text-[#F59E0B]">{business.address} · {business.city}</p>
+            <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1.5">
+              <a href={`mailto:${email}`} className="underline-offset-4 hover:text-[#F59E0B] hover:underline">
                 {email}
               </a>
-              <a href={`tel:${phone}`} className="hover:text-gold-warm underline-offset-4 hover:underline">
+              <a href={`tel:${phone}`} className="tabular-nums underline-offset-4 hover:text-[#F59E0B] hover:underline">
                 {phoneDisplay}
               </a>
             </div>
           </div>
-          <div className="mt-5 flex items-center gap-4 text-xs text-ivory/70">
+          <div className="mt-4 flex items-center gap-4 text-xs text-[#A8A29E]">
             <span>{business.instagramHandle}</span>
             <span>·</span>
-            <Link to="/contact" className="hover:text-gold-warm">WhatsApp</Link>
+            <Link to="/contact" className="hover:text-[#F59E0B]">WhatsApp Concierge</Link>
           </div>
         </div>
 
-        {/* Quick Links & Collections */}
+        {/* Column 2: Quick Links */}
         <div>
-          <p className="eyebrow text-gold-warm">{t("footer.quickLinks")}</p>
-          <ul className="mt-4 space-y-2.5 text-sm text-ivory/80">
-            <li><Link to="/" className="hover:text-gold-warm">{t("nav.home")}</Link></li>
-            <li><Link to="/about" className="hover:text-gold-warm">{t("nav.ourStory")}</Link></li>
-            <li><Link to="/menu" className="hover:text-gold-warm">{t("nav.menu")}</Link></li>
-            <li><Link to="/custom-cake" className="hover:text-gold-warm">Custom Cakes</Link></li>
-            <li><Link to="/blog" className="hover:text-gold-warm">{t("nav.blog")}</Link></li>
-            <li><Link to="/recipes" className="hover:text-gold-warm">Recipe Book</Link></li>
-            <li><Link to="/contact" className="hover:text-gold-warm">{t("nav.contact")}</Link></li>
+          <p className="eyebrow text-[#F59E0B]">{t("footer.quickLinks")}</p>
+          <ul className="mt-4 space-y-2.5 text-sm text-[#D6D3D1]">
+            <li><Link to="/" className="hover:text-white">{t("nav.home")}</Link></li>
+            <li><Link to="/about" className="hover:text-white">{t("nav.ourStory")}</Link></li>
+            <li><Link to="/menu" className="hover:text-white">{t("nav.menu")}</Link></li>
+            <li><Link to="/custom-cake" className="hover:text-white">Custom 48h Cakes</Link></li>
+            <li><Link to="/blog" className="hover:text-white">{t("nav.blog")}</Link></li>
+            <li><Link to="/recipes" className="hover:text-white">Recipe Book</Link></li>
+            <li><Link to="/contact" className="hover:text-white">{t("nav.contact")}</Link></li>
           </ul>
         </div>
 
+        {/* Column 3: Collections & Account */}
         <div>
-          <p className="eyebrow text-gold-warm">{t("footer.collections")}</p>
-          <ul className="mt-4 space-y-2.5 text-sm text-ivory/80">
+          <p className="eyebrow text-[#F59E0B]">{t("footer.collections")}</p>
+          <ul className="mt-4 space-y-2.5 text-sm text-[#D6D3D1]">
             {BAKERY_COLLECTIONS.map((col) => (
               <li key={col.slug}>
-                <Link
-                  to="/collections/$slug"
-                  params={{ slug: col.slug }}
-                  className="hover:text-gold-warm"
-                >
-                  {t(col.translationKey as keyof typeof import("@/lib/i18n").DEFAULT_TRANSLATIONS.en, col.title)}
+                <Link to="/collections/$slug" params={{ slug: col.slug }} className="hover:text-white">
+                  {col.title}
                 </Link>
               </li>
             ))}
           </ul>
 
-          <p className="eyebrow mt-8 text-gold-warm">{t("footer.support")}</p>
-          <ul className="mt-3 space-y-2 text-sm text-ivory/80">
-            <li><Link to="/cart" className="hover:text-gold-warm">{t("nav.cart")}</Link></li>
-            <li><Link to="/account" className="hover:text-gold-warm">{t("nav.account")}</Link></li>
-            <li><Link to="/admin/login" className="hover:text-gold-warm">Admin Portal</Link></li>
+          <p className="eyebrow mt-7 text-[#F59E0B]">{t("footer.support")}</p>
+          <ul className="mt-3 space-y-2 text-sm text-[#D6D3D1]">
+            <li><Link to="/cart" className="hover:text-white">{t("nav.cart")}</Link></li>
+            <li><Link to="/account" className="hover:text-white">{t("nav.account")}</Link></li>
+            <li><Link to="/admin/login" className="hover:text-white">Admin Suite</Link></li>
           </ul>
         </div>
 
-        {/* Hours & Newsletter */}
+        {/* Column 4: Hours & Newsletter */}
         <div>
-          <p className="eyebrow text-gold-warm">{t("footer.hours")}</p>
-          <ul className="mt-4 space-y-1.5 text-sm text-ivory/80">
+          <p className="eyebrow text-[#F59E0B]">{t("footer.hours")}</p>
+          <ul className="mt-4 space-y-1.5 text-sm text-[#D6D3D1]">
             {business.openingHours.map((slot) => (
-              <li key={slot.days} className="flex justify-between gap-4 border-b border-ivory/10 pb-1.5">
+              <li key={slot.days} className="flex justify-between gap-4 border-b border-white/10 pb-1.5">
                 <span>{slot.days}</span>
-                <span className="tabular-nums text-gold-warm">{slot.hours}</span>
+                <span className="tabular-nums text-[#F59E0B]">{slot.hours}</span>
               </li>
             ))}
           </ul>
 
-          <p className="eyebrow mt-7 text-gold-warm">{t("footer.newsletter")}</p>
+          <p className="eyebrow mt-7 text-[#F59E0B]">{t("footer.newsletter")}</p>
           {subscribed ? (
-            <p className="mt-3 rounded border border-gold/40 bg-burgundy px-4 py-3 text-xs text-ivory">
+            <p className="mt-3 rounded-xl border border-[#B45309]/40 bg-white/5 px-4 py-3 text-xs text-[#FAF8F5]">
               {t("home.newsletter.success")}
             </p>
           ) : (
-            <form onSubmit={handleSubscribe} className="mt-3 flex gap-2">
+            <form onSubmit={(e) => void handleSubscribe(e)} className="mt-3 flex gap-2">
               <label className="sr-only" htmlFor="footer-newsletter">
                 {t("home.newsletter.placeholder")}
               </label>
@@ -149,23 +146,24 @@ export function SiteFooter() {
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
                 placeholder={t("home.newsletter.placeholder")}
-                className="min-w-0 flex-1 rounded border border-ivory/25 bg-white/10 px-3 py-2 text-xs text-white placeholder:text-ivory/50 outline-none focus:border-gold"
+                className="min-w-0 flex-1 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs text-white placeholder:text-white/50 outline-none focus:border-[#D97706]"
               />
               <button
                 type="submit"
-                className="rounded bg-gold px-4 py-2 text-xs font-semibold text-[#281A17] transition hover:bg-gold-warm"
+                disabled={subscribing}
+                className="rounded-full bg-[#9A3412] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#7C2D12]"
               >
-                {t("home.newsletter.cta")}
+                {subscribing ? "…" : t("home.newsletter.cta")}
               </button>
             </form>
           )}
         </div>
       </div>
 
-      <div className="border-t border-ivory/15">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 text-xs text-ivory/65 md:px-10">
-          <p>{business.footerNote}</p>
-          <span>{t("footer.rights")}</span>
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 text-xs text-[#A8A29E] md:px-8">
+          <p>© 2026 The Rolling Pin Bakery &amp; Atelier · Kigali, Rwanda</p>
+          <span>All rights reserved.</span>
         </div>
       </div>
     </footer>

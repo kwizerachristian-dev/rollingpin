@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ModuleAnalyticsStrip } from "@/components/admin/ModuleAnalyticsStrip";
 import { Button } from "@/components/ui/button";
 import { categories, recipes } from "@/data/book";
 import { useSiteConfig } from "@/hooks/use-site-config";
@@ -245,8 +246,16 @@ export function VisualSiteEditor({ actorEmail }: { actorEmail: string }) {
 
   return (
     <div className="space-y-6">
+      <ModuleAnalyticsStrip
+        metrics={[
+          { label: "Managed Pages", value: String(ALL_PAGES.length), sublabel: `${sections.length} sections on ${PAGE_LABELS[selectedPage]}`, highlight: true, sparkline: [4, 5, 6, 8, 8] },
+          { label: "Media Library", value: String(activeDoc.mediaLibrary.length), sublabel: "Curated & uploaded assets", sparkline: [12, 16, 18, 22, activeDoc.mediaLibrary.length] },
+          { label: "Custom Recipes", value: String(activeDoc.customRecipes.length), sublabel: "+ 44 Master Book recipes", sparkline: [1, 2, 3, 4, activeDoc.customRecipes.length] },
+          { label: "Checkpoints", value: String(checkpoints.length), sublabel: hasUnpublishedChanges ? "Draft staged" : "Synced live", sparkline: [1, 2, 4, 5, checkpoints.length] },
+        ]}
+      />
       {/* Top Editor Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border hairline bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E7E2DA] bg-card p-4 shadow-2xs">
         <div>
           <p className="eyebrow text-brass">Visual Website Builder & Site Configuration</p>
           <p className="mt-1 text-xs text-muted-foreground">
