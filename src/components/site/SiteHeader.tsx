@@ -22,6 +22,7 @@ import { verifyAdminRole } from "@/lib/account.functions";
 import { BAKERY_COLLECTIONS } from "@/lib/catalog";
 import { useCurrency } from "@/lib/currency";
 import { LOCALES, useI18n } from "@/lib/i18n";
+import { isSitePagePublic } from "@/lib/site-config";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { BakeryLogo } from "./BakeryLogo";
@@ -35,7 +36,6 @@ export const collectionSubItems = BAKERY_COLLECTIONS.map((col) => ({
 
 export const footerNavItems = [
   { to: "/", label: "Home" },
-  { to: "/about", label: "Our Story" },
   { to: "/collections", label: "Collections" },
   { to: "/menu", label: "Menu" },
   { to: "/custom-cake", label: "Custom Cakes" },
@@ -45,13 +45,13 @@ export const footerNavItems = [
   { to: "/auth", label: "Login / Register" },
 ] as const;
 
-const BAKERY_HUB_ITEMS = [
-  { label: "Artisan Breads", sub: "White, Brown & Whole Wheat loaves", to: "/collections/$slug" as const, slug: "breads" },
-  { label: "Viennoiserie", sub: "Croissants, Muffins, Cookies & Donuts", to: "/collections/$slug" as const, slug: "pastries-treats" },
-  { label: "Patisserie & Cakes", sub: "Wedding, Birthday & Celebration cakes", to: "/collections/$slug" as const, slug: "cakes" },
-  { label: "Savouries & Snacks", sub: "Samosas, Sausage Rolls & Pies", to: "/collections/$slug" as const, slug: "snacks-savouries" },
-  { label: "Custom Cakes", sub: "Order your favourite cakes with ease", to: "/custom-cake" as const, slug: undefined },
-  { label: "Recipe Book", sub: "Chef Eric's culinary collection", to: "/recipes" as const, slug: undefined },
+const RAW_BAKERY_HUB_ITEMS = [
+  { label: "Artisan Breads", sub: "White, Brown & Whole Wheat loaves", to: "/collections/$slug" as const, slug: "breads", pageKey: "collections" },
+  { label: "Viennoiserie", sub: "Croissants, Muffins, Cookies & Donuts", to: "/collections/$slug" as const, slug: "pastries-treats", pageKey: "collections" },
+  { label: "Patisserie & Cakes", sub: "Wedding, Birthday & Celebration cakes", to: "/collections/$slug" as const, slug: "cakes", pageKey: "collections" },
+  { label: "Savouries & Snacks", sub: "Samosas, Sausage Rolls & Pies", to: "/collections/$slug" as const, slug: "snacks-savouries", pageKey: "collections" },
+  { label: "Custom Cakes", sub: "Order your favourite cakes with ease", to: "/custom-cake" as const, slug: undefined, pageKey: "custom-cake" },
+  { label: "Recipe Book", sub: "Chef Eric's culinary collection", to: "/recipes" as const, slug: undefined, pageKey: "recipes" },
 ];
 
 export function SiteHeader() {
@@ -165,12 +165,14 @@ export function SiteHeader() {
       : "/account"
     : "/auth";
 
+  const BAKERY_HUB_ITEMS = RAW_BAKERY_HUB_ITEMS.filter((item) => isSitePagePublic(doc, item.pageKey));
+
   const DISCOVER_ITEMS = [
     { label: t("nav.ourStory"), sub: "Heritage & baking craft", to: "/about" as const },
     { label: t("nav.menu"), sub: "Complete bakery catalogue", to: "/menu" as const },
     { label: t("nav.blog"), sub: "Stories & tips from our kitchen", to: "/blog" as const },
     { label: t("nav.contact"), sub: "785 KK 785 St, Gikondo & WhatsApp", to: "/contact" as const },
-  ];
+  ].filter((item) => isSitePagePublic(doc, item.to));
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();

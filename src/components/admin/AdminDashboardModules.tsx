@@ -68,7 +68,15 @@ import { BAKERY_COLLECTIONS, formatRwf, MENU_CATEGORIES, resolveProductTaxonomy,
 import { buildWhatsAppOrderUrl, PICKUP_ADDRESS } from "@/lib/contact";
 import { formatUsdAmount } from "@/lib/currency";
 import { DEFAULT_TRANSLATIONS, LOCALES, type Locale } from "@/lib/i18n";
-import { resolveSiteImage, type DeliveryRecord, type SiteDocument, type StaffMember } from "@/lib/site-config";
+import {
+  isSitePagePublic,
+  resolveSiteImage,
+  SITE_PAGE_CATALOG,
+  type DeliveryRecord,
+  type PageKey,
+  type SiteDocument,
+  type StaffMember,
+} from "@/lib/site-config";
 import { checkSupabaseHealth } from "@/lib/site-config.functions";
 import {
   listSystemChangeHistory,
@@ -2319,13 +2327,15 @@ export function AdminTranslationsPanel({ actorEmail }: { actorEmail: string }) {
   );
 }
 
-// 10. SETTINGS, SYSTEM ROLLBACK & AUDIT (Multi-Atelier + RRA/EBM + Staff + Full-System Rollback)
+// 10. SETTINGS, SYSTEM ROLLBACK & AUDIT (Pages Manager + Admin Structure + Multi-Atelier + RRA/EBM + Staff + Rollback)
 export function AdminSettingsPanel({
   actorEmail,
   onReload,
+  onOpenEditorPage,
 }: {
   actorEmail: string;
   onReload?: () => Promise<void>;
+  onOpenEditorPage?: (pageKey: PageKey) => void;
 }) {
   const queryClient = useQueryClient();
   const { draft, auditLogs, dbSyncStatus, mutate, syncFromServer } = useSiteConfig(true);
@@ -2333,6 +2343,10 @@ export function AdminSettingsPanel({
   const [staffEmail, setStaffEmail] = useState("");
   const [staffRole, setStaffRole] = useState<StaffMember["role"]>("pastry_staff");
   const [ebmTin, setEbmTin] = useState("104829104");
+  const [pageSearch, setPageSearch] = useState("");
+  const [newSectionTitle, setNewSectionTitle] = useState("");
+  const [newSectionTarget, setNewSectionTarget] = useState("settings");
+  const [newSectionDesc, setNewSectionDesc] = useState("");
   const [moduleFilter, setModuleFilter] = useState<string>("all");
   const [historySearch, setHistorySearch] = useState("");
   const [expandedDiffId, setExpandedDiffId] = useState<string | null>(null);
@@ -2368,6 +2382,38 @@ export function AdminSettingsPanel({
       );
     });
   }, [historyItems, moduleFilter, historySearch]);
+
+  const filteredPages = useMemo(() => {
+    const q = pageSearch.trim().toLowerCase();
+    return SITE_PAGE_CATALOG.filter(
+      (p) => !q || p.label.toLowerCase().includes(q) || p.route.toLowerCase().includes(q),
+    );
+  }, [pageSearch]);
+
+  function togglePagePublication(pageKey: string, label: string, nextLive: boolean) {
+    mutate(
+      (d) => {
+        d.pageStates = d.pageStates ?? {};
+        d.pageStates[pageKey] = {
+          visible: nextLive,
+          published: nextLive,
+          updatedAt: new Date().toISOString(),
+        };
+      },
+      {
+        targetPage: pageKey,
+        description: `${nextLive ? "Published" : "Unpublished & hid"} page "${label}" on storefront`,
+        actor: actorEmail,
+        actorType: "admin",
+        autoPublish: true,
+      },
+    );
+    toast.success(
+      nextLive
+        ? `"${label}" is now published & visible on the storefront.`
+        : `"${label}" has been unpublished and hidden from the storefront.`,
+    );
+  }
 
   async function handleSystemRollback(item: SystemCheckpointRecord) {
     setRollingBackId(item.id);
@@ -2405,6 +2451,238 @@ export function AdminSettingsPanel({
           { label: "Immutable Audit Log", value: String(auditLogs.length), sublabel: "Price, stock & Winnie AI trail", sparkline: [1, 3, 5, 8, auditLogs.length] },
         ]}
       />
+
+      {/* ADMIN-ONLY: ALL WEBSITE PAGES MANAGER (PUBLISH / HIDE / EDIT EACH PAGE) */}
+      <div className="rounded-2xl border border-[#E7E2DA] bg-white p-6 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E7E2DA] pb-4 dark:border-[#2E2723]">
+          <div className="flex items-center gap-2.5">
+            <Globe className="size-5 text-[#9A3412]" />
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+                Website Pages Manager ({SITE_PAGE_CATALOG.length} Pages — Admin Only)
+              </h2>
+              <p className="text-xs text-[#78716C] dark:text-[#A89F95]">
+                Unpublish / hide any individual page from menus, footer, and public routes, or open it directly in the Visual Site Editor.
+              </p>
+            </div>
+          </div>
+          <input
+            value={pageSearch}
+            onChange={(e) => setPageSearch(e.target.value)}
+            placeholder="Filter pages (/about, /menu, /shop)…"
+            className="w-full rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-1.5 text-xs outline-none focus:border-[#9A3412] sm:w-64 dark:border-[#2E2723] dark:bg-[#14110F]"
+          />
+        </div>
+
+        <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredPages.map((pg) => {
+            const isPublic = isSitePagePublic(draft, pg.key);
+            return (
+              <div
+                key={pg.key}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3.5 text-xs dark:border-[#2E2723] dark:bg-[#14110F]"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-sm font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+                      {pg.label}
+                    </span>
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[0.6rem] font-semibold uppercase",
+                        isPublic
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                          : "bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300",
+                      )}
+                    >
+                      {isPublic ? "Live" : "Hidden / Unpublished"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 font-mono text-[0.68rem] text-[#9A3412]">{pg.route}</p>
+                  <p className="mt-1 text-[0.7rem] text-[#78716C] dark:text-[#A89F95]">{pg.description}</p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => togglePagePublication(pg.key, pg.label, !isPublic)}
+                    className={cn(
+                      "inline-flex flex-1 items-center justify-center gap-1 rounded-full px-3 py-1.5 text-[0.68rem] font-semibold transition",
+                      isPublic
+                        ? "border border-[#E7E2DA] bg-white text-[#1C1917] hover:border-red-300 hover:text-red-700 dark:border-[#2E2723] dark:bg-[#1E1916] dark:text-[#FAF8F5]"
+                        : "bg-[#9A3412] text-white hover:bg-[#7C2D12]",
+                    )}
+                  >
+                    {isPublic ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
+                    {isPublic ? "Unpublish / Hide" : "Publish Live"}
+                  </button>
+                  {pg.editorKey && onOpenEditorPage && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenEditorPage(pg.editorKey!)}
+                      className="rounded-full border border-[#E7E2DA] bg-white px-3 py-1.5 text-[0.68rem] font-semibold text-[#9A3412] hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#1E1916]"
+                    >
+                      Edit Page
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ADMIN PANEL STRUCTURE & CUSTOM SECTIONS BUILDER */}
+      <div className="rounded-2xl border border-[#E7E2DA] bg-white p-6 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
+        <div className="border-b border-[#E7E2DA] pb-4 dark:border-[#2E2723]">
+          <h2 className="font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+            Admin Panel Structure &amp; Custom Sections
+          </h2>
+          <p className="text-xs text-[#78716C] dark:text-[#A89F95]">
+            Configure Admin Suite branding, workspace announcements, and custom operational sections (also controllable via Winnie AI Copilot).
+          </p>
+        </div>
+
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <label className="block">
+            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Admin Suite Title</span>
+            <input
+              value={draft.adminPanelConfig?.suiteTitle ?? "Admin Suite"}
+              onChange={(e) => {
+                const val = e.target.value;
+                mutate(
+                  (d) => {
+                    d.adminPanelConfig = d.adminPanelConfig ?? {
+                      suiteTitle: "Admin Suite",
+                      hiddenModules: [],
+                      moduleLabels: {},
+                      customSections: [],
+                    };
+                    d.adminPanelConfig.suiteTitle = val;
+                  },
+                  { targetPage: "all", description: `Renamed Admin Suite to "${val}"`, actor: actorEmail, actorType: "admin", autoPublish: true },
+                );
+              }}
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+          <label className="block">
+            <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#78716C]">Internal Staff Announcement Banner</span>
+            <input
+              value={draft.adminPanelConfig?.announcementBanner ?? ""}
+              placeholder="e.g. Weekend bake schedule starts at 05:30"
+              onChange={(e) => {
+                const val = e.target.value;
+                mutate(
+                  (d) => {
+                    d.adminPanelConfig = d.adminPanelConfig ?? {
+                      suiteTitle: "Admin Suite",
+                      hiddenModules: [],
+                      moduleLabels: {},
+                      customSections: [],
+                    };
+                    d.adminPanelConfig.announcementBanner = val;
+                  },
+                  { targetPage: "all", description: "Updated internal admin announcement banner", actor: actorEmail, actorType: "admin", autoPublish: true },
+                );
+              }}
+              className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]"
+            />
+          </label>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!newSectionTitle.trim()) return;
+            mutate(
+              (d) => {
+                d.adminPanelConfig = d.adminPanelConfig ?? {
+                  suiteTitle: "Admin Suite",
+                  hiddenModules: [],
+                  moduleLabels: {},
+                  customSections: [],
+                };
+                d.adminPanelConfig.customSections.push({
+                  id: `adm-sec-${Date.now()}`,
+                  title: newSectionTitle.trim(),
+                  description: newSectionDesc.trim() || "Custom administrative operations section",
+                  targetModule: newSectionTarget,
+                  badge: "Custom Tool",
+                  items: [],
+                  visible: true,
+                });
+              },
+              { targetPage: "all", description: `Added Admin Panel section "${newSectionTitle.trim()}"`, actor: actorEmail, actorType: "admin", autoPublish: true },
+            );
+            setNewSectionTitle("");
+            setNewSectionDesc("");
+            toast.success("Custom Admin section added.");
+          }}
+          className="mt-4 grid gap-2 border-t border-[#E7E2DA] pt-4 sm:grid-cols-4 dark:border-[#2E2723]"
+        >
+          <input
+            required
+            placeholder="New Admin section title…"
+            value={newSectionTitle}
+            onChange={(e) => setNewSectionTitle(e.target.value)}
+            className="rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]"
+          />
+          <input
+            placeholder="Notes / summary…"
+            value={newSectionDesc}
+            onChange={(e) => setNewSectionDesc(e.target.value)}
+            className="rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]"
+          />
+          <select
+            value={newSectionTarget}
+            onChange={(e) => setNewSectionTarget(e.target.value)}
+            className="rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs dark:border-[#2E2723] dark:bg-[#14110F]"
+          >
+            <option value="settings">Show in Settings</option>
+            <option value="dashboard">Show in Overview</option>
+            <option value="all">Show Across All Modules</option>
+          </select>
+          <button type="submit" className="rounded-xl bg-[#9A3412] px-4 py-2 text-xs font-semibold text-white">
+            + Add Admin Section
+          </button>
+        </form>
+
+        {(draft.adminPanelConfig?.customSections?.length ?? 0) > 0 && (
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+            {draft.adminPanelConfig?.customSections.map((sec) => (
+              <div
+                key={sec.id}
+                className="flex items-start justify-between gap-2 rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] p-3 text-xs dark:border-[#2E2723] dark:bg-[#14110F]"
+              >
+                <div>
+                  <span className="font-mono text-[0.62rem] font-semibold uppercase text-[#9A3412]">
+                    {sec.targetModule} · {sec.badge || "Custom"}
+                  </span>
+                  <p className="font-bold text-[#1C1917] dark:text-[#FAF8F5]">{sec.title}</p>
+                  <p className="text-[#78716C]">{sec.description}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    mutate(
+                      (d) => {
+                        if (d.adminPanelConfig) {
+                          d.adminPanelConfig.customSections = d.adminPanelConfig.customSections.filter((x) => x.id !== sec.id);
+                        }
+                      },
+                      { targetPage: "all", description: `Removed Admin Panel section "${sec.title}"`, actor: actorEmail, actorType: "admin", autoPublish: true },
+                    )
+                  }
+                  className="rounded-full border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* SYSTEM-WIDE CHANGE HISTORY & ONE-CLICK ROLLBACK */}
       <div className="rounded-2xl border border-[#E7E2DA] bg-white p-6 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">

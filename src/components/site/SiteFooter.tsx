@@ -15,6 +15,7 @@ import {
   PICKUP_LANDMARK,
 } from "@/lib/contact";
 import { useI18n } from "@/lib/i18n";
+import { isSitePagePublic } from "@/lib/site-config";
 import { useSiteConfig } from "@/hooks/use-site-config";
 import { BakeryLogo } from "./BakeryLogo";
 
@@ -131,13 +132,23 @@ export function SiteFooter() {
         <div>
           <p className="eyebrow text-[#F59E0B]">{t("footer.quickLinks")}</p>
           <ul className="mt-4 space-y-2.5 text-sm text-[#D6D3D1]">
-            <li><Link to="/" className="hover:text-white">{t("nav.home")}</Link></li>
-            <li><Link to="/about" className="hover:text-white">{t("nav.ourStory")}</Link></li>
-            <li><Link to="/menu" className="hover:text-white">{t("nav.menu")}</Link></li>
-            <li><Link to="/custom-cake" className="hover:text-white">{t("nav.customCake")}</Link></li>
-            <li><Link to="/blog" className="hover:text-white">{t("nav.blog")}</Link></li>
-            <li><Link to="/recipes" className="hover:text-white">Recipe Book</Link></li>
-            <li><Link to="/contact" className="hover:text-white">{t("nav.contact")}</Link></li>
+            {[
+              { to: "/" as const, label: t("nav.home") },
+              { to: "/about" as const, label: t("nav.ourStory") },
+              { to: "/menu" as const, label: t("nav.menu") },
+              { to: "/custom-cake" as const, label: t("nav.customCake") },
+              { to: "/blog" as const, label: t("nav.blog") },
+              { to: "/recipes" as const, label: "Recipe Book" },
+              { to: "/contact" as const, label: t("nav.contact") },
+            ]
+              .filter((lnk) => isSitePagePublic(doc, lnk.to))
+              .map((lnk) => (
+                <li key={lnk.to}>
+                  <Link to={lnk.to} className="hover:text-white">
+                    {lnk.label}
+                  </Link>
+                </li>
+              ))}
           </ul>
         </div>
 
@@ -145,18 +156,21 @@ export function SiteFooter() {
         <div>
           <p className="eyebrow text-[#F59E0B]">{t("footer.collections")}</p>
           <ul className="mt-4 space-y-2.5 text-sm text-[#D6D3D1]">
-            {BAKERY_COLLECTIONS.map((col) => (
-              <li key={col.slug}>
-                <Link to="/collections/$slug" params={{ slug: col.slug }} className="hover:text-white">
-                  {t(col.translationKey as keyof typeof import("@/lib/i18n").DEFAULT_TRANSLATIONS.en, col.title)}
-                </Link>
-              </li>
-            ))}
+            {isSitePagePublic(doc, "/collections") &&
+              BAKERY_COLLECTIONS.map((col) => (
+                <li key={col.slug}>
+                  <Link to="/collections/$slug" params={{ slug: col.slug }} className="hover:text-white">
+                    {t(col.translationKey as keyof typeof import("@/lib/i18n").DEFAULT_TRANSLATIONS.en, col.title)}
+                  </Link>
+                </li>
+              ))}
           </ul>
 
           <p className="eyebrow mt-7 text-[#F59E0B]">{t("footer.support")}</p>
           <ul className="mt-3 space-y-2 text-sm text-[#D6D3D1]">
-            <li><Link to="/cart" className="hover:text-white">{t("nav.cart")}</Link></li>
+            {isSitePagePublic(doc, "/cart") && (
+              <li><Link to="/cart" className="hover:text-white">{t("nav.cart")}</Link></li>
+            )}
             <li><Link to="/account" className="hover:text-white">{t("nav.account")}</Link></li>
             <li><Link to="/admin/login" className="hover:text-white">Admin Suite</Link></li>
           </ul>

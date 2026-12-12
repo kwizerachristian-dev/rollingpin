@@ -56,7 +56,9 @@ import { VisualSiteEditor } from "@/components/admin/VisualSiteEditor";
 import { BakeryLogo } from "@/components/site/BakeryLogo";
 import { useAuthUser } from "@/hooks/use-auth-user";
 import { useSignOut } from "@/hooks/use-sign-out";
+import { useSiteConfig } from "@/hooks/use-site-config";
 import { getAdminOverview } from "@/lib/account.functions";
+import type { PageKey } from "@/lib/site-config";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -153,7 +155,9 @@ function AdminPage() {
   const { user } = useAuthUser();
   const signOut = useSignOut();
   const { theme, toggleTheme } = useTheme();
+  const { doc: siteDoc } = useSiteConfig(true);
   const [activeModule, setActiveModule] = useState<AdminModule>("dashboard");
+  const [editorInitialPage, setEditorInitialPage] = useState<PageKey | undefined>(undefined);
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(() =>
@@ -222,7 +226,22 @@ function AdminPage() {
   }
 
   const actorEmail = user?.email ?? "Administrator";
-  const currentModuleObj = FLAT_MODULES.find((m) => m.id === activeModule) ?? FLAT_MODULES[0]!;
+  const adminPanelCfg = siteDoc.adminPanelConfig;
+  const hiddenModules = new Set(adminPanelCfg?.hiddenModules ?? []);
+  const dynamicGroups = ADMIN_GROUPS.map((g) => ({
+    ...g,
+    items: g.items
+      .filter((item) => item.id === "settings" || !hiddenModules.has(item.id))
+      .map((item) => ({
+        ...item,
+        label: adminPanelCfg?.moduleLabels?.[item.id] || item.label,
+      })),
+  })).filter((g) => g.items.length > 0);
+  const dynamicFlatModules = dynamicGroups.flatMap((g) => g.items);
+  const currentModuleObj = dynamicFlatModules.find((m) => m.id === activeModule) ?? FLAT_MODULES[0]!;
+  const activeCustomAdminSections = (adminPanelCfg?.customSections ?? []).filter(
+    (s) => s.visible && (s.targetModule === activeModule || s.targetModule === "all"),
+  );
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#1C1917] dark:bg-[#14110F] dark:text-[#FAF8F5]">
@@ -239,7 +258,7 @@ function AdminPage() {
               <BakeryLogo surface={theme === "dark" ? "dark" : "light"} className="h-9 w-12 shrink-0" />
               {!railCollapsed && (
                 <span className="truncate font-display text-sm font-bold text-[#1C1917] dark:text-[#FAF8F5]">
-                  Admin Suite
+                  {adminPanelCfg?.suiteTitle || "Admin Suite"}
                 </span>
               )}
             </Link>
@@ -254,7 +273,7 @@ function AdminPage() {
           </div>
 
           <div className="flex-1 space-y-5 overflow-y-auto p-3">
-            {ADMIN_GROUPS.map((grp) => (
+            {dynamicGroups.map((grp) => (
               <div key={grp.group}>
                 {!railCollapsed && (
                   <p className="mb-1.5 px-2.5 text-[0.62rem] font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#A89F95]">
@@ -363,7 +382,7 @@ function AdminPage() {
             aria-label="Mobile admin modules"
             className="no-print flex gap-1.5 overflow-x-auto border-b border-[#E7E2DA] bg-white px-4 py-2.5 no-scrollbar dark:border-[#2E2723] dark:bg-[#1E1916] lg:hidden"
           >
-            {FLAT_MODULES.map((mod) => (
+            {FLAT_MODULES.filter((mod) => mod.id === "settings" || !hiddenModules.has(mod.id)).map((mod) => (
               <button
                 key={mod.id}
                 type="button"
@@ -375,13 +394,46 @@ function AdminPage() {
                     : "border-[#E7E2DA] bg-[#FAF8F5] text-[#1C1917] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]",
                 )}
               >
-                {mod.label}
+                {adminPanelCfg?.moduleLabels?.[mod.id] || mod.label}
               </button>
             ))}
           </nav>
 
           {/* Module Content */}
           <div className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">
+            {adminPanelCfg?.announcementBanner && (
+              <div className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-[#D97706]/40 bg-[#FFF7ED] px-4 py-3 text-xs text-[#9A3412] dark:bg-[#261B15] dark:text-[#FDBA74]">
+                <span className="font-semibold">{adminPanelCfg.announcementBanner}</span>
+                <span className="font-mono text-[0.65rem] uppercase">Admin Notice</span>
+              </div>
+            )}
+
+            {activeCustomAdminSections.length > 0 && (
+              <div className="mb-5 grid gap-3 sm:grid-cols-2">
+                {activeCustomAdminSections.map((sec) => (
+                  <div
+                    key={sec.id}
+                    className="rounded-2xl border border-[#E7E2DA] bg-white p-4 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]"
+                  >
+                    <span className="rounded-full bg-[#FFF7ED] px-2.5 py-0.5 text-[0.62rem] font-semibold text-[#9A3412]">
+                      {sec.badge || "Custom Section"}
+                    </span>
+                    <h3 className="mt-1.5 font-display text-base font-bold">{sec.title}</h3>
+                    <p className="mt-0.5 text-xs text-[#78716C]">{sec.description}</p>
+                    {sec.items.length > 0 && (
+                      <div className="mt-3 space-y-1.5 border-t border-[#E7E2DA] pt-2.5 text-xs dark:border-[#2E2723]">
+                        {sec.items.map((it) => (
+                          <div key={it.label} className="flex justify-between gap-2">
+                            <span className="text-[#78716C]">{it.label}</span>
+                            <span className="font-mono font-semibold">{it.value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
             {activeModule === "dashboard" && (
               <AdminOverviewPanel
                 orders={data.orders}
@@ -450,9 +502,18 @@ function AdminPage() {
               />
             )}
             {activeModule === "contact" && <AdminContactSocialPanel />}
-            {activeModule === "editor" && <VisualSiteEditor actorEmail={actorEmail} />}
+            {activeModule === "editor" && <VisualSiteEditor actorEmail={actorEmail} initialPage={editorInitialPage} />}
             {activeModule === "integrations" && <AdminIntegrationsPanel actorEmail={actorEmail} />}
-            {activeModule === "settings" && <AdminSettingsPanel actorEmail={actorEmail} onReload={reloadAllAdminData} />}
+            {activeModule === "settings" && (
+              <AdminSettingsPanel
+                actorEmail={actorEmail}
+                onReload={reloadAllAdminData}
+                onOpenEditorPage={(pg) => {
+                  setEditorInitialPage(pg);
+                  setActiveModule("editor");
+                }}
+              />
+            )}
           </div>
         </div>
       </div>

@@ -1,8 +1,77 @@
-import { Link } from "@tanstack/react-router";
-import { ArrowRight } from "lucide-react";
+import { Link, useLocation } from "@tanstack/react-router";
+import { ArrowRight, EyeOff } from "lucide-react";
+import type { ReactNode } from "react";
 import { Reveal } from "@/components/site/Reveal";
-import { resolveSiteImage, type PageSection } from "@/lib/site-config";
+import { useSiteConfig } from "@/hooks/use-site-config";
+import { isSitePagePublic, resolveSiteImage, type PageSection } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
+
+const PUBLIC_GUARDABLE_PREFIXES = [
+  "/about",
+  "/collections",
+  "/shop",
+  "/menu",
+  "/custom-cake",
+  "/head-chef",
+  "/creations",
+  "/recipes",
+  "/master-book",
+  "/book",
+  "/gallery",
+  "/blog",
+  "/contact",
+  "/cart",
+];
+
+/**
+ * Blocks direct public viewing of any website page that an Administrator has
+ * hidden or unpublished in Settings -> Website Pages Manager.
+ */
+export function PublishedRouteGate({ children }: { children: ReactNode }) {
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const { doc } = useSiteConfig(false);
+
+  const matched = PUBLIC_GUARDABLE_PREFIXES.find(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+
+  if (matched && !isSitePagePublic(doc, matched)) {
+    return (
+      <div className="mx-auto max-w-xl px-5 py-36 text-center">
+        <span className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-[#FFF7ED] text-[#9A3412]">
+          <EyeOff className="size-5" />
+        </span>
+        <p className="mt-4 text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-[#B45309]">
+          Page Unpublished
+        </p>
+        <h1 className="mt-2 font-display text-4xl font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+          This page is currently unavailable
+        </h1>
+        <p className="mt-3 text-sm text-[#78716C] dark:text-[#A89F95]">
+          Explore our daily menu, celebration cakes, and bakery collections in the meantime.
+        </p>
+        <div className="mt-7 flex flex-wrap justify-center gap-3">
+          <Link
+            to="/"
+            className="rounded-full bg-[#9A3412] px-6 py-2.5 text-xs font-semibold text-white transition hover:bg-[#7C2D12]"
+          >
+            Back to Home
+          </Link>
+          {isSitePagePublic(doc, "/menu") && (
+            <Link
+              to="/menu"
+              className="rounded-full border border-[#E7E2DA] bg-white px-6 py-2.5 text-xs font-semibold text-[#1C1917] hover:border-[#9A3412]"
+            >
+              View Menu
+            </Link>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
 
 const POSITION_CLASSES: Record<NonNullable<PageSection["imagePosition"]>, string> = {
   center: "object-center",

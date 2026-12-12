@@ -16,10 +16,12 @@ import winnieLogo from "@/assets/winnie-logo.jpg";
 import { useSiteConfig } from "@/hooks/use-site-config";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  confirmCopilotPlan,
   deleteCopilotThread,
   listCopilotThreads,
   saveCopilotThread,
   winnieAdminCopilotChat,
+  type CopilotPendingPlan,
   type CopilotSiteMutation,
   type CopilotThreadMessage,
   type CopilotThreadRecord,
@@ -282,28 +284,13 @@ export function AdminWinnieCopilotPanel({
         data: { message: text, history: historyPayload, attachedImages: currentAttachments },
       });
 
-      if (res.updatedSiteDocument && typeof res.updatedSiteDocument === "object") {
-        syncFromServer(res.updatedSiteDocument as Partial<SiteDocument>);
-      } else if (res.siteMutations.length > 0) {
-        applySiteMutations(res.siteMutations);
-      }
-      if (res.executedOps.length > 0) {
-        await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
-        await queryClient.invalidateQueries({ queryKey: ["shop-products"] });
-        await queryClient.invalidateQueries({ queryKey: ["public-categories"] });
-        await queryClient.invalidateQueries({ queryKey: ["public-campaigns"] });
-        await queryClient.invalidateQueries({ queryKey: ["bakery-storage-files"] });
-        await queryClient.invalidateQueries({ queryKey: ["system-change-history"] });
-        await onDataMutated?.();
-        toast.success(`Winnie Copilot executed ${res.executedOps.length} operation(s).`);
-      }
-
       const aiMsg: CopilotThreadMessage = {
         id: `a-${Date.now()}`,
         role: "assistant",
         text: res.reply,
         timestamp: nowTime(),
-        executedOps: res.executedOps.length > 0 ? res.executedOps : undefined,
+        pendingPlan: res.pendingPlan as CopilotPendingPlan | undefined,
+        planStatus: res.pendingPlan ? "pending" : undefined,
       };
       const finalThread: CopilotThreadRecord = {
         ...updatedWithUser,
@@ -317,6 +304,61 @@ export function AdminWinnieCopilotPanel({
     } finally {
       setThinking(false);
     }
+  }
+
+  async function handleConfirmPlan(msg: CopilotThreadMessage) {
+    if (!msg.pendingPlan || msg.planStatus !== "pending") return;
+    setThinking(true);
+    try {
+      const res = await confirmCopilotPlan({ data: { actionsJson: msg.pendingPlan.actionsJson } });
+      if (res.updatedSiteDocument && typeof res.updatedSiteDocument === "object") {
+        syncFromServer(res.updatedSiteDocument as Partial<SiteDocument>);
+      } else if (res.siteMutations.length > 0) {
+        applySiteMutations(res.siteMutations);
+      }
+
+      await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+      await queryClient.invalidateQueries({ queryKey: ["shop-products"] });
+      await queryClient.invalidateQueries({ queryKey: ["public-categories"] });
+      await queryClient.invalidateQueries({ queryKey: ["public-campaigns"] });
+      await queryClient.invalidateQueries({ queryKey: ["bakery-storage-files"] });
+      await queryClient.invalidateQueries({ queryKey: ["system-change-history"] });
+      await onDataMutated?.();
+
+      const updatedThread: CopilotThreadRecord = {
+        ...activeThread,
+        messages: activeThread.messages.map((m) =>
+          m.id === msg.id
+            ? {
+                ...m,
+                planStatus: "confirmed",
+                executedOps: res.executedOps,
+              }
+            : m,
+        ),
+        updated_at: new Date().toISOString(),
+      };
+      setThreads((prev) => prev.map((t) => (t.id === activeThread.id ? updatedThread : t)));
+      void persistThreadToDb(updatedThread);
+      toast.success(`Confirmed & executed ${res.executedOps.length} operation(s).`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Execution failed.");
+    } finally {
+      setThinking(false);
+    }
+  }
+
+  function handleCancelPlan(msgId: string) {
+    const updatedThread: CopilotThreadRecord = {
+      ...activeThread,
+      messages: activeThread.messages.map((m) =>
+        m.id === msgId ? { ...m, planStatus: "cancelled" } : m,
+      ),
+      updated_at: new Date().toISOString(),
+    };
+    setThreads((prev) => prev.map((t) => (t.id === activeThread.id ? updatedThread : t)));
+    void persistThreadToDb(updatedThread);
+    toast.info("Task cancelled — no changes were applied.");
   }
 
   function startNewThread() {
@@ -450,6 +492,47 @@ export function AdminWinnieCopilotPanel({
                 </span>
               </div>
 
+              {msg.pendingPlan && (
+                <div className="w-full max-w-[82%] rounded-2xl border border-[#D97706]/40 bg-white p-4 text-xs shadow-2xs dark:border-[#9A3412]/50 dark:bg-[#1E1916]">
+                  <p className="flex items-center gap-1.5 font-display text-sm font-bold text-[#9A3412] dark:text-[#FDBA74]">
+                    <ShieldCheck className="size-4" />
+                    {msg.pendingPlan.hasGitCommit
+                      ? "Admin Confirmation Required Before Committing to main"
+                      : "Admin Confirmation Required"}
+                  </p>
+                  <ul className="mt-2 list-disc space-y-1 pl-4 text-[#1C1917] dark:text-[#FAF8F5]">
+                    {msg.pendingPlan.items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                  {msg.planStatus === "pending" && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={thinking}
+                        onClick={() => void handleConfirmPlan(msg)}
+                        className="rounded-full bg-[#9A3412] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#7C2D12] disabled:opacity-50"
+                      >
+                        {msg.pendingPlan.hasGitCommit ? "Confirm & Commit to main" : "Confirm & Execute"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={thinking}
+                        onClick={() => handleCancelPlan(msg.id)}
+                        className="rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-4 py-1.5 text-xs font-semibold text-[#78716C] hover:border-red-300 hover:text-red-700 dark:border-[#2E2723] dark:bg-[#14110F]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                  {msg.planStatus === "cancelled" && (
+                    <p className="mt-2 text-[0.68rem] font-semibold text-[#78716C]">
+                      Cancelled — no changes were applied.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {msg.executedOps && msg.executedOps.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {msg.executedOps.map((op) => (
@@ -475,11 +558,11 @@ export function AdminWinnieCopilotPanel({
         {/* Quick Admin Prompt Chips */}
         <div className="flex gap-1.5 overflow-x-auto border-t border-[#E7E2DA] bg-white px-4 py-2.5 no-scrollbar dark:border-[#2E2723] dark:bg-[#1E1916]">
           {[
-            "Show all images on the About page and Media Library",
+            "Add Admin section Kitchen QA Checklist to settings",
             "Summarize live orders, revenue, and low-stock products",
+            "Show all images on the About page and Media Library",
             "Set the stock of Croissant to 40",
             "Create a 10% weekend promotion code WEEKEND10",
-            "Update About page hero heading to Freshly Baked Daily in Gikondo",
           ].map((prompt) => (
             <button
               key={prompt}

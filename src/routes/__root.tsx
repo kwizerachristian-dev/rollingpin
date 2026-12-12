@@ -18,6 +18,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { RollingPinAiAgent } from "@/components/site/RollingPinAiAgent";
+import { PublishedRouteGate } from "@/components/site/CustomSections";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -138,7 +139,9 @@ function RootComponent() {
             <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:bg-background focus:p-3">Skip to content</a>
             <SiteHeader />
             <main id="main" className="min-w-0 overflow-x-clip">
-              <Outlet />
+              <PublishedRouteGate>
+                <Outlet />
+              </PublishedRouteGate>
             </main>
             <SiteFooter />
             <RollingPinAiAgent />

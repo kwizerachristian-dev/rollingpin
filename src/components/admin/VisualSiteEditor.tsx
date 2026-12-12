@@ -20,7 +20,7 @@ import {
   Upload,
   Utensils,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ModuleAnalyticsStrip } from "@/components/admin/ModuleAnalyticsStrip";
 import { Button } from "@/components/ui/button";
@@ -65,7 +65,13 @@ const LAYOUT_OPTIONS: Array<{ value: SectionLayout; label: string }> = [
   { value: "cards", label: "Card Grid" },
 ];
 
-export function VisualSiteEditor({ actorEmail }: { actorEmail: string }) {
+export function VisualSiteEditor({
+  actorEmail,
+  initialPage,
+}: {
+  actorEmail: string;
+  initialPage?: PageKey | undefined;
+}) {
   const {
     draft,
     published,
@@ -80,7 +86,15 @@ export function VisualSiteEditor({ actorEmail }: { actorEmail: string }) {
   } = useSiteConfig(true);
 
   const [activeTab, setActiveTab] = useState<EditorTab>("sections");
-  const [selectedPage, setSelectedPage] = useState<PageKey>("home");
+  const [selectedPage, setSelectedPage] = useState<PageKey>(initialPage ?? "home");
+
+  useEffect(() => {
+    if (initialPage) {
+      setSelectedPage(initialPage);
+      const first = [...(draft.pages[initialPage] ?? [])].sort((a, b) => a.order - b.order)[0];
+      if (first) setSelectedSectionId(first.id);
+    }
+  }, [initialPage]); // eslint-disable-line react-hooks/exhaustive-deps
   const [previewDraft, setPreviewDraft] = useState(true);
   const [viewport, setViewport] = useState<ViewportMode>("desktop");
   const [aiPrompt, setAiPrompt] = useState("");

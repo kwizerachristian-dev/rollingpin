@@ -545,6 +545,7 @@ export function AdminIntegrationsPanel({ actorEmail }: { actorEmail: string }) {
                 className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-2 text-xs font-medium"
               >
                 <option value="openrouter">OpenRouter (Primary Multi-Model)</option>
+                <option value="github">GitHub Repo Token (kwizerachristian-dev/rollingpin main)</option>
                 <option value="openai">OpenAI (Fallback)</option>
                 <option value="anthropic">Anthropic (Fallback)</option>
                 <option value="gemini">Google Gemini (Fallback)</option>
@@ -575,7 +576,7 @@ export function AdminIntegrationsPanel({ actorEmail }: { actorEmail: string }) {
               onChange={(e) => setApiKeyInput(e.target.value)}
               placeholder={
                 vaultQuery.data?.configs.find((c) => c.provider === provider)?.maskedKey ||
-                "sk-or-v1-••••••••••••"
+                (provider === "github" ? "ghp_•••••••••••• (repo scope)" : "sk-or-v1-••••••••••••")
               }
               className="mt-1 w-full rounded-xl border border-[#E7E2DA] bg-[#FAF8F5] px-3.5 py-2.5 font-mono text-xs outline-none focus:border-[#9A3412]"
             />

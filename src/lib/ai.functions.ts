@@ -15,7 +15,7 @@ import {
   type SiteDocument,
 } from "@/lib/site-config";
 
-export type AiProviderId = "openrouter" | "openai" | "anthropic" | "gemini";
+export type AiProviderId = "openrouter" | "openai" | "anthropic" | "gemini" | "github";
 
 export interface MaskedAiProviderConfig {
   provider: AiProviderId;
@@ -126,7 +126,7 @@ export const getAdminAiProviderConfigs = createServerFn({ method: "GET" })
   });
 
 const saveAiConfigSchema = z.object({
-  provider: z.enum(["openrouter", "openai", "anthropic", "gemini"]),
+  provider: z.enum(["openrouter", "openai", "anthropic", "gemini", "github"]),
   apiKey: z.string().trim().max(300).optional(),
   model: z.string().trim().min(2).max(120),
   temperature: z.number().min(0).max(1.5).default(0.4),
@@ -448,12 +448,21 @@ export const chatWithAiConcierge = createServerFn({ method: "POST" })
  * DEDICATED ADMIN WINNIE AI COPILOT (Full Authorized CRUD + Saved Threads)
  * ========================================================================== */
 
+export interface CopilotPendingPlan {
+  summary: string;
+  hasGitCommit: boolean;
+  actionsJson: string;
+  items: string[];
+}
+
 export interface CopilotThreadMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
   timestamp: string;
   executedOps?: string[] | undefined;
+  pendingPlan?: CopilotPendingPlan | undefined;
+  planStatus?: "pending" | "confirmed" | "cancelled" | undefined;
 }
 
 export interface CopilotThreadRecord {
@@ -505,6 +514,15 @@ export const saveCopilotThread = createServerFn({ method: "POST" })
           text: z.string(),
           timestamp: z.string(),
           executedOps: z.array(z.string()).optional(),
+          pendingPlan: z
+            .object({
+              summary: z.string(),
+              hasGitCommit: z.boolean(),
+              actionsJson: z.string(),
+              items: z.array(z.string()),
+            })
+            .optional(),
+          planStatus: z.enum(["pending", "confirmed", "cancelled"]).optional(),
         }),
       ),
     }),
@@ -649,7 +667,110 @@ type ParsedCopilotAction =
       whatsappPhone?: string;
       email?: string;
       address?: string;
+    }
+  | {
+      type: "set_page_visibility";
+      page: string;
+      visible: boolean;
+    }
+  | {
+      type: "update_admin_panel";
+      suiteTitle?: string;
+      announcementBanner?: string;
+      hideModule?: string;
+      showModule?: string;
+      renameModuleId?: string;
+      renameModuleLabel?: string;
+      addSectionTitle?: string;
+      addSectionDescription?: string;
+      addSectionTarget?: string;
+      addSectionBadge?: string;
+      removeSectionTitle?: string;
+    }
+  | {
+      type: "github_commit_to_main";
+      path: string;
+      content: string;
+      commitMessage: string;
     };
+
+const GITHUB_REPO = "kwizerachristian-dev/rollingpin";
+
+async function resolveGithubToken(supabase: SupabaseAuthContext["supabase"]): Promise<string> {
+  const envTok = process.env["GITHUB_TOKEN"] || process.env["GITHUB_PAT"] || "";
+  if (envTok.trim()) return envTok.trim();
+  try {
+    const res = await supabase
+      .from("ai_provider_configs" as never)
+      .select("api_key")
+      .eq("provider", "github")
+      .maybeSingle();
+    return ((res.data as { api_key?: string } | null)?.api_key ?? "").trim();
+  } catch {
+    return "";
+  }
+}
+
+async function fetchGithubRepoFile(token: string, filePath: string): Promise<string | null> {
+  if (!token) return null;
+  try {
+    const cleanPath = filePath.replace(/^\/+/, "");
+    const resp = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${cleanPath}?ref=main`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "RollingPin-Winnie-Copilot",
+      },
+    });
+    if (!resp.ok) return null;
+    const json = (await resp.json()) as { content?: string; encoding?: string };
+    if (json.content && json.encoding === "base64") {
+      return Buffer.from(json.content.replace(/\n/g, ""), "base64").toString("utf8");
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function describeCopilotAction(act: ParsedCopilotAction): string {
+  switch (act.type) {
+    case "create_product":
+      return `Create/upsert product "${act.name}" (${act.price_rwf} RWF in ${act.category || "Pastries & Treats"})`;
+    case "update_product":
+      return `Update product "${act.target}"`;
+    case "update_product_image":
+      return `Update image for product "${act.target}"`;
+    case "delete_product":
+      return `Delete or archive product "${act.target}"`;
+    case "update_order_status":
+      return `Update order "${act.orderRef}" (${act.status || act.payment_status || "status"})`;
+    case "update_category":
+      return `Update category "${act.target}"`;
+    case "create_promotion":
+      return `Create promotion "${act.title}" (-${act.discount_percent}%)`;
+    case "update_site_page":
+      return `Update ${act.page} page${act.imageUrl !== undefined || act.imageKey !== undefined ? " (image & copy)" : ""}`;
+    case "add_site_section":
+      return `Add new section "${act.heading}" to ${act.page} page`;
+    case "delete_site_section":
+      return `${act.imageOnly ? "Remove image from" : "Delete section on"} ${act.page} page`;
+    case "add_media_asset":
+      return `Add image "${act.name}" to Media Library`;
+    case "delete_media_asset":
+      return `Delete media & storage asset "${act.target}"`;
+    case "update_business_contact":
+      return "Update business contact & pickup settings";
+    case "set_page_visibility":
+      return `${act.visible ? "Publish live" : "Unpublish & hide"} "${act.page}" page from frontend`;
+    case "update_admin_panel":
+      return act.addSectionTitle
+        ? `Add Admin Panel section "${act.addSectionTitle}" (${act.addSectionTarget || "settings"})`
+        : "Update Admin Panel structure & settings";
+    case "github_commit_to_main":
+      return `Commit to GitHub main (${act.path}): ${act.commitMessage}`;
+  }
+}
 
 function normalizeCopilotPageKey(rawPage: string): PageKey {
   const clean = rawPage.toLowerCase().trim();
@@ -682,44 +803,9 @@ function findPageSection(sections: PageSection[], sectionId?: string, sectionLab
   return sections[0];
 }
 
-export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator(
-    z.object({
-      message: z.string().trim().min(1).max(2000),
-      history: z.array(historyMessageSchema).max(16).optional().default([]),
-      attachedImages: z
-        .array(z.object({ name: z.string(), url: z.string() }))
-        .max(5)
-        .optional()
-        .default([]),
-    }),
-  )
-  .handler(async ({ data, context }) => {
-    await assertAdmin(context);
-    const adminUser = await context.supabase.auth.getUser();
-    const actorEmail = adminUser.data.user?.email || "administrator";
-
-    // Load live OpenRouter vault config + live store operational, CMS & Storage data
-    let apiKey = process.env["OPENROUTER_API_KEY"] || "";
-    let model = process.env["OPENROUTER_MODEL"] || "openai/gpt-4o-mini";
-    let temp = 0.2;
-
-    try {
-      const cfgRes = await context.supabase
-        .from("ai_provider_configs" as never)
-        .select("api_key, model, temperature")
-        .eq("provider", "openrouter")
-        .maybeSingle();
-      const cfg = cfgRes.data as { api_key?: string; model?: string; temperature?: number } | null;
-      if (cfg?.api_key?.trim()) apiKey = cfg.api_key.trim();
-      if (cfg?.model?.trim()) model = cfg.model.trim();
-      if (typeof cfg?.temperature === "number") temp = Math.min(Number(cfg.temperature), 0.3);
-    } catch {
-      // Fallback to env cleanly
-    }
-
-    const [prodsRes, catsRes, ordersRes, enqRes, promosRes, mediaRes, siteDocRes, storageListRes] = await Promise.all([
+async function loadCopilotOperationalState(context: SupabaseAuthContext) {
+  const [prodsRes, catsRes, ordersRes, enqRes, promosRes, mediaRes, siteDocRes, storageListRes, githubToken] =
+    await Promise.all([
       context.supabase
         .from("products")
         .select("id, slug, name, category, price_rwf, stock_quantity, image_key, image_url, available, featured")
@@ -758,469 +844,705 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
         .from("bakery-media")
         .list("uploads", { limit: 100, sortBy: { column: "created_at", order: "desc" } })
         .catch(() => ({ data: [] })),
+      resolveGithubToken(context.supabase),
     ]);
 
-    const liveProds = (prodsRes.data ?? []) as unknown as Array<{
-      id: string;
-      slug: string;
-      name: string;
-      category: string;
-      price_rwf: number;
-      stock_quantity?: number;
-      image_key?: string | null;
-      image_url?: string | null;
-      available: boolean;
-      featured: boolean;
-    }>;
-    const liveCats = (catsRes.data ?? []) as unknown as Array<{ id: string; slug: string; name: string; visible: boolean }>;
-    const liveOrders = (ordersRes.data ?? []) as unknown as Array<{
-      id: string;
-      order_reference?: string | null;
-      status: string;
-      payment_status?: string | null;
-      total_rwf: number;
-      customer_name?: string | null;
-    }>;
-    const liveMedia = (mediaRes.data ?? []) as unknown as Array<{
-      id: string;
-      name: string;
-      url: string;
-      caption?: string;
-      source?: string;
-    }>;
-    const liveStorageFiles = (Array.isArray(storageListRes.data) ? storageListRes.data : [])
-      .filter((f: { name?: string; id?: string | null }) => Boolean(f.name) && f.id !== null)
-      .map((f: { name: string }) => {
-        const storagePath = `uploads/${f.name}`;
-        const { data: pub } = context.supabase.storage.from("bakery-media").getPublicUrl(storagePath);
-        return { name: f.name, storagePath, publicUrl: pub?.publicUrl || "" };
-      });
+  const liveProds = (prodsRes.data ?? []) as unknown as Array<{
+    id: string;
+    slug: string;
+    name: string;
+    category: string;
+    price_rwf: number;
+    stock_quantity?: number;
+    image_key?: string | null;
+    image_url?: string | null;
+    available: boolean;
+    featured: boolean;
+  }>;
+  const liveCats = (catsRes.data ?? []) as unknown as Array<{ id: string; slug: string; name: string; visible: boolean }>;
+  const liveOrders = (ordersRes.data ?? []) as unknown as Array<{
+    id: string;
+    order_reference?: string | null;
+    status: string;
+    payment_status?: string | null;
+    total_rwf: number;
+    customer_name?: string | null;
+  }>;
+  const liveMedia = (mediaRes.data ?? []) as unknown as Array<{
+    id: string;
+    name: string;
+    url: string;
+    caption?: string;
+    source?: string;
+  }>;
+  const liveStorageFiles = (Array.isArray(storageListRes.data) ? storageListRes.data : [])
+    .filter((f: { name?: string; id?: string | null }) => Boolean(f.name) && f.id !== null)
+    .map((f: { name: string }) => {
+      const storagePath = `uploads/${f.name}`;
+      const { data: pub } = context.supabase.storage.from("bakery-media").getPublicUrl(storagePath);
+      return { name: f.name, storagePath, publicUrl: pub?.publicUrl || "" };
+    });
 
-    const rawSiteRow = siteDocRes.data as { draft_json?: Partial<SiteDocument>; published_json?: Partial<SiteDocument> } | null;
-    const workingSiteDoc: SiteDocument = mergeSiteDocumentWithDefaults(rawSiteRow?.published_json ?? rawSiteRow?.draft_json);
-    const previousSiteDoc: SiteDocument = cloneSiteDocument(workingSiteDoc);
-    let siteDocDirty = false;
-    const siteChangeDescriptions: string[] = [];
+  const rawSiteRow = siteDocRes.data as { draft_json?: Partial<SiteDocument>; published_json?: Partial<SiteDocument> } | null;
+  const workingSiteDoc: SiteDocument = mergeSiteDocumentWithDefaults(rawSiteRow?.published_json ?? rawSiteRow?.draft_json);
 
-    const executedOps: string[] = [];
-    const siteMutations: CopilotSiteMutation[] = [];
+  return {
+    liveProds,
+    liveCats,
+    liveOrders,
+    enquiries: (enqRes.data ?? []) as Array<{ name: string; subject: string; status: string }>,
+    promos: (promosRes.data ?? []) as Array<{ title: string; code?: string; active: boolean }>,
+    liveMedia,
+    liveStorageFiles,
+    workingSiteDoc,
+    githubToken,
+  };
+}
 
-    async function executeCopilotActions(actions: ParsedCopilotAction[]) {
-      for (const act of actions) {
-        if (act.type === "create_product" && act.name) {
-          const slug = act.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-          const payload = {
-            slug,
-            name: act.name,
-            description: act.description || `${act.name} freshly crafted at The Rolling Pin Bakery.`,
-            category: act.category || "Pastries & Treats",
-            price_rwf: Math.max(0, Math.round(act.price_rwf || 0)),
-            stock_quantity: act.stock_quantity ?? 15,
-            image_key: act.image_key ?? (act.image_url ? null : "viennoiserie"),
-            image_url: act.image_url ?? null,
-            available: true,
-            featured: false,
-            sort_order: liveProds.length + 1,
-          };
-          const { data: inserted, error } = await context.supabase
+async function runCopilotActionBatch(
+  context: SupabaseAuthContext,
+  actorEmail: string,
+  actions: ParsedCopilotAction[],
+) {
+  const { liveProds, liveCats, liveOrders, liveMedia, liveStorageFiles, workingSiteDoc, githubToken } =
+    await loadCopilotOperationalState(context);
+  const previousSiteDoc: SiteDocument = cloneSiteDocument(workingSiteDoc);
+  let siteDocDirty = false;
+  const siteChangeDescriptions: string[] = [];
+  const executedOps: string[] = [];
+  const siteMutations: CopilotSiteMutation[] = [];
+  const commitUrls: string[] = [];
+
+  for (const act of actions) {
+    if (act.type === "create_product" && act.name) {
+      const slug = act.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      const payload = {
+        slug,
+        name: act.name,
+        description: act.description || `${act.name} freshly crafted at The Rolling Pin Bakery.`,
+        category: act.category || "Pastries & Treats",
+        price_rwf: Math.max(0, Math.round(act.price_rwf || 0)),
+        stock_quantity: act.stock_quantity ?? 15,
+        image_key: act.image_key ?? (act.image_url ? null : "viennoiserie"),
+        image_url: act.image_url ?? null,
+        available: true,
+        featured: false,
+        sort_order: liveProds.length + 1,
+      };
+      const { data: inserted, error } = await context.supabase
+        .from("products")
+        .upsert(payload as never, { onConflict: "slug" })
+        .select("*")
+        .maybeSingle();
+      if (!error) {
+        executedOps.push(`Created/updated product "${act.name}" (${act.price_rwf} RWF)`);
+        await recordSystemCheckpoint(context.supabase, {
+          actorId: context.userId,
+          actorEmail,
+          actorType: "ai_agent",
+          module: "products",
+          action: "create",
+          targetTable: "products",
+          targetId: (inserted as { id?: string } | null)?.id ?? null,
+          summary: `Winnie Copilot created product "${act.name}"`,
+          previousData: null,
+          nextData: inserted,
+        });
+      }
+    } else if ((act.type === "update_product" || act.type === "update_product_image") && act.target) {
+      const tLower = act.target.toLowerCase();
+      const found = liveProds.find(
+        (p) => p.slug === tLower || p.name.toLowerCase() === tLower || p.name.toLowerCase().includes(tLower),
+      );
+      if (found) {
+        const { data: prev } = await context.supabase.from("products").select("*").eq("id", found.id).maybeSingle();
+        const patch: Record<string, unknown> = {};
+        if (act.type === "update_product") {
+          if (typeof act.price_rwf === "number") patch["price_rwf"] = Math.max(0, Math.round(act.price_rwf));
+          if (typeof act.stock_quantity === "number") patch["stock_quantity"] = Math.max(0, Math.round(act.stock_quantity));
+          if (act.description) patch["description"] = act.description;
+          if (typeof act.available === "boolean") patch["available"] = act.available;
+          if (typeof act.featured === "boolean") patch["featured"] = act.featured;
+          if (act.category) patch["category"] = act.category;
+        }
+        if (act.image_url !== undefined) patch["image_url"] = act.image_url || null;
+        if (act.image_key !== undefined) patch["image_key"] = act.image_key || null;
+        if (Object.keys(patch).length > 0) {
+          const { data: updated, error } = await context.supabase
             .from("products")
-            .upsert(payload as never, { onConflict: "slug" })
+            .update(patch as never)
+            .eq("id", found.id)
             .select("*")
             .maybeSingle();
           if (!error) {
-            executedOps.push(`Created/updated product "${act.name}" (${act.price_rwf} RWF)`);
+            executedOps.push(`Updated "${found.name}" (${Object.keys(patch).join(", ")})`);
             await recordSystemCheckpoint(context.supabase, {
               actorId: context.userId,
               actorEmail,
               actorType: "ai_agent",
               module: "products",
-              action: "create",
+              action: "update",
               targetTable: "products",
-              targetId: (inserted as { id?: string } | null)?.id ?? null,
-              summary: `Winnie Copilot created product "${act.name}"`,
-              previousData: null,
-              nextData: inserted,
+              targetId: found.id,
+              summary: `Winnie Copilot updated "${found.name}"`,
+              previousData: prev,
+              nextData: updated,
             });
           }
-        } else if ((act.type === "update_product" || act.type === "update_product_image") && act.target) {
-          const tLower = act.target.toLowerCase();
-          const found = liveProds.find(
-            (p) => p.slug === tLower || p.name.toLowerCase() === tLower || p.name.toLowerCase().includes(tLower),
-          );
-          if (found) {
-            const { data: prev } = await context.supabase.from("products").select("*").eq("id", found.id).maybeSingle();
-            const patch: Record<string, unknown> = {};
-            if (act.type === "update_product") {
-              if (typeof act.price_rwf === "number") patch["price_rwf"] = Math.max(0, Math.round(act.price_rwf));
-              if (typeof act.stock_quantity === "number") patch["stock_quantity"] = Math.max(0, Math.round(act.stock_quantity));
-              if (act.description) patch["description"] = act.description;
-              if (typeof act.available === "boolean") patch["available"] = act.available;
-              if (typeof act.featured === "boolean") patch["featured"] = act.featured;
-              if (act.category) patch["category"] = act.category;
-            }
-            if (act.image_url !== undefined) patch["image_url"] = act.image_url || null;
-            if (act.image_key !== undefined) patch["image_key"] = act.image_key || null;
-            if (Object.keys(patch).length > 0) {
-              const { data: updated, error } = await context.supabase
-                .from("products")
-                .update(patch as never)
-                .eq("id", found.id)
-                .select("*")
-                .maybeSingle();
-              if (!error) {
-                executedOps.push(`Updated "${found.name}" (${Object.keys(patch).join(", ")})`);
-                await recordSystemCheckpoint(context.supabase, {
-                  actorId: context.userId,
-                  actorEmail,
-                  actorType: "ai_agent",
-                  module: "products",
-                  action: "update",
-                  targetTable: "products",
-                  targetId: found.id,
-                  summary: `Winnie Copilot updated "${found.name}"`,
-                  previousData: prev,
-                  nextData: updated,
-                });
-              }
-            }
-          }
-        } else if (act.type === "delete_product" && act.target) {
-          const tLower = act.target.toLowerCase();
-          const found = liveProds.find(
-            (p) => p.slug === tLower || p.name.toLowerCase() === tLower || p.name.toLowerCase().includes(tLower),
-          );
-          if (found) {
-            const { data: prev } = await context.supabase.from("products").select("*").eq("id", found.id).maybeSingle();
-            const { error } = await context.supabase.from("products").delete().eq("id", found.id);
-            if (error) {
-              await context.supabase.from("products").update({ available: false } as never).eq("id", found.id);
-              executedOps.push(`Archived "${found.name}" (linked to existing order)`);
-              await recordSystemCheckpoint(context.supabase, {
-                actorId: context.userId,
-                actorEmail,
-                actorType: "ai_agent",
-                module: "products",
-                action: "update",
-                targetTable: "products",
-                targetId: found.id,
-                summary: `Winnie Copilot archived "${found.name}"`,
-                previousData: prev,
-                nextData: { ...(prev as Record<string, unknown>), available: false },
-              });
-            } else {
-              executedOps.push(`Deleted product "${found.name}"`);
-              await recordSystemCheckpoint(context.supabase, {
-                actorId: context.userId,
-                actorEmail,
-                actorType: "ai_agent",
-                module: "products",
-                action: "delete",
-                targetTable: "products",
-                targetId: found.id,
-                summary: `Winnie Copilot deleted product "${found.name}"`,
-                previousData: prev,
-                nextData: null,
-              });
-            }
-          }
-        } else if (act.type === "update_order_status" && act.orderRef) {
-          const refUpper = act.orderRef.toUpperCase();
-          const match = liveOrders.find(
-            (o) =>
-              o.id.toUpperCase().startsWith(refUpper) ||
-              (o.order_reference && o.order_reference.toUpperCase().includes(refUpper)),
-          );
-          if (match) {
-            const { data: prev } = await context.supabase.from("orders").select("*").eq("id", match.id).maybeSingle();
-            const patch: Record<string, unknown> = {};
-            if (act.status) patch["status"] = act.status;
-            if (act.payment_status) patch["payment_status"] = act.payment_status;
-            if (Object.keys(patch).length > 0) {
-              const { data: updated, error } = await context.supabase
-                .from("orders")
-                .update(patch as never)
-                .eq("id", match.id)
-                .select("*")
-                .maybeSingle();
-              if (!error) {
-                executedOps.push(`Updated order ${match.order_reference || match.id.slice(0, 8)} (${Object.values(patch).join(" · ")})`);
-                await recordSystemCheckpoint(context.supabase, {
-                  actorId: context.userId,
-                  actorEmail,
-                  actorType: "ai_agent",
-                  module: "orders",
-                  action: "update",
-                  targetTable: "orders",
-                  targetId: match.id,
-                  summary: `Winnie Copilot updated order ${match.order_reference || match.id.slice(0, 8)}`,
-                  previousData: prev,
-                  nextData: updated,
-                });
-              }
-            }
-          }
-        } else if (act.type === "update_category" && act.target) {
-          const tLower = act.target.toLowerCase();
-          const cat = liveCats.find((c) => c.slug === tLower || c.name.toLowerCase() === tLower);
-          if (cat) {
-            const { data: prev } = await context.supabase.from("categories" as never).select("*").eq("id", cat.id).maybeSingle();
-            const patch: Record<string, unknown> = {};
-            if (act.name) patch["name"] = act.name;
-            if (act.description) patch["description"] = act.description;
-            if (typeof act.visible === "boolean") patch["visible"] = act.visible;
-            if (act.image_url !== undefined) patch["image_url"] = act.image_url || null;
-            if (act.image_key !== undefined) patch["image_key"] = act.image_key || null;
-            if (Object.keys(patch).length > 0) {
-              const { data: updated, error } = await context.supabase
-                .from("categories" as never)
-                .update(patch as never)
-                .eq("id", cat.id)
-                .select("*")
-                .maybeSingle();
-              if (!error) {
-                executedOps.push(`Updated category "${cat.name}"`);
-                await recordSystemCheckpoint(context.supabase, {
-                  actorId: context.userId,
-                  actorEmail,
-                  actorType: "ai_agent",
-                  module: "categories",
-                  action: "update",
-                  targetTable: "categories",
-                  targetId: cat.id,
-                  summary: `Winnie Copilot updated category "${cat.name}"`,
-                  previousData: prev,
-                  nextData: updated,
-                });
-              }
-            }
-          }
-        } else if (act.type === "create_promotion" && act.title) {
-          const slug = act.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-          const { data: upserted, error } = await context.supabase
-            .from("promotions" as never)
-            .upsert(
-              {
-                slug,
-                title: act.title,
-                subtitle: `${act.discount_percent}% seasonal offer`,
-                code: act.code?.toUpperCase() || null,
-                discount_percent: Math.min(90, Math.max(0, act.discount_percent || 10)),
-                placement: act.placement || "homepage_promo",
-                promotion_type: "Special Offer",
-                active: true,
-              } as never,
-              { onConflict: "slug" },
-            )
-            .select("*")
-            .maybeSingle();
-          if (!error) {
-            executedOps.push(`Created promotion "${act.title}" (-${act.discount_percent}%)`);
-            await recordSystemCheckpoint(context.supabase, {
-              actorId: context.userId,
-              actorEmail,
-              actorType: "ai_agent",
-              module: "promotions",
-              action: "create",
-              targetTable: "promotions",
-              targetId: (upserted as { id?: string } | null)?.id ?? null,
-              summary: `Winnie Copilot created promotion "${act.title}"`,
-              previousData: null,
-              nextData: upserted,
-            });
-          }
-        } else if (act.type === "add_media_asset" && act.url) {
-          const { data: inserted, error } = await context.supabase
-            .from("media_assets" as never)
-            .insert({
-              name: act.name || "Copilot Image",
-              url: act.url,
-              caption: act.caption || act.name || "Added via Winnie Copilot",
-              alt: act.caption || act.name || "Bakery image",
-              source: "copilot-upload",
-            } as never)
-            .select("*")
-            .maybeSingle();
-          if (!error) {
-            executedOps.push(`Added image "${act.name}" to Media Library`);
-            await recordSystemCheckpoint(context.supabase, {
-              actorId: context.userId,
-              actorEmail,
-              actorType: "ai_agent",
-              module: "media_assets",
-              action: "create",
-              targetTable: "media_assets",
-              targetId: (inserted as { id?: string } | null)?.id ?? null,
-              summary: `Winnie Copilot added media "${act.name}"`,
-              previousData: null,
-              nextData: inserted,
-            });
-          }
-        } else if (act.type === "delete_media_asset" && act.target) {
-          const tLower = act.target.toLowerCase();
-          const matchedMedia = liveMedia.find(
-            (m) =>
-              m.id === act.target ||
-              m.url.toLowerCase() === tLower ||
-              m.name.toLowerCase().includes(tLower) ||
-              m.url.toLowerCase().includes(tLower),
-          );
-          const matchedStorage = liveStorageFiles.find(
-            (f) =>
-              f.storagePath.toLowerCase() === tLower ||
-              f.publicUrl.toLowerCase() === tLower ||
-              f.name.toLowerCase().includes(tLower),
-          );
-          if (matchedMedia || matchedStorage) {
-            const urlToRemove = matchedMedia?.url || matchedStorage?.publicUrl || "";
-            const storagePath = matchedStorage?.storagePath || extractBakeryStoragePath(urlToRemove);
-            let prevMedia: unknown = null;
-            if (matchedMedia) {
-              const { data: prev } = await context.supabase
-                .from("media_assets" as never)
-                .select("*")
-                .eq("id", matchedMedia.id)
-                .maybeSingle();
-              prevMedia = prev;
-              await context.supabase.from("media_assets" as never).delete().eq("id", matchedMedia.id);
-            }
-            if (storagePath) {
-              await context.supabase.storage.from("bakery-media").remove([storagePath]);
-            }
-            const label = matchedMedia?.name || matchedStorage?.name || act.target;
-            executedOps.push(`Deleted image "${label}" from Media Library & Storage`);
-            await recordSystemCheckpoint(context.supabase, {
-              actorId: context.userId,
-              actorEmail,
-              actorType: "ai_agent",
-              module: "media_assets",
-              action: "delete",
-              targetTable: "media_assets",
-              targetId: matchedMedia?.id ?? null,
-              summary: `Winnie Copilot deleted media "${label}"`,
-              previousData: prevMedia,
-              nextData: null,
-            });
-          } else {
-            // Check built-in curated photos by key/caption
-            const builtin = [...Object.values(bakeryPhotos), ...Object.values(photos)].find(
-              (p) => p.key.toLowerCase() === tLower || p.caption.toLowerCase().includes(tLower) || p.src === act.target,
-            );
-            if (builtin) {
-              workingSiteDoc.hiddenMediaUrls = Array.from(new Set([...(workingSiteDoc.hiddenMediaUrls ?? []), builtin.src]));
-              workingSiteDoc.mediaLibrary = workingSiteDoc.mediaLibrary.filter((m) => m.url !== builtin.src);
-              siteDocDirty = true;
-              const desc = `Winnie Copilot removed built-in media "${builtin.key}" from gallery`;
-              siteChangeDescriptions.push(desc);
-              executedOps.push(`Removed "${builtin.key}" from Media Library`);
-            }
-          }
-        } else if (act.type === "update_site_page" && act.page) {
-          const pg = normalizeCopilotPageKey(act.page);
-          const sections = workingSiteDoc.pages[pg] ?? [];
-          const targetSection = findPageSection(sections, act.sectionId, act.sectionLabel);
-          if (targetSection) {
-            if (act.heading !== undefined) targetSection.heading = act.heading;
-            if (act.subheading !== undefined) targetSection.subheading = act.subheading;
-            if (act.eyebrow !== undefined) targetSection.eyebrow = act.eyebrow;
-            if (act.body !== undefined) targetSection.body = act.body;
-            if (act.imageUrl !== undefined) {
-              targetSection.imageUrl = act.imageUrl || undefined;
-              if (act.imageUrl) targetSection.imageKey = undefined;
-            }
-            if (act.imageKey !== undefined) {
-              targetSection.imageKey = act.imageKey || undefined;
-              if (act.imageKey && act.imageUrl === undefined) targetSection.imageUrl = undefined;
-            }
-            if (act.imageAlt !== undefined) targetSection.imageAlt = act.imageAlt;
-            if (act.imageCaption !== undefined) targetSection.imageCaption = act.imageCaption;
-            if (typeof act.visible === "boolean") targetSection.visible = act.visible;
-            siteDocDirty = true;
-            const desc = `Updated ${pg} -> "${targetSection.label}"`;
-            siteChangeDescriptions.push(desc);
-            executedOps.push(`Published update on ${pg} page (${targetSection.label})`);
-          }
-          siteMutations.push({
-            type: "update_site_page",
-            page: pg,
-            heading: act.heading,
-            body: act.body,
-            eyebrow: act.eyebrow,
-          });
-        } else if (act.type === "add_site_section" && act.page && act.heading) {
-          const pg = normalizeCopilotPageKey(act.page);
-          const list = workingSiteDoc.pages[pg] ?? [];
-          const newSec: PageSection = {
-            id: `${pg}-copilot-${Date.now()}`,
-            label: act.label || "Custom Image & Story Section",
-            eyebrow: act.eyebrow || "The Rolling Pin",
-            heading: act.heading,
-            body: act.body || "",
-            imageUrl: act.imageUrl || undefined,
-            imageKey: act.imageUrl ? undefined : act.imageKey || "heroAssortment",
-            imageAlt: act.imageAlt || act.heading,
-            imageCaption: act.imageCaption || "",
-            layout: (act.layout as PageSection["layout"]) || "editorial-split",
-            visible: true,
-            order: list.length + 1,
-            custom: true,
-          };
-          list.push(newSec);
-          workingSiteDoc.pages[pg] = list;
-          siteDocDirty = true;
-          const desc = `Added new section "${newSec.label}" on ${pg} page`;
-          siteChangeDescriptions.push(desc);
-          executedOps.push(`Added section "${newSec.label}" with image on ${pg} page`);
-        } else if (act.type === "delete_site_section" && act.page) {
-          const pg = normalizeCopilotPageKey(act.page);
-          const list = workingSiteDoc.pages[pg] ?? [];
-          const target = findPageSection(list, act.sectionId, act.sectionLabel);
-          if (target) {
-            if (act.imageOnly || !target.custom) {
-              target.imageUrl = undefined;
-              target.imageKey = undefined;
-              target.imageAlt = undefined;
-              target.imageCaption = undefined;
-              executedOps.push(`Removed image from ${pg} -> "${target.label}"`);
-            } else {
-              workingSiteDoc.pages[pg] = list.filter((s) => s.id !== target.id);
-              executedOps.push(`Deleted custom section "${target.label}" from ${pg} page`);
-            }
-            siteDocDirty = true;
-            siteChangeDescriptions.push(`Deleted image/section "${target.label}" on ${pg}`);
-          }
-        } else if (act.type === "update_business_contact") {
-          if (act.phone) {
-            workingSiteDoc.business.phone = act.phone;
-            workingSiteDoc.business.phoneDisplay = act.phone;
-          }
-          if (act.whatsappPhone) workingSiteDoc.business.whatsappPhone = act.whatsappPhone;
-          if (act.email) workingSiteDoc.business.email = act.email;
-          if (act.address) workingSiteDoc.business.address = act.address;
-          siteDocDirty = true;
-          siteChangeDescriptions.push("Updated published business contact details");
-          siteMutations.push({
-            type: "update_business_contact",
-            phone: act.phone,
-            whatsappPhone: act.whatsappPhone,
-            email: act.email,
-            address: act.address,
-          });
-          executedOps.push("Updated published business contact details");
         }
+      }
+    } else if (act.type === "delete_product" && act.target) {
+      const tLower = act.target.toLowerCase();
+      const found = liveProds.find(
+        (p) => p.slug === tLower || p.name.toLowerCase() === tLower || p.name.toLowerCase().includes(tLower),
+      );
+      if (found) {
+        const { data: prev } = await context.supabase.from("products").select("*").eq("id", found.id).maybeSingle();
+        const { error } = await context.supabase.from("products").delete().eq("id", found.id);
+        if (error) {
+          await context.supabase.from("products").update({ available: false } as never).eq("id", found.id);
+          executedOps.push(`Archived "${found.name}" (linked to existing order)`);
+          await recordSystemCheckpoint(context.supabase, {
+            actorId: context.userId,
+            actorEmail,
+            actorType: "ai_agent",
+            module: "products",
+            action: "update",
+            targetTable: "products",
+            targetId: found.id,
+            summary: `Winnie Copilot archived "${found.name}"`,
+            previousData: prev,
+            nextData: { ...(prev as Record<string, unknown>), available: false },
+          });
+        } else {
+          executedOps.push(`Deleted product "${found.name}"`);
+          await recordSystemCheckpoint(context.supabase, {
+            actorId: context.userId,
+            actorEmail,
+            actorType: "ai_agent",
+            module: "products",
+            action: "delete",
+            targetTable: "products",
+            targetId: found.id,
+            summary: `Winnie Copilot deleted product "${found.name}"`,
+            previousData: prev,
+            nextData: null,
+          });
+        }
+      }
+    } else if (act.type === "update_order_status" && act.orderRef) {
+      const refUpper = act.orderRef.toUpperCase();
+      const match = liveOrders.find(
+        (o) =>
+          o.id.toUpperCase().startsWith(refUpper) ||
+          (o.order_reference && o.order_reference.toUpperCase().includes(refUpper)),
+      );
+      if (match) {
+        const { data: prev } = await context.supabase.from("orders").select("*").eq("id", match.id).maybeSingle();
+        const patch: Record<string, unknown> = {};
+        if (act.status) patch["status"] = act.status;
+        if (act.payment_status) patch["payment_status"] = act.payment_status;
+        if (Object.keys(patch).length > 0) {
+          const { data: updated, error } = await context.supabase
+            .from("orders")
+            .update(patch as never)
+            .eq("id", match.id)
+            .select("*")
+            .maybeSingle();
+          if (!error) {
+            executedOps.push(`Updated order ${match.order_reference || match.id.slice(0, 8)} (${Object.values(patch).join(" · ")})`);
+            await recordSystemCheckpoint(context.supabase, {
+              actorId: context.userId,
+              actorEmail,
+              actorType: "ai_agent",
+              module: "orders",
+              action: "update",
+              targetTable: "orders",
+              targetId: match.id,
+              summary: `Winnie Copilot updated order ${match.order_reference || match.id.slice(0, 8)}`,
+              previousData: prev,
+              nextData: updated,
+            });
+          }
+        }
+      }
+    } else if (act.type === "update_category" && act.target) {
+      const tLower = act.target.toLowerCase();
+      const cat = liveCats.find((c) => c.slug === tLower || c.name.toLowerCase() === tLower);
+      if (cat) {
+        const { data: prev } = await context.supabase.from("categories" as never).select("*").eq("id", cat.id).maybeSingle();
+        const patch: Record<string, unknown> = {};
+        if (act.name) patch["name"] = act.name;
+        if (act.description) patch["description"] = act.description;
+        if (typeof act.visible === "boolean") patch["visible"] = act.visible;
+        if (act.image_url !== undefined) patch["image_url"] = act.image_url || null;
+        if (act.image_key !== undefined) patch["image_key"] = act.image_key || null;
+        if (Object.keys(patch).length > 0) {
+          const { data: updated, error } = await context.supabase
+            .from("categories" as never)
+            .update(patch as never)
+            .eq("id", cat.id)
+            .select("*")
+            .maybeSingle();
+          if (!error) {
+            executedOps.push(`Updated category "${cat.name}"`);
+            await recordSystemCheckpoint(context.supabase, {
+              actorId: context.userId,
+              actorEmail,
+              actorType: "ai_agent",
+              module: "categories",
+              action: "update",
+              targetTable: "categories",
+              targetId: cat.id,
+              summary: `Winnie Copilot updated category "${cat.name}"`,
+              previousData: prev,
+              nextData: updated,
+            });
+          }
+        }
+      }
+    } else if (act.type === "create_promotion" && act.title) {
+      const slug = act.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      const { data: upserted, error } = await context.supabase
+        .from("promotions" as never)
+        .upsert(
+          {
+            slug,
+            title: act.title,
+            subtitle: `${act.discount_percent}% seasonal offer`,
+            code: act.code?.toUpperCase() || null,
+            discount_percent: Math.min(90, Math.max(0, act.discount_percent || 10)),
+            placement: act.placement || "homepage_promo",
+            promotion_type: "Special Offer",
+            active: true,
+          } as never,
+          { onConflict: "slug" },
+        )
+        .select("*")
+        .maybeSingle();
+      if (!error) {
+        executedOps.push(`Created promotion "${act.title}" (-${act.discount_percent}%)`);
+        await recordSystemCheckpoint(context.supabase, {
+          actorId: context.userId,
+          actorEmail,
+          actorType: "ai_agent",
+          module: "promotions",
+          action: "create",
+          targetTable: "promotions",
+          targetId: (upserted as { id?: string } | null)?.id ?? null,
+          summary: `Winnie Copilot created promotion "${act.title}"`,
+          previousData: null,
+          nextData: upserted,
+        });
+      }
+    } else if (act.type === "add_media_asset" && act.url) {
+      const { data: inserted, error } = await context.supabase
+        .from("media_assets" as never)
+        .insert({
+          name: act.name || "Copilot Image",
+          url: act.url,
+          caption: act.caption || act.name || "Added via Winnie Copilot",
+          alt: act.caption || act.name || "Bakery image",
+          source: "copilot-upload",
+        } as never)
+        .select("*")
+        .maybeSingle();
+      if (!error) {
+        executedOps.push(`Added image "${act.name}" to Media Library`);
+        await recordSystemCheckpoint(context.supabase, {
+          actorId: context.userId,
+          actorEmail,
+          actorType: "ai_agent",
+          module: "media_assets",
+          action: "create",
+          targetTable: "media_assets",
+          targetId: (inserted as { id?: string } | null)?.id ?? null,
+          summary: `Winnie Copilot added media "${act.name}"`,
+          previousData: null,
+          nextData: inserted,
+        });
+      }
+    } else if (act.type === "delete_media_asset" && act.target) {
+      const tLower = act.target.toLowerCase();
+      const matchedMedia = liveMedia.find(
+        (m) =>
+          m.id === act.target ||
+          m.url.toLowerCase() === tLower ||
+          m.name.toLowerCase().includes(tLower) ||
+          m.url.toLowerCase().includes(tLower),
+      );
+      const matchedStorage = liveStorageFiles.find(
+        (f) =>
+          f.storagePath.toLowerCase() === tLower ||
+          f.publicUrl.toLowerCase() === tLower ||
+          f.name.toLowerCase().includes(tLower),
+      );
+      if (matchedMedia || matchedStorage) {
+        const urlToRemove = matchedMedia?.url || matchedStorage?.publicUrl || "";
+        const storagePath = matchedStorage?.storagePath || extractBakeryStoragePath(urlToRemove);
+        let prevMedia: unknown = null;
+        if (matchedMedia) {
+          const { data: prev } = await context.supabase
+            .from("media_assets" as never)
+            .select("*")
+            .eq("id", matchedMedia.id)
+            .maybeSingle();
+          prevMedia = prev;
+          await context.supabase.from("media_assets" as never).delete().eq("id", matchedMedia.id);
+        }
+        if (storagePath) {
+          await context.supabase.storage.from("bakery-media").remove([storagePath]);
+        }
+        const label = matchedMedia?.name || matchedStorage?.name || act.target;
+        executedOps.push(`Deleted image "${label}" from Media Library & Storage`);
+        await recordSystemCheckpoint(context.supabase, {
+          actorId: context.userId,
+          actorEmail,
+          actorType: "ai_agent",
+          module: "media_assets",
+          action: "delete",
+          targetTable: "media_assets",
+          targetId: matchedMedia?.id ?? null,
+          summary: `Winnie Copilot deleted media "${label}"`,
+          previousData: prevMedia,
+          nextData: null,
+        });
+      } else {
+        const builtin = [...Object.values(bakeryPhotos), ...Object.values(photos)].find(
+          (p) => p.key.toLowerCase() === tLower || p.caption.toLowerCase().includes(tLower) || p.src === act.target,
+        );
+        if (builtin) {
+          workingSiteDoc.hiddenMediaUrls = Array.from(new Set([...(workingSiteDoc.hiddenMediaUrls ?? []), builtin.src]));
+          workingSiteDoc.mediaLibrary = workingSiteDoc.mediaLibrary.filter((m) => m.url !== builtin.src);
+          siteDocDirty = true;
+          siteChangeDescriptions.push(`Winnie Copilot removed built-in media "${builtin.key}" from gallery`);
+          executedOps.push(`Removed "${builtin.key}" from Media Library`);
+        }
+      }
+    } else if (act.type === "update_site_page" && act.page) {
+      const pg = normalizeCopilotPageKey(act.page);
+      const sections = workingSiteDoc.pages[pg] ?? [];
+      const targetSection = findPageSection(sections, act.sectionId, act.sectionLabel);
+      if (targetSection) {
+        if (act.heading !== undefined) targetSection.heading = act.heading;
+        if (act.subheading !== undefined) targetSection.subheading = act.subheading;
+        if (act.eyebrow !== undefined) targetSection.eyebrow = act.eyebrow;
+        if (act.body !== undefined) targetSection.body = act.body;
+        if (act.imageUrl !== undefined) {
+          targetSection.imageUrl = act.imageUrl || undefined;
+          if (act.imageUrl) targetSection.imageKey = undefined;
+        }
+        if (act.imageKey !== undefined) {
+          targetSection.imageKey = act.imageKey || undefined;
+          if (act.imageKey && act.imageUrl === undefined) targetSection.imageUrl = undefined;
+        }
+        if (act.imageAlt !== undefined) targetSection.imageAlt = act.imageAlt;
+        if (act.imageCaption !== undefined) targetSection.imageCaption = act.imageCaption;
+        if (typeof act.visible === "boolean") targetSection.visible = act.visible;
+        siteDocDirty = true;
+        siteChangeDescriptions.push(`Updated ${pg} -> "${targetSection.label}"`);
+        executedOps.push(`Published update on ${pg} page (${targetSection.label})`);
+      }
+      siteMutations.push({
+        type: "update_site_page",
+        page: pg,
+        heading: act.heading,
+        body: act.body,
+        eyebrow: act.eyebrow,
+      });
+    } else if (act.type === "add_site_section" && act.page && act.heading) {
+      const pg = normalizeCopilotPageKey(act.page);
+      const list = workingSiteDoc.pages[pg] ?? [];
+      const newSec: PageSection = {
+        id: `${pg}-copilot-${Date.now()}`,
+        label: act.label || "Custom Image & Story Section",
+        eyebrow: act.eyebrow || "The Rolling Pin",
+        heading: act.heading,
+        body: act.body || "",
+        imageUrl: act.imageUrl || undefined,
+        imageKey: act.imageUrl ? undefined : act.imageKey || "heroAssortment",
+        imageAlt: act.imageAlt || act.heading,
+        imageCaption: act.imageCaption || "",
+        layout: (act.layout as PageSection["layout"]) || "editorial-split",
+        visible: true,
+        order: list.length + 1,
+        custom: true,
+      };
+      list.push(newSec);
+      workingSiteDoc.pages[pg] = list;
+      siteDocDirty = true;
+      siteChangeDescriptions.push(`Added new section "${newSec.label}" on ${pg} page`);
+      executedOps.push(`Added section "${newSec.label}" on ${pg} page`);
+    } else if (act.type === "delete_site_section" && act.page) {
+      const pg = normalizeCopilotPageKey(act.page);
+      const list = workingSiteDoc.pages[pg] ?? [];
+      const target = findPageSection(list, act.sectionId, act.sectionLabel);
+      if (target) {
+        if (act.imageOnly || !target.custom) {
+          target.imageUrl = undefined;
+          target.imageKey = undefined;
+          target.imageAlt = undefined;
+          target.imageCaption = undefined;
+          executedOps.push(`Removed image from ${pg} -> "${target.label}"`);
+        } else {
+          workingSiteDoc.pages[pg] = list.filter((s) => s.id !== target.id);
+          executedOps.push(`Deleted custom section "${target.label}" from ${pg} page`);
+        }
+        siteDocDirty = true;
+        siteChangeDescriptions.push(`Deleted image/section "${target.label}" on ${pg}`);
+      }
+    } else if (act.type === "update_business_contact") {
+      if (act.phone) {
+        workingSiteDoc.business.phone = act.phone;
+        workingSiteDoc.business.phoneDisplay = act.phone;
+      }
+      if (act.whatsappPhone) workingSiteDoc.business.whatsappPhone = act.whatsappPhone;
+      if (act.email) workingSiteDoc.business.email = act.email;
+      if (act.address) workingSiteDoc.business.address = act.address;
+      siteDocDirty = true;
+      siteChangeDescriptions.push("Updated published business contact details");
+      siteMutations.push({
+        type: "update_business_contact",
+        phone: act.phone,
+        whatsappPhone: act.whatsappPhone,
+        email: act.email,
+        address: act.address,
+      });
+      executedOps.push("Updated published business contact details");
+    } else if (act.type === "set_page_visibility" && act.page) {
+      const pgKey = act.page.toLowerCase().replace(/^\/+/, "").trim() || "about";
+      workingSiteDoc.pageStates = workingSiteDoc.pageStates ?? {};
+      workingSiteDoc.pageStates[pgKey] = {
+        visible: Boolean(act.visible),
+        published: Boolean(act.visible),
+        updatedAt: new Date().toISOString(),
+      };
+      siteDocDirty = true;
+      const msg = `${act.visible ? "Published live" : "Unpublished & hid"} page "${pgKey}"`;
+      siteChangeDescriptions.push(msg);
+      executedOps.push(msg);
+    } else if (act.type === "update_admin_panel") {
+      workingSiteDoc.adminPanelConfig = workingSiteDoc.adminPanelConfig ?? {
+        suiteTitle: "Admin Suite",
+        announcementBanner: "",
+        hiddenModules: [],
+        moduleLabels: {},
+        customSections: [],
+      };
+      const cfg = workingSiteDoc.adminPanelConfig;
+      if (act.suiteTitle !== undefined) cfg.suiteTitle = act.suiteTitle;
+      if (act.announcementBanner !== undefined) cfg.announcementBanner = act.announcementBanner;
+      if (act.hideModule) {
+        cfg.hiddenModules = Array.from(new Set([...cfg.hiddenModules, act.hideModule]));
+      }
+      if (act.showModule) {
+        cfg.hiddenModules = cfg.hiddenModules.filter((m) => m !== act.showModule);
+      }
+      if (act.renameModuleId && act.renameModuleLabel) {
+        cfg.moduleLabels = { ...cfg.moduleLabels, [act.renameModuleId]: act.renameModuleLabel };
+      }
+      if (act.addSectionTitle) {
+        cfg.customSections.push({
+          id: `adm-cp-${Date.now()}`,
+          title: act.addSectionTitle,
+          description: act.addSectionDescription || "Added via Winnie AI Copilot",
+          targetModule: act.addSectionTarget || "settings",
+          badge: act.addSectionBadge || "Winnie Tool",
+          items: [],
+          visible: true,
+        });
+      }
+      if (act.removeSectionTitle) {
+        const rem = act.removeSectionTitle.toLowerCase();
+        cfg.customSections = cfg.customSections.filter((s) => !s.title.toLowerCase().includes(rem));
+      }
+      siteDocDirty = true;
+      siteChangeDescriptions.push("Modified Admin Panel settings & structure");
+      executedOps.push(
+        act.addSectionTitle
+          ? `Added Admin Panel section "${act.addSectionTitle}"`
+          : "Updated Admin Panel settings & structure",
+      );
+    } else if (act.type === "github_commit_to_main" && act.path && act.content) {
+      if (!githubToken) {
+        throw new Error(
+          `Cannot commit ${act.path} to main: add a GitHub PAT (repo scope) in Admin -> Winnie AI & Keys (provider: GitHub Repo Token) or server env GITHUB_TOKEN first.`,
+        );
+      }
+      const cleanPath = act.path.replace(/^\/+/, "");
+      const getResp = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${cleanPath}?ref=main`, {
+        headers: {
+          Authorization: `Bearer ${githubToken}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "RollingPin-Winnie-Copilot",
+        },
+      });
+      const existingSha = getResp.ok
+        ? ((await getResp.json()) as { sha?: string }).sha
+        : undefined;
+      const putResp = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${cleanPath}`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${githubToken}`,
+          Accept: "application/vnd.github+json",
+          "Content-Type": "application/json",
+          "User-Agent": "RollingPin-Winnie-Copilot",
+        },
+        body: JSON.stringify({
+          message: act.commitMessage || `chore(copilot): update ${cleanPath}`,
+          content: Buffer.from(act.content, "utf8").toString("base64"),
+          branch: "main",
+          ...(existingSha ? { sha: existingSha } : {}),
+        }),
+      });
+      if (!putResp.ok) {
+        const errBody = await putResp.text().catch(() => "");
+        throw new Error(`GitHub main commit failed (${putResp.status}): ${errBody.slice(0, 180)}`);
+      }
+      const commitRes = (await putResp.json()) as { commit?: { sha?: string; html_url?: string } };
+      const sha = commitRes.commit?.sha?.slice(0, 7) || "main";
+      if (commitRes.commit?.html_url) commitUrls.push(commitRes.commit.html_url);
+      executedOps.push(`Committed ${cleanPath} to main (${sha})`);
+      await recordSystemCheckpoint(context.supabase, {
+        actorId: context.userId,
+        actorEmail,
+        actorType: "ai_agent",
+        module: "copilot",
+        action: "publish",
+        targetTable: "github_main",
+        targetId: cleanPath,
+        summary: `GitHub main commit (${sha}): ${act.commitMessage}`,
+        previousData: { sha: existingSha ?? null, path: cleanPath },
+        nextData: { sha, path: cleanPath, url: commitRes.commit?.html_url ?? null },
+      });
+    }
+  }
+
+  if (siteDocDirty) {
+    const now = new Date().toISOString();
+    const summary = siteChangeDescriptions.join(" · ") || "Winnie AI Copilot updated CMS & Admin structure";
+    await context.supabase.from("site_documents" as never).upsert(
+      {
+        key: "main",
+        draft_json: workingSiteDoc as unknown as Json,
+        published_json: workingSiteDoc as unknown as Json,
+        updated_by: context.userId,
+        updated_at: now,
+        published_at: now,
+      } as never,
+      { onConflict: "key" },
+    );
+    await context.supabase.from("site_checkpoints" as never).insert({
+      target_page: "all",
+      description: summary,
+      actor_name: actorEmail,
+      actor_type: "ai_agent",
+      previous_state: previousSiteDoc as unknown as Json,
+      next_state: workingSiteDoc as unknown as Json,
+    } as never);
+    await recordSystemCheckpoint(context.supabase, {
+      actorId: context.userId,
+      actorEmail,
+      actorType: "ai_agent",
+      module: "site_cms",
+      action: "publish",
+      targetTable: "site_documents",
+      targetId: "main",
+      summary,
+      previousData: previousSiteDoc,
+      nextData: workingSiteDoc,
+    });
+  }
+
+  return {
+    executedOps,
+    siteMutations,
+    updatedSiteDocument: siteDocDirty ? workingSiteDoc : undefined,
+    commitUrls,
+  };
+}
+
+export const confirmCopilotPlan = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ actionsJson: z.string().min(2).max(120_000) }))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const adminUser = await context.supabase.auth.getUser();
+    const actorEmail = adminUser.data.user?.email || "administrator";
+    let parsed: ParsedCopilotAction[] = [];
+    try {
+      const raw = JSON.parse(data.actionsJson);
+      if (Array.isArray(raw)) parsed = raw as ParsedCopilotAction[];
+    } catch {
+      throw new Error("Invalid pending task payload.");
+    }
+    if (parsed.length === 0) {
+      throw new Error("No actions to execute.");
+    }
+    return runCopilotActionBatch(context, actorEmail, parsed);
+  });
+
+export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      message: z.string().trim().min(1).max(2000),
+      history: z.array(historyMessageSchema).max(16).optional().default([]),
+      attachedImages: z
+        .array(z.object({ name: z.string(), url: z.string() }))
+        .max(5)
+        .optional()
+        .default([]),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+
+    let apiKey = process.env["OPENROUTER_API_KEY"] || "";
+    let model = process.env["OPENROUTER_MODEL"] || "openai/gpt-4o-mini";
+    let temp = 0.2;
+
+    try {
+      const cfgRes = await context.supabase
+        .from("ai_provider_configs" as never)
+        .select("api_key, model, temperature")
+        .eq("provider", "openrouter")
+        .maybeSingle();
+      const cfg = cfgRes.data as { api_key?: string; model?: string; temperature?: number } | null;
+      if (cfg?.api_key?.trim()) apiKey = cfg.api_key.trim();
+      if (cfg?.model?.trim()) model = cfg.model.trim();
+      if (typeof cfg?.temperature === "number") temp = Math.min(Number(cfg.temperature), 0.3);
+    } catch {
+      // Fallback to env cleanly
+    }
+
+    const { liveProds, liveCats, liveOrders, enquiries, promos, liveMedia, liveStorageFiles, workingSiteDoc, githubToken } =
+      await loadCopilotOperationalState(context);
+
+    // Optional read-only source file lookup when the admin asks to inspect a repo file
+    const filePathMatch = data.message.match(/(?:src\/[A-Za-z0-9_.\-/]+\.(?:ts|tsx|css|sql)|supabase\/[A-Za-z0-9_.\-/]+\.sql)/);
+    let inspectedFileSnippet = "";
+    if (filePathMatch?.[0] && githubToken) {
+      const content = await fetchGithubRepoFile(githubToken, filePathMatch[0]);
+      if (content) {
+        inspectedFileSnippet = `REPO FILE (${filePathMatch[0]}):\n${content.slice(0, 6000)}`;
       }
     }
 
     const attachedImageContext = data.attachedImages.length
-      ? `ATTACHED IMAGES UPLOADED IN THIS MESSAGE (ready to embed directly as imageUrl or image_url):\n${data.attachedImages.map((img) => `- ${img.name}: ${img.url}`).join("\n")}`
+      ? `ATTACHED IMAGES UPLOADED IN THIS MESSAGE:\n${data.attachedImages.map((img) => `- ${img.name}: ${img.url}`).join("\n")}`
       : "";
 
     let replyText = "";
+    let stagedActions: ParsedCopilotAction[] = [];
+
     if (apiKey) {
       try {
         const cmsSummary = (Object.keys(workingSiteDoc.pages) as PageKey[])
           .map((pg) => {
             const secs = workingSiteDoc.pages[pg] ?? [];
-            return `${pg}: [${secs
+            const vis = workingSiteDoc.pageStates?.[pg];
+            return `${pg} (visible:${vis?.visible ?? pg !== "about"}): [${secs
               .map(
                 (s) =>
                   `${s.id}(label:"${s.label}", heading:"${s.heading}", image:${s.imageUrl || s.imageKey || "none"}, visible:${s.visible})`,
@@ -1230,26 +1552,29 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
           .join("\n");
 
         const snapshot = [
-          `LIVE STORE, CMS & STORAGE SNAPSHOT (Authorized Admin Session — NEVER ask the admin to sign in):`,
+          `LIVE STORE, CMS, ADMIN PANEL & STORAGE SNAPSHOT (Authorized Admin Session — NEVER ask admin to log in):`,
           attachedImageContext,
+          inspectedFileSnippet,
+          `GitHub Repo (${GITHUB_REPO} main): ${githubToken ? "Connected (PAT ready)" : "Not configured (add GitHub Repo Token in Winnie AI & Keys for source commits to main)"}`,
+          `Admin Panel Structure: title="${workingSiteDoc.adminPanelConfig?.suiteTitle ?? "Admin Suite"}", announcement="${workingSiteDoc.adminPanelConfig?.announcementBanner ?? ""}", hiddenModules=[${(workingSiteDoc.adminPanelConfig?.hiddenModules ?? []).join(", ")}], customSections=${(workingSiteDoc.adminPanelConfig?.customSections ?? []).map((s) => `${s.title}(@${s.targetModule})`).join("; ") || "None"}`,
           `Products (${liveProds.length}): ${liveProds.map((p) => `${p.name} [${p.category}, ${p.price_rwf} RWF, stock:${p.stock_quantity ?? 0}, img:${p.image_url || p.image_key || "none"}]`).join("; ")}`,
           `Categories: ${liveCats.map((c) => `${c.name} (slug:${c.slug}, visible:${c.visible})`).join(", ")}`,
           `Recent Orders (${liveOrders.length}): ${liveOrders.slice(0, 10).map((o) => `${o.order_reference || o.id.slice(0, 8)} (${o.status}/${o.payment_status ?? "pending"}, ${o.total_rwf} RWF, ${o.customer_name ?? "Guest"})`).join("; ")}`,
-          `CMS Pages & Current Images:\n${cmsSummary}`,
+          `CMS Pages & Visibility:\n${cmsSummary}`,
           `Media Library (${liveMedia.length}): ${liveMedia.slice(0, 25).map((m) => `${m.name} (${m.url})`).join("; ") || "Empty"}`,
-          `Storage Bucket "bakery-media" Files (${liveStorageFiles.length}): ${liveStorageFiles.slice(0, 25).map((f) => `${f.name} [${f.storagePath}] -> ${f.publicUrl}`).join("; ") || "Empty"}`,
-          `Built-in Curated Photo Keys: ${Object.values(bakeryPhotos).map((p) => p.key).join(", ")}, ${Object.values(photos).map((p) => p.key).join(", ")}`,
-          `Recent Enquiries: ${(enqRes.data ?? []).slice(0, 8).map((e: { name: string; subject: string; status: string }) => `${e.name}: ${e.subject} [${e.status}]`).join("; ")}`,
-          `Promotions: ${(promosRes.data ?? []).map((p: { title: string; code?: string; active: boolean }) => `${p.title} (${p.code || "no-code"}, active:${p.active})`).join("; ")}`,
+          `Storage "bakery-media" (${liveStorageFiles.length}): ${liveStorageFiles.slice(0, 25).map((f) => `${f.name} [${f.storagePath}] -> ${f.publicUrl}`).join("; ") || "Empty"}`,
+          `Curated Photo Keys: ${Object.values(bakeryPhotos).map((p) => p.key).join(", ")}, ${Object.values(photos).map((p) => p.key).join(", ")}`,
+          `Enquiries: ${enquiries.slice(0, 8).map((e) => `${e.name}: ${e.subject} [${e.status}]`).join("; ")}`,
+          `Promotions: ${promos.map((p) => `${p.title} (${p.code || "no-code"}, active:${p.active})`).join("; ")}`,
         ]
           .filter(Boolean)
           .join("\n");
 
         const sysPrompt = [
-          "You are Winnie AI Copilot — the internal operations, CMS, and File Storage assistant inside The Rolling Pin Bakery Admin Dashboard.",
-          "The user talking to you IS ALREADY AN AUTHORIZED ADMINISTRATOR. NEVER ask them to authenticate or sign in. Immediately execute requested CRUD changes across Database, CMS pages (including About, Home, Shop, Menu, etc.), and File Storage (bakery-media) by emitting an <ACTIONS> JSON array alongside a precise plain-text explanation.",
-          "For replacing/adding/deleting page images on any page (e.g. About page hero/story/team/quality/craftsmanship images), inspect the CMS Pages snapshot above for exact sectionId (e.g. about-hero, about-story, about-quality, about-craft, about-founder, about-team) and emit update_site_page / add_site_section / delete_site_section actions.",
-          'When performing CRUD actions, append a single valid JSON block wrapped in <ACTIONS>[...]</ACTIONS> using ONLY these schemas:\n- {"type":"create_product","name":"...","price_rwf":1500,"category":"Existing Category","description":"...","stock_quantity":20,"image_url":"..."}\n- {"type":"update_product","target":"name or slug","price_rwf":1500,"stock_quantity":20,"image_url":"...","image_key":"..."}\n- {"type":"update_product_image","target":"name or slug","image_url":"https://... or empty string to remove","image_key":"..."}\n- {"type":"delete_product","target":"name or slug"}\n- {"type":"update_order_status","orderRef":"TRP-...","status":"confirmed","payment_status":"paid"}\n- {"type":"update_category","target":"slug or name","name":"...","description":"...","visible":true,"image_url":"..."}\n- {"type":"create_promotion","title":"...","code":"...","discount_percent":15,"placement":"homepage_promo"}\n- {"type":"update_site_page","page":"about|home|shop|menu|...","sectionId":"about-hero","sectionLabel":"About Hero Banner","heading":"...","eyebrow":"...","body":"...","imageUrl":"https://... or empty string to remove","imageKey":"built-in key or empty string to remove"}\n- {"type":"add_site_section","page":"about","label":"...","heading":"...","body":"...","imageUrl":"...","imageKey":"...","layout":"editorial-split"}\n- {"type":"delete_site_section","page":"about","sectionId":"...","imageOnly":true}\n- {"type":"add_media_asset","name":"...","url":"https://...","caption":"..."}\n- {"type":"delete_media_asset","target":"id, filename, name, or url"}\n- {"type":"update_business_contact","phone":"...","whatsappPhone":"...","email":"...","address":"..."}',
+          "You are Winnie AI Copilot — full-access internal architect & operations copilot inside The Rolling Pin Bakery Admin Suite.",
+          "The user is ALREADY AN AUTHORIZED ADMINISTRATOR. You have full access to Frontend CMS pages, Page Visibility (hide/unpublish), Admin Panel Structure & Settings, Products/DB/Orders/Media/Storage, and GitHub main repository commits.",
+          "IMPORTANT RULE: Do NOT say changes are already applied before confirmation! Whenever ANY change, task, Admin Panel modification, DB write, CMS update, or GitHub commit is requested, describe the exact plan clearly and emit <ACTIONS>[...]</ACTIONS> so the UI shows the Admin a confirmation step ('Confirm & Execute' / 'Confirm & Commit to main').",
+          'Supported <ACTIONS> schemas:\n- {"type":"set_page_visibility","page":"about|menu|shop|...","visible":false}\n- {"type":"update_admin_panel","suiteTitle":"...","announcementBanner":"...","hideModule":"...","showModule":"...","renameModuleId":"...","renameModuleLabel":"...","addSectionTitle":"...","addSectionDescription":"...","addSectionTarget":"settings|dashboard|all","addSectionBadge":"...","removeSectionTitle":"..."}\n- {"type":"github_commit_to_main","path":"src/...","content":"full updated file content","commitMessage":"..."}\n- {"type":"create_product","name":"...","price_rwf":1500,"category":"...","description":"...","stock_quantity":20,"image_url":"..."}\n- {"type":"update_product","target":"...","price_rwf":1500,"stock_quantity":20,"image_url":"..."}\n- {"type":"update_product_image","target":"...","image_url":"...","image_key":"..."}\n- {"type":"delete_product","target":"..."}\n- {"type":"update_order_status","orderRef":"TRP-...","status":"confirmed","payment_status":"paid"}\n- {"type":"update_category","target":"...","name":"...","description":"...","visible":true,"image_url":"..."}\n- {"type":"create_promotion","title":"...","code":"...","discount_percent":15,"placement":"homepage_promo"}\n- {"type":"update_site_page","page":"...","sectionId":"...","sectionLabel":"...","heading":"...","eyebrow":"...","body":"...","imageUrl":"...","imageKey":"..."}\n- {"type":"add_site_section","page":"...","label":"...","heading":"...","body":"...","imageUrl":"...","imageKey":"...","layout":"editorial-split"}\n- {"type":"delete_site_section","page":"...","sectionId":"...","imageOnly":true}\n- {"type":"add_media_asset","name":"...","url":"...","caption":"..."}\n- {"type":"delete_media_asset","target":"..."}\n- {"type":"update_business_contact","phone":"...","whatsappPhone":"...","email":"...","address":"..."}',
           snapshot,
         ].join("\n\n");
 
@@ -1269,7 +1594,7 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
           body: JSON.stringify({
             model,
             temperature: temp,
-            max_tokens: 1100,
+            max_tokens: 1200,
             messages: [
               { role: "system", content: sysPrompt },
               ...prior,
@@ -1288,7 +1613,7 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
             try {
               const parsed = JSON.parse(actionMatch[1].trim()) as ParsedCopilotAction[];
               if (Array.isArray(parsed) && parsed.length > 0) {
-                await executeCopilotActions(parsed);
+                stagedActions = parsed;
               }
             } catch {
               // Ignore malformed JSON gracefully
@@ -1302,7 +1627,6 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
     }
 
     if (!replyText) {
-      // Deterministic authorized Admin Copilot fallback (supports Database, CMS Page Images & File Storage)
       const lower = data.message.toLowerCase();
       const firstAttachedUrl = data.attachedImages[0]?.url;
       const inlineUrlMatch = data.message.match(/https?:\/\/[^\s"'<>]+/i)?.[0];
@@ -1313,13 +1637,31 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
       const addProdMatch = data.message.match(/^(?:add|create)\s+product\s+(.+?)\s+(\d+)(?:\s+in\s+(.+))?$/i);
       const delProdMatch = data.message.match(/^(?:delete|remove)\s+product\s+(.+)$/i);
       const delMediaMatch = data.message.match(/(?:delete|remove)\s+(?:the\s+)?(?:image|photo|media|file)\s+["']?([^"']+?)["']?(?:\s+from\s+(?:media|library|storage|gallery))?$/i);
+      const adminSecMatch = data.message.match(/(?:add|create)\s+(?:a\s+)?(?:admin\s+)?section\s+["']?([^"']+?)["']?(?:\s+(?:to|in)\s+(settings|dashboard|overview|all))?$/i);
+      const pageVisMatch = data.message.match(/(hide|unpublish|publish|show)\s+(?:the\s+)?(\/?[a-z-]+)(?:\s+page)?/i);
 
-      if (delMediaMatch && !/about|home|shop|menu|page/.test(lower)) {
-        await executeCopilotActions([{ type: "delete_media_asset", target: delMediaMatch[1]!.trim() }]);
-        replyText = executedOps.length
-          ? `Done! ${executedOps.join(". ")}.`
-          : `Could not find a matching media item for "${delMediaMatch[1]!.trim()}". Currently ${liveMedia.length} media assets and ${liveStorageFiles.length} storage files are listed.`;
-      } else if (/(?:replace|change|update|set|add|remove|delete).*(?:image|photo|picture).*(?:about|home|shop|menu|contact|chef|creations|recipes|book|blog|collections)/i.test(lower) || /(?:about|home|shop|menu|contact|chef).*page.*(?:image|photo)/i.test(lower) || (targetImageUrl && /about|home|shop|menu|contact|page/.test(lower))) {
+      if (adminSecMatch || /admin\s+panel|suite\s+title|announcement/i.test(lower)) {
+        const title = adminSecMatch?.[1]?.trim() || "Operations Checklist";
+        const target = adminSecMatch?.[2]?.toLowerCase() === "overview" ? "dashboard" : (adminSecMatch?.[2]?.toLowerCase() || "settings");
+        stagedActions = [
+          {
+            type: "update_admin_panel",
+            addSectionTitle: title,
+            addSectionDescription: `Created by Admin via Winnie Copilot inside ${target}`,
+            addSectionTarget: target,
+            addSectionBadge: "Admin Tool",
+          },
+        ];
+        replyText = `I prepared an Admin Panel update to add section "${title}" inside ${target}. Click Confirm & Execute below to apply it live.`;
+      } else if (pageVisMatch && /(page|about|menu|shop|blog|contact|recipes|creations|gallery|book)/.test(lower)) {
+        const makeVisible = /publish|show/.test(pageVisMatch[1]!.toLowerCase());
+        const targetPg = normalizeCopilotPageKey(pageVisMatch[2]!);
+        stagedActions = [{ type: "set_page_visibility", page: targetPg, visible: makeVisible }];
+        replyText = `Ready to ${makeVisible ? "publish live" : "unpublish & hide"} the "${targetPg}" page across navigation, footer, and storefront routes. Please confirm below to apply.`;
+      } else if (delMediaMatch && !/about|home|shop|menu|page/.test(lower)) {
+        stagedActions = [{ type: "delete_media_asset", target: delMediaMatch[1]!.trim() }];
+        replyText = `I prepared a task to permanently remove "${delMediaMatch[1]!.trim()}" from Media Library & Storage. Confirm below to execute.`;
+      } else if (/(?:replace|change|update|set|add|remove|delete).*(?:image|photo|picture).*(?:about|home|shop|menu|contact|chef|creations|recipes|book|blog|collections)/i.test(lower) || (targetImageUrl && /about|home|shop|menu|contact|page/.test(lower))) {
         const pg = normalizeCopilotPageKey(data.message);
         const isDelete = /\b(delete|remove|clear)\b/.test(lower);
         const sectionHint = /story/.test(lower)
@@ -1335,65 +1677,33 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
                   : "hero";
 
         if (isDelete) {
-          await executeCopilotActions([
-            { type: "delete_site_section", page: pg, sectionLabel: sectionHint, imageOnly: true },
-          ]);
-          replyText = executedOps.length
-            ? `Done! ${executedOps.join(". ")} and published live.`
-            : `No matching section image was found on the ${pg} page.`;
+          stagedActions = [{ type: "delete_site_section", page: pg, sectionLabel: sectionHint, imageOnly: true }];
+          replyText = `I staged removal of the image in ${pg} -> ${sectionHint}. Click Confirm & Execute below to apply live.`;
         } else if (targetImageUrl) {
-          if (/\badd\b/.test(lower) && /section|new|gallery/.test(lower)) {
-            await executeCopilotActions([
-              {
-                type: "add_site_section",
-                page: pg,
-                label: "Copilot Gallery Addition",
-                heading: `New Showcase on ${pg.toUpperCase()}`,
-                body: "Updated live via Winnie AI Copilot.",
-                imageUrl: targetImageUrl,
-              },
-            ]);
-          } else {
-            await executeCopilotActions([
-              {
-                type: "update_site_page",
-                page: pg,
-                sectionLabel: sectionHint,
-                imageUrl: targetImageUrl,
-              },
-            ]);
-          }
-          replyText = `Published! Updated image on the ${pg} page (${sectionHint}) cleanly.`;
+          stagedActions = /\badd\b/.test(lower) && /section|new|gallery/.test(lower)
+            ? [
+                {
+                  type: "add_site_section",
+                  page: pg,
+                  label: "Copilot Gallery Addition",
+                  heading: `New Showcase on ${pg.toUpperCase()}`,
+                  body: "Updated via Winnie AI Copilot.",
+                  imageUrl: targetImageUrl,
+                },
+              ]
+            : [{ type: "update_site_page", page: pg, sectionLabel: sectionHint, imageUrl: targetImageUrl }];
+          replyText = `I staged the image update for ${pg} (${sectionHint}). Review and click Confirm & Execute below.`;
         } else {
-          // Match curated photo key if mentioned
-          const matchedBuiltin = [...Object.values(bakeryPhotos), ...Object.values(photos)].find((p) =>
-            lower.includes(p.key.toLowerCase()),
-          );
-          if (matchedBuiltin) {
-            await executeCopilotActions([
-              { type: "update_site_page", page: pg, sectionLabel: sectionHint, imageKey: matchedBuiltin.key },
-            ]);
-            replyText = `Published! Set ${pg} (${sectionHint}) image to curated photo "${matchedBuiltin.key}".`;
-          } else {
-            replyText = `To set or replace an image on the ${pg} page, please attach/upload an image using the button below or paste an image URL from your Media Library.`;
-          }
+          replyText = `To replace or add an image on the ${pg} page, attach/upload an image with the Image button below or include a Media Library image URL.`;
         }
       } else if (priceMatch) {
-        await executeCopilotActions([
-          { type: "update_product", target: priceMatch[1]!.trim(), price_rwf: Number(priceMatch[2]) },
-        ]);
-        replyText = executedOps.length
-          ? `Done! ${executedOps.join(". ")}.`
-          : `Could not find a matching product named "${priceMatch[1]!.trim()}". Currently ${liveProds.length} products are active.`;
+        stagedActions = [{ type: "update_product", target: priceMatch[1]!.trim(), price_rwf: Number(priceMatch[2]) }];
+        replyText = `Staged price change for "${priceMatch[1]!.trim()}" to ${priceMatch[2]} RWF. Click Confirm & Execute below to save live.`;
       } else if (stockMatch) {
-        await executeCopilotActions([
-          { type: "update_product", target: stockMatch[1]!.trim(), stock_quantity: Number(stockMatch[2]) },
-        ]);
-        replyText = executedOps.length
-          ? `Stock updated: ${executedOps.join(". ")}.`
-          : `Could not find a matching product named "${stockMatch[1]!.trim()}".`;
+        stagedActions = [{ type: "update_product", target: stockMatch[1]!.trim(), stock_quantity: Number(stockMatch[2]) }];
+        replyText = `Staged stock update for "${stockMatch[1]!.trim()}" to ${stockMatch[2]}. Click Confirm & Execute below to save live.`;
       } else if (addProdMatch) {
-        await executeCopilotActions([
+        stagedActions = [
           {
             type: "create_product",
             name: addProdMatch[1]!.trim(),
@@ -1401,69 +1711,33 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
             category: addProdMatch[3]?.trim() || "Pastries & Treats",
             ...(targetImageUrl ? { image_url: targetImageUrl } : {}),
           },
-        ]);
-        replyText = `Product saved live in Supabase: ${executedOps.join(". ")}.`;
+        ];
+        replyText = `Staged new product "${addProdMatch[1]!.trim()}" (${addProdMatch[2]} RWF). Click Confirm & Execute below to publish.`;
       } else if (delProdMatch) {
-        await executeCopilotActions([{ type: "delete_product", target: delProdMatch[1]!.trim() }]);
-        replyText = executedOps.length
-          ? `Done: ${executedOps.join(". ")}.`
-          : `No product matching "${delProdMatch[1]!.trim()}" was found.`;
-      } else if (/\b(media|image|photo|storage|about)\b/.test(lower)) {
-        const aboutImages = (workingSiteDoc.pages.about ?? [])
-          .map((s) => `${s.label}: ${s.imageUrl || s.imageKey || "none"}`)
-          .join("; ");
-        replyText = `About page sections (${workingSiteDoc.pages.about?.length ?? 0}): ${aboutImages}. Media Library currently has ${liveMedia.length} assets and ${liveStorageFiles.length} storage files in bakery-media. Upload/attach any image below or tell me which section image to replace, add, or delete.`;
+        stagedActions = [{ type: "delete_product", target: delProdMatch[1]!.trim() }];
+        replyText = `Staged deletion/archive of "${delProdMatch[1]!.trim()}". Confirm below to proceed.`;
       } else if (/\b(summary|overview|report|orders|revenue|inventory|stock)\b/.test(lower)) {
         const rev = liveOrders.reduce((s, o) => s + (o.status !== "cancelled" ? o.total_rwf : 0), 0);
         const lowStock = liveProds.filter((p) => (p.stock_quantity ?? 0) <= 5).map((p) => p.name);
-        replyText = `Live Operations Summary: ${liveProds.length} products active across ${liveCats.length} categories, ${liveOrders.length} recent orders totaling ${rev.toLocaleString()} RWF, and ${liveMedia.length} uploaded media assets.${lowStock.length ? ` Low stock alert: ${lowStock.join(", ")}.` : " All inventory levels look healthy."}`;
+        replyText = `Live Operations Summary: ${liveProds.length} products active across ${liveCats.length} categories, ${liveOrders.length} recent orders totaling ${rev.toLocaleString()} RWF, and ${liveMedia.length} media assets.${lowStock.length ? ` Low stock alert: ${lowStock.join(", ")}.` : " All inventory levels look healthy."}`;
       } else {
-        replyText = `Ready! You have ${liveProds.length} products, ${liveCats.length} categories, ${liveMedia.length} media assets, and all 12 CMS pages loaded. Instruct me directly to add/edit/delete products, manage Media Library & Storage files, or replace/add/delete images on any page (e.g. About, Home, Menu, Shop).`;
+        replyText = `Full-access Admin Copilot ready (${liveProds.length} products, ${liveMedia.length} media assets, all Admin Panel settings & website pages, GitHub main: ${githubToken ? "connected" : "needs PAT in Winnie AI & Keys"}). Every task stages a clear plan for your confirmation before applying or committing to main.`;
       }
     }
 
-    // Persist any server-side CMS/Storage page updates cleanly to site_documents + checkpoints
-    if (siteDocDirty) {
-      const now = new Date().toISOString();
-      const summary = siteChangeDescriptions.join(" · ") || "Winnie AI Copilot updated CMS site configuration";
-      await context.supabase.from("site_documents" as never).upsert(
-        {
-          key: "main",
-          draft_json: workingSiteDoc as unknown as Json,
-          published_json: workingSiteDoc as unknown as Json,
-          updated_by: context.userId,
-          updated_at: now,
-          published_at: now,
-        } as never,
-        { onConflict: "key" },
-      );
-      await context.supabase.from("site_checkpoints" as never).insert({
-        target_page: "about",
-        description: summary,
-        actor_name: actorEmail,
-        actor_type: "ai_agent",
-        previous_state: previousSiteDoc as unknown as Json,
-        next_state: workingSiteDoc as unknown as Json,
-      } as never);
-      await recordSystemCheckpoint(context.supabase, {
-        actorId: context.userId,
-        actorEmail,
-        actorType: "ai_agent",
-        module: "site_cms",
-        action: "publish",
-        targetTable: "site_documents",
-        targetId: "main",
-        summary,
-        previousData: previousSiteDoc,
-        nextData: workingSiteDoc,
-      });
-    }
+    const pendingPlan: CopilotPendingPlan | undefined =
+      stagedActions.length > 0
+        ? {
+            summary: stagedActions.map(describeCopilotAction).join(" · "),
+            hasGitCommit: stagedActions.some((a) => a.type === "github_commit_to_main"),
+            actionsJson: JSON.stringify(stagedActions),
+            items: stagedActions.map(describeCopilotAction),
+          }
+        : undefined;
 
     return {
       reply: replyText,
-      executedOps,
-      siteMutations,
-      updatedSiteDocument: siteDocDirty ? workingSiteDoc : undefined,
+      pendingPlan,
       usedModel: apiKey ? model : "built-in-copilot",
     };
   });

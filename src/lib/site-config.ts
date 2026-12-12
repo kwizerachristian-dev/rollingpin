@@ -181,9 +181,61 @@ export interface StaffMember {
   active: boolean;
 }
 
+export interface AdminCustomSectionConfig {
+  id: string;
+  title: string;
+  description: string;
+  targetModule: string;
+  badge?: string | undefined;
+  items: Array<{ label: string; value: string; note?: string | undefined }>;
+  visible: boolean;
+}
+
+export interface AdminPanelConfig {
+  suiteTitle: string;
+  announcementBanner?: string | undefined;
+  hiddenModules: string[];
+  moduleLabels: Record<string, string>;
+  customSections: AdminCustomSectionConfig[];
+}
+
+export interface PagePublicationState {
+  visible: boolean;
+  published: boolean;
+  updatedAt?: string | undefined;
+}
+
+export interface SitePageCatalogEntry {
+  key: string;
+  label: string;
+  route: string;
+  editorKey?: PageKey | undefined;
+  description: string;
+}
+
+export const SITE_PAGE_CATALOG: SitePageCatalogEntry[] = [
+  { key: "home", label: "Home", route: "/", editorKey: "home", description: "Main landing page & showcase" },
+  { key: "about", label: "About / Our Story", route: "/about", editorKey: "about", description: "Brand story, philosophy & leadership" },
+  { key: "collections", label: "Collections", route: "/collections", editorKey: "collections", description: "Cakes, Breads, Pastries & Savouries" },
+  { key: "shop", label: "Bakery Shop", route: "/shop", editorKey: "shop", description: "E-commerce storefront catalogue" },
+  { key: "menu", label: "Complete Menu", route: "/menu", editorKey: "menu", description: "Digital editorial & printable menu" },
+  { key: "custom-cake", label: "Custom Cakes", route: "/custom-cake", editorKey: "custom-cake", description: "Bespoke celebration cake request" },
+  { key: "head-chef", label: "Head Chef Eric", route: "/head-chef", editorKey: "head-chef", description: "Chef Eric culinary profile" },
+  { key: "creations", label: "Creations", route: "/creations", editorKey: "creations", description: "Signature entremets & plated suites" },
+  { key: "recipes", label: "Recipes Library", route: "/recipes", editorKey: "recipes", description: "Searchable 44-recipe culinary archive" },
+  { key: "master-book", label: "Master Book Gallery", route: "/master-book", editorKey: "master-book", description: "2026 Master Recipe Book overview" },
+  { key: "book", label: "Book Reader", route: "/book", description: "Interactive page-by-page book reader" },
+  { key: "gallery", label: "Photo Gallery", route: "/gallery", description: "Curated culinary photography archive" },
+  { key: "blog", label: "Blog & Journal", route: "/blog", editorKey: "blog", description: "News, recipes & kitchen stories" },
+  { key: "contact", label: "Contact", route: "/contact", editorKey: "contact", description: "Location, hours & enquiry form" },
+  { key: "cart", label: "Shopping Bag", route: "/cart", description: "Customer shopping bag" },
+];
+
 export interface SiteDocument {
   business: BusinessConfig;
   pages: Record<PageKey, PageSection[]>;
+  pageStates?: Record<string, PagePublicationState> | undefined;
+  adminPanelConfig?: AdminPanelConfig | undefined;
   masterBook: MasterBookConfig;
   customRecipes: CustomRecipeEntry[];
   blogPosts: BlogPost[];
@@ -786,6 +838,22 @@ export function createDefaultSiteDocument(): SiteDocument {
         active: true,
       },
     ],
+    pageStates: Object.fromEntries(
+      SITE_PAGE_CATALOG.map((p) => [
+        p.key,
+        {
+          visible: p.key !== "about",
+          published: p.key !== "about",
+        },
+      ]),
+    ),
+    adminPanelConfig: {
+      suiteTitle: "Admin Suite",
+      announcementBanner: "",
+      hiddenModules: [],
+      moduleLabels: {},
+      customSections: [],
+    },
     operationalSettings: {
       requireOrderConfirmationEmail: true,
       whatsappNotifications: true,
@@ -793,6 +861,16 @@ export function createDefaultSiteDocument(): SiteDocument {
       maintenanceMode: false,
     },
   };
+}
+
+export function isSitePagePublic(doc: SiteDocument, keyOrRoute: string): boolean {
+  const clean = keyOrRoute.replace(/^\/+/, "").split("/")[0]?.split("?")[0] || "home";
+  const key = clean === "" ? "home" : clean;
+  const st = doc.pageStates?.[key];
+  if (!st) {
+    return key !== "about";
+  }
+  return Boolean(st.visible && st.published);
 }
 
 export function cloneSiteDocument(doc: SiteDocument): SiteDocument {
@@ -833,6 +911,21 @@ export function mergeSiteDocumentWithDefaults(partial?: Partial<SiteDocument> | 
     ...partial,
     business: mergedBiz,
     pages: { ...base.pages, ...(partial.pages ?? {}) },
+    pageStates: { ...(base.pageStates ?? {}), ...(partial.pageStates ?? {}) },
+    adminPanelConfig: {
+      suiteTitle: partial.adminPanelConfig?.suiteTitle || base.adminPanelConfig?.suiteTitle || "Admin Suite",
+      announcementBanner: partial.adminPanelConfig?.announcementBanner ?? base.adminPanelConfig?.announcementBanner ?? "",
+      hiddenModules: Array.isArray(partial.adminPanelConfig?.hiddenModules)
+        ? partial.adminPanelConfig.hiddenModules
+        : (base.adminPanelConfig?.hiddenModules ?? []),
+      moduleLabels: {
+        ...(base.adminPanelConfig?.moduleLabels ?? {}),
+        ...(partial.adminPanelConfig?.moduleLabels ?? {}),
+      },
+      customSections: Array.isArray(partial.adminPanelConfig?.customSections)
+        ? partial.adminPanelConfig.customSections
+        : (base.adminPanelConfig?.customSections ?? []),
+    },
     masterBook: { ...base.masterBook, ...(partial.masterBook ?? {}) },
     operationalSettings: { ...base.operationalSettings, ...(partial.operationalSettings ?? {}) },
   };

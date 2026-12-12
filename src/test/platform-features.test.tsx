@@ -28,7 +28,7 @@ import { PICKUP_ADDRESS, PICKUP_LANDMARK, WHATSAPP_PHONE } from "@/lib/contact";
 import { CurrencyProvider } from "@/lib/currency";
 import { I18nProvider } from "@/lib/i18n";
 import { ensureGsap, prefersReducedMotion } from "@/lib/motion";
-import { createDefaultSiteDocument } from "@/lib/site-config";
+import { createDefaultSiteDocument, isSitePagePublic } from "@/lib/site-config";
 import { ThemeProvider } from "@/lib/theme";
 import { routeTree } from "@/routeTree.gen";
 
@@ -291,16 +291,21 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     expect(screen.queryByRole("button", { name: /lovable/i })).not.toBeInTheDocument();
   });
 
-  it("renders Discover dropdown, Light/Dark toggle, Winnie at bottom-right, and official Kigali contact constants", async () => {
+  it("hides /about from Discover navigation and footer by default, toggles Light/Dark, places Winnie bottom-right", async () => {
     await renderHeaderOnly("/");
     const mainNav = within(screen.getByLabelText("Main"));
 
-    // Discover dropdown holds Our Story, Menu, Blog, Contact
+    // Discover dropdown holds Menu, Blog, Contact (Our Story / /about is hidden by default)
     const discoverBtn = mainNav.getByRole("button", { name: /discover/i });
     fireEvent.click(discoverBtn);
-    expect(mainNav.getByRole("menuitem", { name: /our story/i })).toBeInTheDocument();
+    expect(mainNav.queryByRole("menuitem", { name: /our story/i })).not.toBeInTheDocument();
     expect(mainNav.getByRole("menuitem", { name: /blog/i })).toBeInTheDocument();
     expect(mainNav.getByRole("menuitem", { name: /contact/i })).toBeInTheDocument();
+
+    const defaultDoc = createDefaultSiteDocument();
+    expect(isSitePagePublic(defaultDoc, "/about")).toBe(false);
+    expect(isSitePagePublic(defaultDoc, "/menu")).toBe(true);
+    expect(isSitePagePublic(defaultDoc, "/shop")).toBe(true);
 
     // Theme toggle toggles html.dark class
     const themeBtn = mainNav.getByRole("button", { name: /switch to dark mode/i });
