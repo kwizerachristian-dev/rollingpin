@@ -65,10 +65,10 @@ export function RollingPinAiAgent({
   // Custom cake inline builder state
   const [cakeSize, setCakeSize] = useState<"1 kg (8 guests)" | "2 kg (18 guests)" | "3 kg Two-Tier (30 guests)">("2 kg (18 guests)");
   const [cakeFlavor, setCakeFlavor] = useState("Blackberry & Dark Chocolate");
-  const [cakeDate, setCakeDate] = useState(() => {
-    const d = new Date(Date.now() + 24 * 3600 * 1000);
-    return d.toISOString().slice(0, 10);
-  });
+  const [cakeDate, setCakeDate] = useState("");
+  useEffect(() => {
+    setCakeDate((prev) => prev || new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10));
+  }, []);
   const [cakeInscription, setCakeInscription] = useState("");
   const [cakeLocation, setCakeLocation] = useState(`Pickup · ${PICKUP_ADDRESS}`);
 

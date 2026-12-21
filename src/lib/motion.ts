@@ -46,15 +46,14 @@ export function useEditorialMotion(scopeRef: RefObject<HTMLElement | null>) {
       if (staggerCards.length > 0) {
         const triggerEl = staggerCards[0]?.parentElement ?? staggerCards[0] ?? scope;
         gsap.from(staggerCards, {
-          y: 18,
-          opacity: 0,
-          duration: 0.65,
-          stagger: 0.05,
+          y: 16,
+          duration: 0.6,
+          stagger: 0.04,
           ease: "power3.out",
-          clearProps: "transform,opacity",
+          clearProps: "transform",
           scrollTrigger: {
             trigger: triggerEl,
-            start: "top 88%",
+            start: "top 95%",
             once: true,
           },
         });

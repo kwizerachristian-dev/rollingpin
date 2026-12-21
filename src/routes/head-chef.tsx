@@ -58,7 +58,7 @@ function HeadChef() {
           "A professional pastry identity shaped by precise recipes, thoughtful presentation, bakery production, and teamwork."}
       </PageHero>
 
-      <section className="mx-auto grid max-w-7xl gap-6 px-5 pt-12 md:grid-cols-[1.4fr_1fr] md:px-10">
+      <section className="mx-auto grid max-w-7xl min-w-0 gap-6 px-4 pt-12 sm:px-5 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] md:px-10">
         <Reveal variant="img-reveal" as="figure" className="overflow-hidden bg-paper">
           <img
             src={heroImg.src}

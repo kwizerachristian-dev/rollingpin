@@ -29,7 +29,16 @@ import { PICKUP_ADDRESS, PICKUP_LANDMARK, WHATSAPP_PHONE } from "@/lib/contact";
 import { CurrencyProvider } from "@/lib/currency";
 import { I18nProvider } from "@/lib/i18n";
 import { ensureGsap, prefersReducedMotion } from "@/lib/motion";
-import { createDefaultSiteDocument, isSitePagePublic } from "@/lib/site-config";
+import {
+  KIGALI_DELIVERY_DESTINATIONS,
+  buildLocalDeliveryEstimate,
+  matchKigaliDestination,
+} from "@/lib/kigali-delivery";
+import {
+  createDefaultBespokeConfig,
+  createDefaultSiteDocument,
+  isSitePagePublic,
+} from "@/lib/site-config";
 import { ThemeProvider } from "@/lib/theme";
 import { routeTree } from "@/routeTree.gen";
 
@@ -393,5 +402,35 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
         "https://odictciupsuamwvomfmt.supabase.co/storage/v1/object/public/bakery-media/uploads/1797-cake.jpg",
       ),
     ).toBe("uploads/1797-cake.jpg");
+  });
+
+  it("ships official 34-row Kigali delivery table and occasion-tailored bespoke cake config", () => {
+    expect(KIGALI_DELIVERY_DESTINATIONS.length).toBe(34);
+
+    const gikondo = matchKigaliDestination("785 KK 785 St, Gikondo");
+    expect(gikondo?.zone).toBe(1);
+    expect(gikondo?.priceMinRwf).toBe(1000);
+    expect(gikondo?.priceMaxRwf).toBe(1000);
+
+    const remera = matchKigaliDestination("Gisimenti, Remera");
+    expect(remera?.district).toBe("Gasabo");
+    expect(remera?.zone).toBe(2);
+    expect(remera?.priceLabel).toBe("2,000–2,500 RWF");
+
+    const masaka = matchKigaliDestination("Masaka, Kicukiro");
+    expect(masaka?.zone).toBe(4);
+    expect(masaka?.priceLabel).toBe("3,000–3,500 RWF");
+
+    const weddingEst = buildLocalDeliveryEstimate("Kacyiru", true);
+    expect(weddingEst.requiresCustomQuote).toBe(true);
+    expect(weddingEst.policyNote).toMatch(/Wedding Cake/i);
+
+    const cfg = createDefaultBespokeConfig();
+    expect(cfg.occasions.map((o) => o.id)).toEqual(["wedding", "birthday", "corporate", "anniversary"]);
+    expect(cfg.occasions.find((o) => o.id === "wedding")?.sizes[0]?.priceRwf).toBeGreaterThan(
+      cfg.occasions.find((o) => o.id === "birthday")?.sizes[0]?.priceRwf ?? 0,
+    );
+    expect(cfg.sponges.length).toBeGreaterThanOrEqual(4);
+    expect(cfg.deliveryDestinations.length).toBe(34);
   });
 });

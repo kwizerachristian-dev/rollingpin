@@ -9,29 +9,37 @@ const OPERA_LAYERS = [
     step: "01",
     name: "Glossy 70% Mirror Glaze",
     note: "Tempered Belgian dark couverture crowned with hand-cut gold leaf & macerated blackberry.",
-    accent: "#1D120C",
+    tint: "rgba(29, 18, 12, 0.54)",
     text: "#FAF6F0",
+    image: photos.teamGlazing.src,
+    alt: "Pastry team glazing rich 70% dark chocolate couverture cakes",
   },
   {
     step: "02",
     name: "Blackberry Reduction Ganache",
     note: "Bright East African orchard acidity folded into velvety dark chocolate emulsion.",
-    accent: "#5E172E",
+    tint: "rgba(94, 23, 46, 0.50)",
     text: "#FAF6F0",
+    image: photos.platedMousse.src,
+    alt: "Velvety dark chocolate ganache and orchard berry reduction",
   },
   {
     step: "03",
     name: "Roasted Espresso Soaked Joconde",
     note: "Feather-light almond sponge brushed with single-origin Rwandan espresso syrup.",
-    accent: "#C68343",
-    text: "#1D120C",
+    tint: "rgba(198, 131, 67, 0.44)",
+    text: "#FAF6F0",
+    image: photos.operaProduction.src,
+    alt: "Layered almond joconde Opera sponge in production",
   },
   {
     step: "04",
     name: "Whipped Cultured Buttercream",
     note: "Silky pâte à bombe meringue emulsified with cultured butter for a clean melt.",
-    accent: "#F2EAE0",
-    text: "#1D120C",
+    tint: "rgba(29, 18, 12, 0.42)",
+    text: "#FAF6F0",
+    image: photos.mousse.src,
+    alt: "Silky whipped cream, mousse and buttercream pastry finish",
   },
 ];
 
@@ -54,9 +62,9 @@ export function CakeAnatomyScroll() {
         scrollTrigger: {
           trigger: scope,
           start: "top 18%",
-          end: "+=85%",
-          scrub: 0.75,
-          pin: window.innerWidth >= 1024,
+          end: "+=65%",
+          scrub: 0.65,
+          pin: false,
         },
       });
 
@@ -125,27 +133,42 @@ export function CakeAnatomyScroll() {
           </div>
         </div>
 
-        {/* Right: Dissected Scroll-Scrubbed Layer Stack */}
-        <div className="space-y-3.5 lg:col-span-6" style={{ perspective: "900px" }}>
+        {/* Right: Dissected Scroll-Scrubbed Layer Stack with Well-Visible Culinary Imagery */}
+        <div className="space-y-4 lg:col-span-6" style={{ perspective: "900px" }}>
           {OPERA_LAYERS.map((layer) => (
             <div
               key={layer.step}
               data-opera-layer
               data-opera-callout
-              style={{ backgroundColor: layer.accent, color: layer.text }}
-              className="rounded-2xl border border-white/10 p-5 shadow-xl transition-transform"
+              style={{ color: layer.text }}
+              className="group relative min-h-[126px] overflow-hidden rounded-2xl border border-white/20 shadow-xl transition-transform"
             >
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <span className="font-mono text-[0.68rem] font-semibold opacity-75">
+              <img
+                src={layer.image}
+                alt={layer.alt}
+                loading="lazy"
+                className="absolute inset-0 h-full w-full object-cover object-center transition duration-700 group-hover:scale-105"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0"
+                style={{
+                  background: `linear-gradient(95deg, ${layer.tint} 0%, rgba(20, 12, 8, 0.34) 68%, rgba(20, 12, 8, 0.22) 100%)`,
+                }}
+              />
+              <div className="relative z-10 flex h-full items-start justify-between gap-4 p-5 sm:p-6">
+                <div className="max-w-md drop-shadow-sm">
+                  <span className="inline-block rounded-full bg-black/35 px-2.5 py-0.5 font-mono text-[0.65rem] font-semibold tracking-wider text-[#FDE68A] backdrop-blur-xs">
                     LAYER {layer.step}
                   </span>
-                  <h3 className="mt-1 font-display text-2xl font-bold leading-tight">
+                  <h3 className="mt-2 font-display text-2xl font-bold leading-tight text-white drop-shadow">
                     {layer.name}
                   </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed opacity-85">{layer.note}</p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#FAF6F0]/95 drop-shadow-sm">
+                    {layer.note}
+                  </p>
                 </div>
-                <span className="mt-1 size-3 shrink-0 rounded-full border border-current opacity-70" />
+                <span className="mt-1 size-3 shrink-0 rounded-full border border-white/75 bg-white/20" />
               </div>
             </div>
           ))}

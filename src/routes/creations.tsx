@@ -91,7 +91,7 @@ function Creations() {
       </section>
 
       {/* Mousse */}
-      <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-24 md:px-10 md:py-32 lg:grid-cols-[1fr_1.1fr]">
+      <section className="mx-auto grid max-w-7xl min-w-0 items-center gap-10 px-4 py-20 sm:px-5 md:px-10 md:py-32 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-12">
         <Reveal className="order-2 lg:order-1">
           <p className="eyebrow text-brass">Nº 12 · {mousse.yield}</p>
           <h2 className="mt-5 text-5xl leading-[0.95] md:text-6xl">
@@ -139,7 +139,7 @@ function Creations() {
                 <Link
                   to="/recipes/$id"
                   params={{ id: s.id }}
-                  className="group grid overflow-hidden border hairline bg-card transition hover:border-brass md:grid-cols-[280px_1fr]"
+                  className="group grid min-w-0 overflow-hidden border hairline bg-card transition hover:border-brass md:grid-cols-[280px_minmax(0,1fr)]"
                 >
                   <div className="aspect-[4/3] md:aspect-auto">
                     {suiteImages[s.id] ? (

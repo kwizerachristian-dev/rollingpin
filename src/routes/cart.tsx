@@ -47,7 +47,7 @@ function CartPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid gap-10 lg:grid-cols-[1.3fr_0.7fr]">
+          <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)] lg:gap-10">
             <div className="space-y-4">
               {cart.lines.map((line) => {
                 const img = resolveSiteImage(line.imageKey);

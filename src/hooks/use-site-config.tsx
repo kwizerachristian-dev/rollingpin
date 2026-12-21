@@ -44,7 +44,8 @@ function createInitialStore(): SiteCmsStore {
   };
 }
 
-let memoryStore: SiteCmsStore = createInitialStore();
+const defaultSsrStore: SiteCmsStore = createInitialStore();
+let memoryStore: SiteCmsStore = defaultSsrStore;
 let hydrated = false;
 let remotePublicFetched = false;
 let remoteAdminFetched = false;
@@ -448,10 +449,12 @@ export function recordSiteAuditLog(entry: Omit<AuditLogEntry, "id" | "timestamp"
 }
 
 export function useSiteConfig(useDraft = false) {
+  const [clientReady, setClientReady] = useState(false);
   const [, setTick] = useState(0);
 
   useEffect(() => {
     loadFromStorage();
+    setClientReady(true);
     setTick((n) => n + 1);
     const listener = () => setTick((n) => n + 1);
     listeners.add(listener);
@@ -461,7 +464,9 @@ export function useSiteConfig(useDraft = false) {
     };
   }, [useDraft]);
 
-  const store = loadFromStorage();
+  // Crucial for React 19 SSR hydration: NEVER read window.localStorage during initial render.
+  // Always match SSR output on first paint, then swap seamlessly after mount.
+  const store = clientReady ? loadFromStorage() : defaultSsrStore;
   const doc = useDraft ? store.draft : store.published;
 
   const getPageSections = useCallback(

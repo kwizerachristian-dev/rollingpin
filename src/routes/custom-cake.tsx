@@ -147,7 +147,7 @@ function CustomCakePage() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl gap-12 px-5 py-14 md:px-10 lg:grid-cols-[1.2fr_0.8fr]">
+      <section className="mx-auto grid max-w-7xl min-w-0 gap-8 px-4 py-12 sm:px-5 md:gap-12 md:px-10 md:py-14 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         {/* Complete Bespoke Form */}
         <div className="rounded-lg border border-border bg-white p-6 shadow-xs dark:border-[#2E2723] dark:bg-[#1E1916] md:p-10">
           {submittedRef ? (

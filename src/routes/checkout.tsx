@@ -304,7 +304,7 @@ function CheckoutPage() {
             </Link>
           </div>
         ) : (
-          <form onSubmit={(e) => void handleCheckout(e)} className="grid gap-10 lg:grid-cols-[1.2fr_0.8fr]">
+          <form onSubmit={(e) => void handleCheckout(e)} className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:gap-10">
             <div className="space-y-8 rounded-lg border border-border bg-white p-6 dark:border-[#2E2723] dark:bg-[#1E1916] md:p-8">
               <div>
                 <h2 className="font-display text-2xl text-[#281A17] dark:text-[#FAF8F5]">{t("checkout.customerInfo")}</h2>

@@ -11,6 +11,10 @@ import {
   WHATSAPP_PHONE,
   WHATSAPP_URL,
 } from "@/lib/contact";
+import {
+  KIGALI_DELIVERY_DESTINATIONS,
+  type KigaliDeliveryDestination,
+} from "@/lib/kigali-delivery";
 
 export type PageKey =
   | "home"
@@ -213,11 +217,55 @@ export interface SitePageCatalogEntry {
   description: string;
 }
 
+export interface BespokeSizeOption {
+  id: string;
+  label: string;
+  guests: string;
+  priceRwf: number;
+  maxMultiplier: number;
+  description: string;
+  imageKey?: string | undefined;
+  imageUrl?: string | undefined;
+}
+
+export interface BespokeOccasionConfig {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  imageKey?: string | undefined;
+  imageUrl?: string | undefined;
+  isWeddingStyle?: boolean | undefined;
+  sizes: BespokeSizeOption[];
+}
+
+export interface BespokeSpongeOption {
+  id: string;
+  name: string;
+  description: string;
+  priceDeltaRwf: number;
+  imageKey?: string | undefined;
+  imageUrl?: string | undefined;
+  occasionIds?: string[] | undefined;
+}
+
+export interface BespokeCakeConfig {
+  occasions: BespokeOccasionConfig[];
+  sponges: BespokeSpongeOption[];
+  detailsPreviewImageKey?: string | undefined;
+  detailsPreviewImageUrl?: string | undefined;
+  schedulePreviewImageKey?: string | undefined;
+  schedulePreviewImageUrl?: string | undefined;
+  deliveryDestinations: KigaliDeliveryDestination[];
+}
+
 export const SITE_PAGE_CATALOG: SitePageCatalogEntry[] = [
   { key: "home", label: "Home", route: "/", editorKey: "home", description: "Main landing page & showcase" },
   { key: "about", label: "About / Our Story", route: "/about", editorKey: "about", description: "Brand story, philosophy & leadership" },
   { key: "collections", label: "Collections", route: "/collections", editorKey: "collections", description: "Cakes, Breads, Pastries & Savouries" },
   { key: "shop", label: "Bakery Shop", route: "/shop", editorKey: "shop", description: "E-commerce storefront catalogue" },
+  { key: "bespoke", label: "Bespoke Cake Studio", route: "/bespoke", editorKey: "custom-cake", description: "Interactive 5-step custom cake builder" },
+  { key: "atelier", label: "The Atelier", route: "/atelier", editorKey: "head-chef", description: "Chef Eric story, journal, book & contact" },
   { key: "menu", label: "Complete Menu", route: "/menu", editorKey: "menu", description: "Digital editorial & printable menu" },
   { key: "custom-cake", label: "Custom Cakes", route: "/custom-cake", editorKey: "custom-cake", description: "Bespoke celebration cake request" },
   { key: "head-chef", label: "Head Chef Eric", route: "/head-chef", editorKey: "head-chef", description: "Chef Eric culinary profile" },
@@ -236,6 +284,7 @@ export interface SiteDocument {
   pages: Record<PageKey, PageSection[]>;
   pageStates?: Record<string, PagePublicationState> | undefined;
   adminPanelConfig?: AdminPanelConfig | undefined;
+  bespokeConfig?: BespokeCakeConfig | undefined;
   masterBook: MasterBookConfig;
   customRecipes: CustomRecipeEntry[];
   blogPosts: BlogPost[];
@@ -854,12 +903,255 @@ export function createDefaultSiteDocument(): SiteDocument {
       moduleLabels: {},
       customSections: [],
     },
+    bespokeConfig: createDefaultBespokeConfig(),
     operationalSettings: {
       requireOrderConfirmationEmail: true,
       whatsappNotifications: true,
       autoPublishMinorText: false,
       maintenanceMode: false,
     },
+  };
+}
+
+export function createDefaultBespokeConfig(): BespokeCakeConfig {
+  return {
+    occasions: [
+      {
+        id: "wedding",
+        name: "Wedding",
+        tagline: "Tiered buttercream, champagne gold leaf & custom venue transport",
+        description:
+          "Sculpted multi-tier wedding centrepieces finished by Chef Eric with tasting consultations and personalised Kigali venue setup.",
+        imageKey: "subWeddingCake",
+        isWeddingStyle: true,
+        sizes: [
+          {
+            id: "wed-2tier",
+            label: "Two-Tier Classic",
+            guests: "40–60 guests",
+            priceRwf: 120000,
+            maxMultiplier: 1.4,
+            description: "Elegant 6\" + 10\" stacked tiers with silk buttercream & floral accents.",
+            imageKey: "subWeddingCake",
+          },
+          {
+            id: "wed-3tier",
+            label: "Three-Tier Signature",
+            guests: "80–120 guests",
+            priceRwf: 220000,
+            maxMultiplier: 1.45,
+            description: "Showstopping 6\" + 8\" + 12\" tiered centerpiece with custom colour palette & gold leaf.",
+            imageKey: "collectionCakes",
+          },
+          {
+            id: "wed-4tier",
+            label: "Four-Tier Grand Couture",
+            guests: "150–220 guests",
+            priceRwf: 360000,
+            maxMultiplier: 1.5,
+            description: "Bespoke architectural tiering, sugar florals & dedicated transport briefing.",
+            imageKey: "subWeddingCake",
+          },
+          {
+            id: "wed-dessert-table",
+            label: "Wedding Cake + Dessert Suite",
+            guests: "100+ guests",
+            priceRwf: 290000,
+            maxMultiplier: 1.5,
+            description: "Two-tier cutting cake paired with opera squares, tartlets & cupcakes.",
+            imageKey: "operaPlated",
+          },
+        ],
+      },
+      {
+        id: "birthday",
+        name: "Birthday",
+        tagline: "Celebration sponges, custom piping & joyful inscriptions",
+        description:
+          "Freshly baked birthday cakes crafted for kids, milestones, and intimate family tables — ready in 24–48 hours.",
+        imageKey: "subBirthdayCake",
+        isWeddingStyle: false,
+        sizes: [
+          {
+            id: "bday-6",
+            label: '6" Classic',
+            guests: "8–10 guests",
+            priceRwf: 15000,
+            maxMultiplier: 1.35,
+            description: "Ideal for intimate family birthdays with custom inscription plaque.",
+            imageKey: "subBirthdayCake",
+          },
+          {
+            id: "bday-10",
+            label: '10" Celebration',
+            guests: "16–20 guests",
+            priceRwf: 20000,
+            maxMultiplier: 1.35,
+            description: "Our most popular birthday size with layered ganache & berry finishing.",
+            imageKey: "subCustomCake",
+          },
+          {
+            id: "bday-12",
+            label: '12" Grand Party',
+            guests: "25–30 guests",
+            priceRwf: 25000,
+            maxMultiplier: 1.4,
+            description: "Generous party centerpiece with custom theme piping and topper space.",
+            imageKey: "collectionCakes",
+          },
+          {
+            id: "bday-2tier",
+            label: "Two-Tier Milestone",
+            guests: "35–50 guests",
+            priceRwf: 65000,
+            maxMultiplier: 1.45,
+            description: "Double-tier sculpted birthday statement for 18th, 21st, 30th, or 50th milestones.",
+            imageKey: "subWeddingCake",
+          },
+        ],
+      },
+      {
+        id: "corporate",
+        name: "Corporate",
+        tagline: "Branded finishes, sheet cakes & office dessert boxes",
+        description:
+          "Clean, presentation-ready celebration cakes and pastry assortments tailored for product launches, conferences & executive milestones.",
+        imageKey: "opera",
+        isWeddingStyle: false,
+        sizes: [
+          {
+            id: "corp-half-sheet",
+            label: "Half-Sheet Executive",
+            guests: "25–35 guests",
+            priceRwf: 45000,
+            maxMultiplier: 1.35,
+            description: "Sharp rectangular slab finished with dark couverture glaze and logo plaque.",
+            imageKey: "operaPlated",
+          },
+          {
+            id: "corp-full-sheet",
+            label: "Full-Sheet Conference",
+            guests: "50–70 guests",
+            priceRwf: 85000,
+            maxMultiplier: 1.4,
+            description: "Easy-slice event centerpiece ideal for town halls, launches & team celebrations.",
+            imageKey: "opera",
+          },
+          {
+            id: "corp-pastry-bundle",
+            label: "Cake + 24 Cupcake Box",
+            guests: "40+ guests",
+            priceRwf: 70000,
+            maxMultiplier: 1.35,
+            description: "10\" branded cake accompanied by 24 individually boxed vanilla/chocolate cupcakes.",
+            imageKey: "subCupcakes",
+          },
+          {
+            id: "corp-multi",
+            label: "Multi-Tier Gala Edition",
+            guests: "80–120 guests",
+            priceRwf: 165000,
+            maxMultiplier: 1.45,
+            description: "Refined multi-tier corporate showcase crafted for awards dinners & openings.",
+            imageKey: "chocolateCake",
+          },
+        ],
+      },
+      {
+        id: "anniversary",
+        name: "Anniversary",
+        tagline: "Romantic Blackberry Opera, couverture & intimate entremets",
+        description:
+          "Artisanal anniversary desserts designed around fine dark chocolate, roasted espresso, orchard berries, and gold-leaf elegance.",
+        imageKey: "mousse",
+        isWeddingStyle: false,
+        sizes: [
+          {
+            id: "ann-petite",
+            label: '6" Intimate Duo',
+            guests: "4–8 guests",
+            priceRwf: 18000,
+            maxMultiplier: 1.35,
+            description: "Refined dinner centerpiece glazed in 70% dark couverture or rose buttercream.",
+            imageKey: "mousse",
+          },
+          {
+            id: "ann-8",
+            label: '8" Classic Romance',
+            guests: "10–14 guests",
+            priceRwf: 28000,
+            maxMultiplier: 1.35,
+            description: "Balanced height with fresh berries, chocolate curls & custom monogram.",
+            imageKey: "opera",
+          },
+          {
+            id: "ann-10",
+            label: '10" Family Toast',
+            guests: "18–24 guests",
+            priceRwf: 38000,
+            maxMultiplier: 1.4,
+            description: "Generous anniversary layer cake ideal for silver or golden jubilee dinners.",
+            imageKey: "subBirthdayCake",
+          },
+          {
+            id: "ann-2tier",
+            label: "Two-Tier Jubilee",
+            guests: "35–50 guests",
+            priceRwf: 95000,
+            maxMultiplier: 1.45,
+            description: "Refined two-tier design echoing your original wedding celebration style.",
+            imageKey: "subWeddingCake",
+          },
+        ],
+      },
+    ],
+    sponges: [
+      {
+        id: "joconde-couverture",
+        name: "Almond Joconde & 70% Couverture",
+        description: "Signature Blackberry Opera profile: espresso-soaked almond sponge, berry reduction & mirror glaze.",
+        priceDeltaRwf: 0,
+        imageKey: "opera",
+      },
+      {
+        id: "dark-choc-espresso",
+        name: "Dark Belgian Chocolate & Espresso",
+        description: "Rich moist cocoa layers whipped with silky Rwandan espresso dark chocolate ganache.",
+        priceDeltaRwf: 3000,
+        imageKey: "chocolateCake",
+      },
+      {
+        id: "vanilla-strawberry",
+        name: "Madagascar Vanilla & Strawberry Compote",
+        description: "Feather-light vanilla sponge layered with orchard strawberry compote and cultured cream.",
+        priceDeltaRwf: 0,
+        imageKey: "subBirthdayCake",
+      },
+      {
+        id: "lemon-white-choc",
+        name: "Lemon Velvet & White Chocolate",
+        description: "Bright citrus-zested crumb balanced with velvety white chocolate ganache and crisp pearls.",
+        priceDeltaRwf: 2500,
+        imageKey: "subWeddingCake",
+      },
+      {
+        id: "salted-caramel-mousse",
+        name: "Salted Caramel & Shortbread Mousse",
+        description: "Whipped chocolate mousse-crémeux with warm caramel ribbon and toasted shortbread crunch.",
+        priceDeltaRwf: 4000,
+        imageKey: "mousse",
+      },
+      {
+        id: "classic-marble-praline",
+        name: "Classic Marble & Praline Cream",
+        description: "Swirled vanilla-cocoa sponge paired with lightly roasted hazelnut praline buttercream.",
+        priceDeltaRwf: 1500,
+        imageKey: "subCustomCake",
+      },
+    ],
+    detailsPreviewImageKey: "subCustomCake",
+    schedulePreviewImageKey: "team",
+    deliveryDestinations: KIGALI_DELIVERY_DESTINATIONS,
   };
 }
 
@@ -927,6 +1219,23 @@ export function mergeSiteDocumentWithDefaults(partial?: Partial<SiteDocument> | 
         : (base.adminPanelConfig?.customSections ?? []),
     },
     masterBook: { ...base.masterBook, ...(partial.masterBook ?? {}) },
+    bespokeConfig: (() => {
+      const def = createDefaultBespokeConfig();
+      const inc = partial.bespokeConfig;
+      if (!inc) return def;
+      return {
+        occasions: Array.isArray(inc.occasions) && inc.occasions.length > 0 ? inc.occasions : def.occasions,
+        sponges: Array.isArray(inc.sponges) && inc.sponges.length > 0 ? inc.sponges : def.sponges,
+        detailsPreviewImageKey: inc.detailsPreviewImageKey ?? def.detailsPreviewImageKey,
+        detailsPreviewImageUrl: inc.detailsPreviewImageUrl ?? def.detailsPreviewImageUrl,
+        schedulePreviewImageKey: inc.schedulePreviewImageKey ?? def.schedulePreviewImageKey,
+        schedulePreviewImageUrl: inc.schedulePreviewImageUrl ?? def.schedulePreviewImageUrl,
+        deliveryDestinations:
+          Array.isArray(inc.deliveryDestinations) && inc.deliveryDestinations.length > 0
+            ? inc.deliveryDestinations
+            : def.deliveryDestinations,
+      };
+    })(),
     operationalSettings: { ...base.operationalSettings, ...(partial.operationalSettings ?? {}) },
   };
 }

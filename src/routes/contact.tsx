@@ -95,7 +95,7 @@ function ContactPage() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl gap-12 px-5 py-16 md:grid-cols-[0.95fr_1.05fr] md:px-10">
+      <section className="mx-auto grid max-w-7xl min-w-0 gap-10 px-4 py-14 sm:px-5 md:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] md:gap-12 md:px-10 md:py-16">
         <div className="space-y-7">
           <div className="space-y-6 rounded-lg border border-border bg-white p-6 dark:border-[#2E2723] dark:bg-[#1E1916]">
             <div>

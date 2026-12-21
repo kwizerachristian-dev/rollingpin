@@ -5,6 +5,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Cake,
   ChefHat,
   FolderTree,
   Globe,
@@ -51,6 +52,7 @@ import {
   AdminContactSocialPanel,
   AdminMediaLibraryPanel,
 } from "@/components/admin/AdminMediaAndContactPanels";
+import { AdminBespokeConfigPanel } from "@/components/admin/AdminBespokeConfigPanel";
 import { AdminWinnieCopilotDrawer } from "@/components/admin/AdminWinnieCopilotDrawer";
 import { VisualSiteEditor } from "@/components/admin/VisualSiteEditor";
 import { BakeryLogo } from "@/components/site/BakeryLogo";
@@ -88,6 +90,7 @@ type AdminModule =
   | "customers"
   | "inventory"
   | "categories"
+  | "bespoke"
   | "promotions"
   | "editor"
   | "media"
@@ -142,6 +145,7 @@ const ADMIN_HUBS: HubDef[] = [
     items: [
       { id: "inventory", label: "Products & Inventory", icon: Package },
       { id: "categories", label: "Categories", icon: FolderTree },
+      { id: "bespoke", label: "Bespoke Cakes", icon: Cake },
       { id: "promotions", label: "Promotions", icon: Sparkles },
     ],
   },
@@ -188,9 +192,12 @@ function AdminPage() {
   const [editorInitialPage, setEditorInitialPage] = useState<PageKey | undefined>(undefined);
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [systemSheetOpen, setSystemSheetOpen] = useState(false);
-  const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(() =>
-    typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported",
-  );
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">("unsupported");
+  useEffect(() => {
+    if (typeof window !== "undefined" && "Notification" in window) {
+      setNotifPerm(Notification.permission);
+    }
+  }, []);
   const lastOrderCountRef = useRef<number>(data.orders.length);
 
   // Live poll every 25s for new orders & trigger browser alert
@@ -532,6 +539,7 @@ function AdminPage() {
                 onReload={reloadAllAdminData}
               />
             )}
+            {activeModule === "bespoke" && <AdminBespokeConfigPanel actorEmail={actorEmail} />}
             {activeModule === "promotions" && (
               <AdminPromotionsPanel
                 actorEmail={actorEmail}

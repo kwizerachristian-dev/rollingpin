@@ -84,7 +84,7 @@ function RecipePage() {
   return (
     <article className="print-area">
       <header className={cn("relative", img ? "bg-cocoa text-cocoa-foreground" : "bg-paper")}>
-        <div className="mx-auto grid max-w-7xl gap-10 px-5 pb-14 pt-28 md:grid-cols-[1.2fr_1fr] md:px-10 md:pb-20 md:pt-36">
+        <div className="mx-auto grid max-w-7xl min-w-0 gap-8 px-4 pb-14 pt-24 sm:px-5 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:gap-10 md:px-10 md:pb-20 md:pt-36">
           <div className="flex flex-col justify-end">
             <Link to="/recipes" search={{ cat: r.category }} className="no-print eyebrow inline-flex items-center gap-2 text-brass hover:underline">
               <ArrowLeft className="size-4" /> {cat.name}

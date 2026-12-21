@@ -82,7 +82,12 @@ const POSITION_CLASSES: Record<NonNullable<PageSection["imagePosition"]>, string
 };
 
 export function CustomSectionsRenderer({ sections }: { sections: PageSection[] }) {
-  const customSections = sections.filter((s) => s.custom && s.visible);
+  const customSections = sections.filter(
+    (s) =>
+      s.custom &&
+      s.visible &&
+      !/admin page management|manage website pages/i.test(`${s.label} ${s.heading}`),
+  );
   if (customSections.length === 0) return null;
 
   return (
