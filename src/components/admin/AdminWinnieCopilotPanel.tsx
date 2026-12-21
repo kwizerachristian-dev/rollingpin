@@ -58,10 +58,15 @@ function createFreshThread(): CopilotThreadRecord {
 export function AdminWinnieCopilotPanel({
   actorEmail,
   onDataMutated,
+  drawerMode = false,
+  onCloseDrawer,
 }: {
   actorEmail: string;
   onDataMutated?: () => Promise<void>;
+  drawerMode?: boolean;
+  onCloseDrawer?: () => void;
 }) {
+  const [historyOpen, setHistoryOpen] = useState(!drawerMode);
   const queryClient = useQueryClient();
   const { mutate: mutateSite, syncFromServer } = useSiteConfig(true);
   const copilotChatFn = useServerFn(winnieAdminCopilotChat);
@@ -383,83 +388,151 @@ export function AdminWinnieCopilotPanel({
   }
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[290px_1fr]">
-      {/* Left Conversation History Sidebar */}
-      <aside className="flex h-[calc(100vh-12rem)] min-h-[520px] flex-col rounded-2xl border border-[#E7E2DA] bg-white p-4 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
-        <div className="flex items-center justify-between border-b border-[#E7E2DA] pb-3 dark:border-[#2E2723]">
-          <div>
-            <p className="font-display text-sm font-bold text-[#1C1917] dark:text-[#FAF8F5]">
-              Copilot Memory
-            </p>
-            <p className="text-[0.65rem] text-[#78716C] dark:text-[#A89F95]">
-              Saved conversations ({threads.length})
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={startNewThread}
-            className="inline-flex items-center gap-1 rounded-full bg-[#9A3412] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#7C2D12]"
-          >
-            <MessageSquarePlus className="size-3.5" /> New
-          </button>
-        </div>
-
-        <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
-          {threads.map((thread) => (
-            <div
-              key={thread.id}
-              className={cn(
-                "group flex items-start justify-between gap-2 rounded-xl border p-3 transition",
-                thread.id === activeThread.id
-                  ? "border-[#9A3412] bg-[#FFF7ED] dark:border-[#F59E0B]/50 dark:bg-[#2C1E15]"
-                  : "border-[#E7E2DA] bg-[#FAF8F5] hover:border-[#9A3412]/40 dark:border-[#2E2723] dark:bg-[#14110F]",
-              )}
-            >
-              <button
-                type="button"
-                onClick={() => setActiveId(thread.id)}
-                className="min-w-0 flex-1 text-left"
-              >
-                <p className="truncate font-display text-xs font-bold text-[#1C1917] dark:text-[#FAF8F5]">
-                  {thread.title}
-                </p>
-                <p className="mt-0.5 text-[0.62rem] text-[#78716C] dark:text-[#A89F95]">
-                  {thread.messages.length} msgs · {new Date(thread.updated_at).toLocaleDateString()}
-                </p>
-              </button>
-              <button
-                type="button"
-                aria-label="Delete thread"
-                onClick={() => void removeThread(thread.id)}
-                className="rounded p-1 text-[#78716C] opacity-60 hover:text-red-600 group-hover:opacity-100"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
+    <div
+      className={cn(
+        "relative grid min-w-0 gap-4",
+        drawerMode
+          ? "h-full grid-cols-1"
+          : historyOpen
+            ? "lg:grid-cols-[280px_1fr]"
+            : "grid-cols-1",
+      )}
+    >
+      {/* Collapsible Saved Conversations History Drawer */}
+      {historyOpen && (
+        <aside
+          className={cn(
+            "flex flex-col rounded-2xl border border-[#E5D9CB] bg-white p-4 shadow-2xs dark:border-[#33261F] dark:bg-[#1B130F]",
+            drawerMode
+              ? "absolute inset-y-0 left-0 z-20 w-[280px] max-w-[85%] shadow-2xl"
+              : "h-[calc(100vh-12rem)] min-h-[500px]",
+          )}
+        >
+          <div className="flex items-center justify-between border-b border-[#E5D9CB] pb-3 dark:border-[#33261F]">
+            <div>
+              <p className="font-display text-base font-bold text-[#1D120C] dark:text-[#F7EFE6]">
+                Saved Conversations
+              </p>
+              <p className="text-[0.65rem] text-[#6E5648] dark:text-[#BCA89B]">
+                {threads.length} thread{threads.length === 1 ? "" : "s"} in memory
+              </p>
             </div>
-          ))}
-        </div>
-      </aside>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={startNewThread}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-[#C68343] px-3 py-1 text-xs font-semibold text-[#1D120C] hover:bg-[#ad6d32]"
+              >
+                <MessageSquarePlus className="size-3.5" /> New
+              </button>
+              {drawerMode && (
+                <button
+                  type="button"
+                  aria-label="Hide conversation history"
+                  onClick={() => setHistoryOpen(false)}
+                  className="inline-flex size-8 items-center justify-center rounded-full border border-[#E5D9CB] text-[#6E5648] dark:border-[#33261F]"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
+            {threads.map((thread) => (
+              <div
+                key={thread.id}
+                className={cn(
+                  "group flex items-start justify-between gap-2 rounded-xl border p-3 transition",
+                  thread.id === activeThread.id
+                    ? "border-[#C68343] bg-[#F4E6D4]/70 dark:border-[#D49354]/60 dark:bg-[#2A1C14]"
+                    : "border-[#E5D9CB] bg-[#FAF6F0] hover:border-[#C68343]/50 dark:border-[#33261F] dark:bg-[#130D0A]",
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveId(thread.id);
+                    if (drawerMode) setHistoryOpen(false);
+                  }}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <p className="truncate font-sans text-xs font-bold text-[#1D120C] dark:text-[#F7EFE6]">
+                    {thread.title}
+                  </p>
+                  <p className="mt-0.5 text-[0.65rem] text-[#6E5648] dark:text-[#BCA89B]">
+                    {thread.messages.length} msgs · {new Date(thread.updated_at).toLocaleDateString()}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Delete thread"
+                  onClick={() => void removeThread(thread.id)}
+                  className="rounded p-1.5 text-[#6E5648] opacity-70 hover:text-red-600 group-hover:opacity-100"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </aside>
+      )}
 
       {/* Main Dedicated Admin Winnie Copilot Workspace */}
-      <section className="flex h-[calc(100vh-12rem)] min-h-[520px] flex-col overflow-hidden rounded-2xl border border-[#E7E2DA] bg-white shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E2DA] bg-[#FAF8F5] px-5 py-3.5 dark:border-[#2E2723] dark:bg-[#14110F]">
-          <div className="flex items-center gap-3">
+      <section
+        className={cn(
+          "flex min-w-0 flex-col overflow-hidden bg-white dark:bg-[#1B130F]",
+          drawerMode
+            ? "h-full"
+            : "h-[calc(100vh-12rem)] min-h-[500px] rounded-2xl border border-[#E5D9CB] shadow-2xs dark:border-[#33261F]",
+        )}
+      >
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5D9CB] bg-[#FAF6F0] px-4 py-3 dark:border-[#33261F] dark:bg-[#130D0A]">
+          <div className="flex min-w-0 items-center gap-2.5">
             <img
               src={winnieLogo}
               alt="Winnie AI Copilot"
-              className="size-10 rounded-full border border-[#E7E2DA] object-cover dark:border-[#2E2723]"
+              className="size-9 shrink-0 rounded-full border border-[#C68343]/50 object-cover"
             />
-            <div>
-              <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+            <div className="min-w-0">
+              <h2 className="flex items-center gap-1.5 font-display text-lg font-bold leading-tight text-[#1D120C] dark:text-[#F7EFE6]">
                 Winnie AI Copilot
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF7ED] px-2.5 py-0.5 text-[0.65rem] font-semibold text-[#9A3412] dark:bg-[#9A3412]/25 dark:text-[#FDBA74]">
-                  <ShieldCheck className="size-3" /> Authorized Operations Access
+                <span className="hidden items-center gap-1 rounded-full bg-[#F4E6D4] px-2 py-0.5 font-sans text-[0.62rem] font-semibold text-[#5E172E] sm:inline-flex dark:bg-[#2A1C14] dark:text-[#E6B177]">
+                  <ShieldCheck className="size-3" /> Cmd+K
                 </span>
               </h2>
-              <p className="text-xs text-[#78716C] dark:text-[#A89F95]">
-                Direct CRUD control over products, stock, categories, orders, promos &amp; pages — zero re-auth prompts.
+              <p className="truncate text-[0.68rem] text-[#6E5648] dark:text-[#BCA89B]">
+                Products, orders, CMS pages, storage &amp; confirmed commits
               </p>
             </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setHistoryOpen((o) => !o)}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#E5D9CB] bg-white px-3 text-xs font-semibold text-[#1D120C] transition hover:border-[#C68343] dark:border-[#33261F] dark:bg-[#1B130F] dark:text-[#F7EFE6]"
+            >
+              <span>{historyOpen ? "Hide History" : `History (${threads.length})`}</span>
+            </button>
+            <button
+              type="button"
+              onClick={startNewThread}
+              title="Start new conversation"
+              className="inline-flex size-9 items-center justify-center rounded-full border border-[#E5D9CB] bg-white text-[#1D120C] hover:border-[#C68343] dark:border-[#33261F] dark:bg-[#1B130F] dark:text-[#F7EFE6]"
+            >
+              <MessageSquarePlus className="size-4" />
+            </button>
+            {drawerMode && onCloseDrawer && (
+              <button
+                type="button"
+                aria-label="Close Winnie AI Copilot"
+                onClick={onCloseDrawer}
+                className="inline-flex size-9 items-center justify-center rounded-full bg-[#1D120C] text-[#FAF6F0] transition hover:bg-[#5E172E] dark:bg-[#D49354] dark:text-[#130D0A]"
+              >
+                <X className="size-4" />
+              </button>
+            )}
           </div>
         </header>
 

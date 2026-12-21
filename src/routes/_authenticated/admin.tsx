@@ -1,23 +1,23 @@
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
+  Activity,
   BarChart3,
   Bell,
   BookOpen,
-  Bot,
+  ChefHat,
   FolderTree,
   Globe,
   Image as ImageIcon,
   ImagePlus,
   KeyRound,
-  LayoutDashboard,
-  LayoutGrid,
   Layers,
   LogOut,
   Moon,
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Palette,
   Phone,
   Settings,
   ShoppingBag,
@@ -51,7 +51,7 @@ import {
   AdminContactSocialPanel,
   AdminMediaLibraryPanel,
 } from "@/components/admin/AdminMediaAndContactPanels";
-import { AdminWinnieCopilotPanel } from "@/components/admin/AdminWinnieCopilotPanel";
+import { AdminWinnieCopilotDrawer } from "@/components/admin/AdminWinnieCopilotDrawer";
 import { VisualSiteEditor } from "@/components/admin/VisualSiteEditor";
 import { BakeryLogo } from "@/components/site/BakeryLogo";
 import { useAuthUser } from "@/hooks/use-auth-user";
@@ -71,83 +71,109 @@ export const Route = createFileRoute("/_authenticated/admin")({
   loader: ({ context }) => context.queryClient.ensureQueryData(adminQueryOptions),
   head: () => ({
     meta: [
-      { title: "Admin Operations Suite — The Rolling Pin Bakery" },
+      { title: "Atelier Admin OS — The Rolling Pin Bakery" },
       { name: "robots", content: "noindex,nofollow" },
     ],
   }),
   component: AdminPage,
 });
 
+type AdminHubId = "pulse" | "orders" | "kitchen" | "studio" | "system";
+
 type AdminModule =
   | "dashboard"
-  | "winnie-copilot"
+  | "analytics"
   | "orders"
   | "deliveries"
+  | "customers"
   | "inventory"
   | "categories"
+  | "promotions"
+  | "editor"
   | "media"
   | "banners"
-  | "customers"
   | "blog"
-  | "editor"
   | "translations"
-  | "promotions"
   | "contact"
-  | "analytics"
   | "integrations"
   | "settings";
 
-interface NavGroup {
-  group: string;
-  items: Array<{ id: AdminModule; label: string; icon: React.ComponentType<{ className?: string }> }>;
+interface HubItemDef {
+  id: AdminModule;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
 }
 
-const ADMIN_GROUPS: NavGroup[] = [
+interface HubDef {
+  id: AdminHubId;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  defaultModule: AdminModule;
+  items: HubItemDef[];
+}
+
+const ADMIN_HUBS: HubDef[] = [
   {
-    group: "Commerce",
+    id: "pulse",
+    label: "Pulse",
+    icon: Activity,
+    defaultModule: "dashboard",
     items: [
-      { id: "dashboard", label: "Overview", icon: LayoutDashboard },
-      { id: "winnie-copilot", label: "Winnie AI Copilot", icon: Bot },
-      { id: "orders", label: "Orders & Requests", icon: ShoppingBag },
-      { id: "deliveries", label: "Kigali Deliveries", icon: Truck },
-    ],
-  },
-  {
-    group: "Kitchen & Catalog",
-    items: [
-      { id: "inventory", label: "Products / Inventory", icon: Package },
-      { id: "categories", label: "Categories", icon: FolderTree },
-      { id: "media", label: "Media Library", icon: ImageIcon },
-    ],
-  },
-  {
-    group: "CRM & Marketing",
-    items: [
-      { id: "customers", label: "Customers / CRM", icon: Users },
-      { id: "banners", label: "Banners & Ads", icon: ImagePlus },
-      { id: "promotions", label: "Promotions", icon: Sparkles },
+      { id: "dashboard", label: "Overview", icon: Activity },
       { id: "analytics", label: "Analytics & Reports", icon: BarChart3 },
     ],
   },
   {
-    group: "Content & Publishing",
+    id: "orders",
+    label: "Orders",
+    icon: ShoppingBag,
+    defaultModule: "orders",
     items: [
-      { id: "blog", label: "Blog Studio", icon: BookOpen },
-      { id: "editor", label: "Visual Site Editor", icon: Layers },
-      { id: "contact", label: "Contact & Social", icon: Phone },
-      { id: "translations", label: "Translations (RW/EN/FR)", icon: Globe },
+      { id: "orders", label: "Orders & Requests", icon: ShoppingBag },
+      { id: "deliveries", label: "Kigali Deliveries", icon: Truck },
+      { id: "customers", label: "Customers / CRM", icon: Users },
     ],
   },
   {
-    group: "System & AI",
+    id: "kitchen",
+    label: "Kitchen",
+    icon: ChefHat,
+    defaultModule: "inventory",
     items: [
+      { id: "inventory", label: "Products & Inventory", icon: Package },
+      { id: "categories", label: "Categories", icon: FolderTree },
+      { id: "promotions", label: "Promotions", icon: Sparkles },
+    ],
+  },
+  {
+    id: "studio",
+    label: "Studio",
+    icon: Palette,
+    defaultModule: "editor",
+    items: [
+      { id: "editor", label: "Visual Site Editor", icon: Layers },
+      { id: "media", label: "Media Library", icon: ImageIcon },
+      { id: "banners", label: "Banners & Ads", icon: ImagePlus },
+      { id: "blog", label: "Blog Studio", icon: BookOpen },
+    ],
+  },
+  {
+    id: "system",
+    label: "System",
+    icon: Settings,
+    defaultModule: "settings",
+    items: [
+      { id: "translations", label: "Translations (RW/EN/FR)", icon: Globe },
+      { id: "contact", label: "Contact & Social", icon: Phone },
       { id: "integrations", label: "Winnie AI & Keys", icon: KeyRound },
       { id: "settings", label: "Settings & Audit", icon: Settings },
     ],
   },
 ];
 
-const FLAT_MODULES = ADMIN_GROUPS.flatMap((g) => g.items);
+function findHubForModule(mod: AdminModule): HubDef {
+  return ADMIN_HUBS.find((h) => h.items.some((i) => i.id === mod)) ?? ADMIN_HUBS[0]!;
+}
 
 function AdminPage() {
   const { data } = useSuspenseQuery(adminQueryOptions);
@@ -156,10 +182,12 @@ function AdminPage() {
   const signOut = useSignOut();
   const { theme, toggleTheme } = useTheme();
   const { doc: siteDoc } = useSiteConfig(true);
+
+  const [activeHub, setActiveHub] = useState<AdminHubId>("pulse");
   const [activeModule, setActiveModule] = useState<AdminModule>("dashboard");
   const [editorInitialPage, setEditorInitialPage] = useState<PageKey | undefined>(undefined);
   const [railCollapsed, setRailCollapsed] = useState(false);
-  const [launcherOpen, setLauncherOpen] = useState(false);
+  const [systemSheetOpen, setSystemSheetOpen] = useState(false);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(() =>
     typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported",
   );
@@ -205,19 +233,35 @@ function AdminPage() {
     await queryClient.invalidateQueries({ queryKey: ["public-campaigns"] });
   }
 
+  function selectHub(hubId: AdminHubId) {
+    const targetHub = ADMIN_HUBS.find((h) => h.id === hubId) ?? ADMIN_HUBS[0]!;
+    setActiveHub(hubId);
+    if (!targetHub.items.some((i) => i.id === activeModule)) {
+      setActiveModule(targetHub.defaultModule);
+    }
+  }
+
+  function navigateToModule(modId: AdminModule) {
+    const owner = findHubForModule(modId);
+    setActiveHub(owner.id);
+    setActiveModule(modId);
+  }
+
   if (!data.isAdmin) {
     return (
       <div className="mx-auto max-w-xl px-5 py-36 text-center">
-        <p className="eyebrow text-[#B45309]">Restricted Access</p>
-        <h1 className="mt-4 font-display text-4xl font-bold text-[#1C1917]">Administrator access required</h1>
-        <p className="mt-3 text-sm text-[#78716C]">
+        <p className="eyebrow text-[#C68343]">Restricted Access</p>
+        <h1 className="mt-4 font-display text-4xl font-bold text-[#1D120C] dark:text-[#F7EFE6]">
+          Administrator access required
+        </h1>
+        <p className="mt-3 text-sm text-[#6E5648] dark:text-[#BCA89B]">
           This signed-in account has no administrator role in Supabase.
         </p>
         <div className="mt-8 flex justify-center gap-3">
-          <Link to="/account" className="rounded-full border border-[#E7E2DA] bg-white px-5 py-2.5 text-xs font-semibold">
+          <Link to="/account" className="rounded-full border border-[#E5D9CB] bg-white px-5 py-2.5 text-xs font-semibold">
             Customer Account
           </Link>
-          <button onClick={() => void signOut()} className="rounded-full bg-[#9A3412] px-5 py-2.5 text-xs font-semibold text-white">
+          <button onClick={() => void signOut()} className="rounded-full bg-[#C68343] px-5 py-2.5 text-xs font-semibold text-[#1D120C]">
             Sign out
           </button>
         </div>
@@ -226,39 +270,35 @@ function AdminPage() {
   }
 
   const actorEmail = user?.email ?? "Administrator";
+  const initials = actorEmail.slice(0, 2).toUpperCase();
+  const pendingCount = data.orders.filter((o) => o.status === "pending").length;
   const adminPanelCfg = siteDoc.adminPanelConfig;
   const hiddenModules = new Set(adminPanelCfg?.hiddenModules ?? []);
-  const dynamicGroups = ADMIN_GROUPS.map((g) => ({
-    ...g,
-    items: g.items
-      .filter((item) => item.id === "settings" || !hiddenModules.has(item.id))
-      .map((item) => ({
-        ...item,
-        label: adminPanelCfg?.moduleLabels?.[item.id] || item.label,
-      })),
-  })).filter((g) => g.items.length > 0);
-  const dynamicFlatModules = dynamicGroups.flatMap((g) => g.items);
-  const currentModuleObj = dynamicFlatModules.find((m) => m.id === activeModule) ?? FLAT_MODULES[0]!;
+
+  const currentHubObj = ADMIN_HUBS.find((h) => h.id === activeHub) ?? ADMIN_HUBS[0]!;
+  const visibleSubTabs = currentHubObj.items.filter(
+    (item) => item.id === "settings" || !hiddenModules.has(item.id),
+  );
   const activeCustomAdminSections = (adminPanelCfg?.customSections ?? []).filter(
     (s) => s.visible && (s.targetModule === activeModule || s.targetModule === "all"),
   );
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] text-[#1C1917] dark:bg-[#14110F] dark:text-[#FAF8F5]">
-      <div className="flex min-h-screen">
-        {/* Desktop Collapsible Left Workspace Rail */}
+    <div className="min-h-screen w-full overflow-x-clip bg-[#FAF6F0] text-[#1D120C] dark:bg-[#130D0A] dark:text-[#F7EFE6]">
+      <div className="flex min-h-screen w-full">
+        {/* Desktop Collapsible 240px Left Sidebar Rail (5 Parent Hubs) */}
         <aside
           className={cn(
-            "no-print hidden shrink-0 flex-col border-r border-[#E7E2DA] bg-white transition-all duration-200 dark:border-[#2E2723] dark:bg-[#1E1916] lg:flex",
-            railCollapsed ? "w-[74px]" : "w-64",
+            "no-print hidden shrink-0 flex-col border-r border-[#E5D9CB] bg-[#FDFBF8] transition-all duration-200 dark:border-[#33261F] dark:bg-[#1B130F] lg:flex",
+            railCollapsed ? "w-[76px]" : "w-[240px]",
           )}
         >
-          <div className="flex h-16 items-center justify-between border-b border-[#E7E2DA] px-4 dark:border-[#2E2723]">
-            <Link to="/" className="flex items-center gap-2 overflow-hidden">
+          <div className="flex h-16 items-center justify-between border-b border-[#E5D9CB] px-4 dark:border-[#33261F]">
+            <Link to="/" className="flex min-w-0 items-center gap-2.5 overflow-hidden">
               <BakeryLogo surface={theme === "dark" ? "dark" : "light"} className="h-9 w-12 shrink-0" />
               {!railCollapsed && (
-                <span className="truncate font-display text-sm font-bold text-[#1C1917] dark:text-[#FAF8F5]">
-                  {adminPanelCfg?.suiteTitle || "Admin Suite"}
+                <span className="truncate font-display text-lg font-bold tracking-tight text-[#1D120C] dark:text-[#F7EFE6]">
+                  {adminPanelCfg?.suiteTitle || "Atelier OS"}
                 </span>
               )}
             </Link>
@@ -266,143 +306,175 @@ function AdminPage() {
               type="button"
               onClick={() => setRailCollapsed((c) => !c)}
               aria-label="Toggle navigation rail"
-              className="rounded-lg p-1.5 text-[#78716C] hover:bg-[#FAF8F5] hover:text-[#1C1917] dark:hover:bg-[#14110F] dark:hover:text-[#FAF8F5]"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[#6E5648] hover:bg-[#F2EAE0] hover:text-[#1D120C] dark:hover:bg-[#2A1C14] dark:hover:text-[#F7EFE6]"
             >
               {railCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
             </button>
           </div>
 
-          <div className="flex-1 space-y-5 overflow-y-auto p-3">
-            {dynamicGroups.map((grp) => (
-              <div key={grp.group}>
-                {!railCollapsed && (
-                  <p className="mb-1.5 px-2.5 text-[0.62rem] font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#A89F95]">
-                    {grp.group}
-                  </p>
-                )}
-                <div className="space-y-1">
-                  {grp.items.map((item) => {
-                    const Icon = item.icon;
-                    const active = activeModule === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setActiveModule(item.id)}
-                        title={item.label}
-                        className={cn(
-                          "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition",
-                          active
-                            ? "bg-[#FFF7ED] text-[#9A3412] dark:bg-[#9A3412]/25 dark:text-[#FDBA74]"
-                            : "text-[#1C1917]/80 hover:bg-[#FAF8F5] hover:text-[#1C1917] dark:text-[#FAF8F5]/80 dark:hover:bg-[#14110F] dark:hover:text-white",
-                          railCollapsed && "justify-center px-0",
-                        )}
-                      >
-                        <Icon className={cn("size-4 shrink-0", active ? "text-[#9A3412] dark:text-[#F59E0B]" : "text-[#78716C] dark:text-[#A89F95]")} />
-                        {!railCollapsed && <span className="truncate">{item.label}</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
+          <nav aria-label="Primary Admin Hubs" className="flex-1 space-y-1.5 overflow-y-auto p-3">
+            {ADMIN_HUBS.map((hub) => {
+              const Icon = hub.icon;
+              const isActive = activeHub === hub.id;
+              return (
+                <div key={hub.id}>
+                  <button
+                    type="button"
+                    onClick={() => selectHub(hub.id)}
+                    title={hub.label}
+                    className={cn(
+                      "flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition",
+                      isActive
+                        ? "bg-[#F4E6D4] text-[#5E172E] dark:bg-[#2A1C14] dark:text-[#E6B177]"
+                        : "text-[#6E5648] hover:bg-[#F2EAE0]/70 hover:text-[#1D120C] dark:text-[#BCA89B] dark:hover:bg-[#211712] dark:hover:text-[#F7EFE6]",
+                      railCollapsed && "justify-center px-0",
+                    )}
+                  >
+                    <Icon className={cn("size-[18px] shrink-0", isActive ? "text-[#C68343]" : "text-[#6E5648] dark:text-[#BCA89B]")} />
+                    {!railCollapsed && (
+                      <span className="flex-1 truncate text-left">{hub.label}</span>
+                    )}
+                    {!railCollapsed && hub.id === "orders" && pendingCount > 0 && (
+                      <span className="rounded-full bg-[#5E172E] px-2 py-0.5 font-mono text-[0.62rem] font-bold text-[#FAF6F0]">
+                        {pendingCount}
+                      </span>
+                    )}
+                  </button>
 
-          <div className="border-t border-[#E7E2DA] p-3 dark:border-[#2E2723]">
+                  {!railCollapsed && isActive && (
+                    <div className="ml-6 mt-1 space-y-0.5 border-l border-[#E5D9CB] pl-3 dark:border-[#33261F]">
+                      {hub.items
+                        .filter((item) => item.id === "settings" || !hiddenModules.has(item.id))
+                        .map((sub) => (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => setActiveModule(sub.id)}
+                            className={cn(
+                              "flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition",
+                              activeModule === sub.id
+                                ? "font-bold text-[#C68343]"
+                                : "text-[#6E5648] hover:text-[#1D120C] dark:text-[#BCA89B] dark:hover:text-[#F7EFE6]",
+                            )}
+                          >
+                            {adminPanelCfg?.moduleLabels?.[sub.id] || sub.label}
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </nav>
+
+          <div className="space-y-1 border-t border-[#E5D9CB] p-3 dark:border-[#33261F]">
             <Link
               to="/"
               className={cn(
-                "flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#78716C] hover:bg-[#FAF8F5] hover:text-[#1C1917] dark:text-[#A89F95] dark:hover:bg-[#14110F] dark:hover:text-white",
+                "flex min-h-[40px] items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#6E5648] hover:bg-[#F2EAE0] hover:text-[#1D120C] dark:text-[#BCA89B] dark:hover:bg-[#211712]",
                 railCollapsed && "justify-center px-0",
               )}
             >
               <Store className="size-4 shrink-0" />
               {!railCollapsed && <span>View Storefront</span>}
             </Link>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className={cn(
+                "flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#6E5648] hover:bg-red-50 hover:text-red-700 dark:text-[#BCA89B] dark:hover:bg-red-950/30",
+                railCollapsed && "justify-center px-0",
+              )}
+            >
+              <LogOut className="size-4 shrink-0" />
+              {!railCollapsed && <span>Sign Out</span>}
+            </button>
           </div>
         </aside>
 
         {/* Main Workspace Canvas */}
-        <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-8">
-          {/* Top Operations Bar */}
-          <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#E7E2DA] bg-white/95 px-4 backdrop-blur-md dark:border-[#2E2723] dark:bg-[#1E1916]/95 md:px-6">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setLauncherOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
-              >
-                <LayoutGrid className="size-3.5 text-[#9A3412]" /> All Modules
-              </button>
-              <h1 className="truncate font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">
-                {currentModuleObj.label}
+        <div className="flex min-w-0 flex-1 flex-col pb-24 lg:pb-12">
+          {/* Calm Top Header — Full Untruncated Hub Title on left; Bell, Theme & Avatar on right */}
+          <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#E5D9CB] bg-[#FAF6F0]/95 px-4 backdrop-blur-md dark:border-[#33261F] dark:bg-[#130D0A]/95 md:px-6">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <h1 className="font-display text-2xl font-bold tracking-tight text-[#1D120C] dark:text-[#F7EFE6]">
+                {currentHubObj.label}
               </h1>
+              <span className="hidden rounded-full bg-[#F2EAE0] px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider text-[#6E5648] sm:inline-block dark:bg-[#211712] dark:text-[#BCA89B]">
+                The Rolling Pin
+              </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => void requestOrderAlerts()}
-                title="Enable order alert notifications"
+                aria-label="Order notifications"
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                  "relative inline-flex size-10 items-center justify-center rounded-full border transition",
                   notifPerm === "granted"
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                    : "border-[#E7E2DA] bg-white text-[#1C1917] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]",
+                    ? "border-[#2D6A4F]/40 bg-[#2D6A4F]/10 text-[#2D6A4F]"
+                    : "border-[#E5D9CB] bg-white text-[#1D120C] hover:border-[#C68343] dark:border-[#33261F] dark:bg-[#1B130F] dark:text-[#F7EFE6]",
                 )}
               >
-                <Bell className="size-3.5 text-[#9A3412]" />
-                <span className="hidden md:inline">
-                  {data.orders.filter((o) => o.status === "pending").length} Pending
-                </span>
+                <Bell className="size-4" />
+                {pendingCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-[#5E172E] font-mono text-[0.58rem] font-bold text-[#FAF6F0]">
+                    {pendingCount}
+                  </span>
+                )}
               </button>
+
               <button
                 type="button"
                 onClick={toggleTheme}
                 aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-                className="inline-flex items-center justify-center rounded-full border border-[#E7E2DA] bg-white p-2 text-[#1C1917] hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
+                className="inline-flex size-10 items-center justify-center rounded-full border border-[#E5D9CB] bg-white text-[#1D120C] transition hover:border-[#C68343] dark:border-[#33261F] dark:bg-[#1B130F] dark:text-[#F7EFE6]"
               >
-                {theme === "dark" ? <Sun className="size-3.5 text-[#F59E0B]" /> : <Moon className="size-3.5" />}
+                {theme === "dark" ? <Sun className="size-4 text-[#D49354]" /> : <Moon className="size-4" />}
               </button>
-              <span className="hidden rounded-full bg-[#FFF7ED] px-3 py-1 font-mono text-[0.68rem] font-semibold text-[#9A3412] sm:inline-block">
-                {actorEmail}
-              </span>
+
+              {/* Compact Admin Avatar trigger opening System sheet + Sign Out */}
               <button
                 type="button"
-                onClick={() => void signOut()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E7E2DA] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:border-[#9A3412] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]"
+                onClick={() => setSystemSheetOpen(true)}
+                aria-label="Open System menu and account"
+                className="inline-flex size-10 items-center justify-center rounded-full border border-[#C68343]/50 bg-[#1D120C] font-mono text-xs font-bold text-[#FAF6F0] transition hover:bg-[#5E172E] dark:bg-[#C68343] dark:text-[#1D120C]"
               >
-                <LogOut className="size-3.5" /> Sign out
+                {initials}
               </button>
             </div>
           </header>
 
-          {/* Mobile Horizontal Swipeable Top Pills */}
-          <nav
-            aria-label="Mobile admin modules"
-            className="no-print flex gap-1.5 overflow-x-auto border-b border-[#E7E2DA] bg-white px-4 py-2.5 no-scrollbar dark:border-[#2E2723] dark:bg-[#1E1916] lg:hidden"
-          >
-            {FLAT_MODULES.filter((mod) => mod.id === "settings" || !hiddenModules.has(mod.id)).map((mod) => (
-              <button
-                key={mod.id}
-                type="button"
-                onClick={() => setActiveModule(mod.id)}
-                className={cn(
-                  "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
-                  activeModule === mod.id
-                    ? "border-[#9A3412] bg-[#9A3412] text-white"
-                    : "border-[#E7E2DA] bg-[#FAF8F5] text-[#1C1917] dark:border-[#2E2723] dark:bg-[#14110F] dark:text-[#FAF8F5]",
-                )}
-              >
-                {adminPanelCfg?.moduleLabels?.[mod.id] || mod.label}
-              </button>
-            ))}
-          </nav>
+          {/* Clean Horizontally Scrollable Segmented Sub-Tab Bar inside each Parent Hub */}
+          <div className="no-print border-b border-[#E5D9CB] bg-[#FDFBF8] px-4 py-2.5 dark:border-[#33261F] dark:bg-[#1B130F] md:px-6">
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {visibleSubTabs.map((sub) => {
+                const isSelected = activeModule === sub.id;
+                const label = adminPanelCfg?.moduleLabels?.[sub.id] || sub.label;
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setActiveModule(sub.id)}
+                    className={cn(
+                      "min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition",
+                      isSelected
+                        ? "bg-[#1D120C] text-[#FAF6F0] shadow-xs dark:bg-[#C68343] dark:text-[#130D0A]"
+                        : "bg-[#F2EAE0]/70 text-[#6E5648] hover:bg-[#F2EAE0] hover:text-[#1D120C] dark:bg-[#211712] dark:text-[#BCA89B] dark:hover:text-[#F7EFE6]",
+                    )}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Module Content */}
-          <div className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">
+          <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 p-4 md:p-6">
             {adminPanelCfg?.announcementBanner && (
-              <div className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-[#D97706]/40 bg-[#FFF7ED] px-4 py-3 text-xs text-[#9A3412] dark:bg-[#261B15] dark:text-[#FDBA74]">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#C68343]/40 bg-[#F4E6D4]/60 px-4 py-3 text-xs text-[#5E172E] dark:bg-[#2A1C14] dark:text-[#E6B177]">
                 <span className="font-semibold">{adminPanelCfg.announcementBanner}</span>
                 <span className="font-mono text-[0.65rem] uppercase">Admin Notice</span>
               </div>
@@ -413,39 +485,24 @@ function AdminPage() {
                 {activeCustomAdminSections.map((sec) => (
                   <div
                     key={sec.id}
-                    className="rounded-2xl border border-[#E7E2DA] bg-white p-4 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]"
+                    className="rounded-2xl border border-[#E5D9CB] bg-[#FDFBF8] p-4 shadow-2xs dark:border-[#33261F] dark:bg-[#1B130F]"
                   >
-                    <span className="rounded-full bg-[#FFF7ED] px-2.5 py-0.5 text-[0.62rem] font-semibold text-[#9A3412]">
+                    <span className="rounded-full bg-[#F4E6D4] px-2.5 py-0.5 text-[0.62rem] font-semibold text-[#5E172E]">
                       {sec.badge || "Custom Section"}
                     </span>
-                    <h3 className="mt-1.5 font-display text-base font-bold">{sec.title}</h3>
-                    <p className="mt-0.5 text-xs text-[#78716C]">{sec.description}</p>
-                    {sec.items.length > 0 && (
-                      <div className="mt-3 space-y-1.5 border-t border-[#E7E2DA] pt-2.5 text-xs dark:border-[#2E2723]">
-                        {sec.items.map((it) => (
-                          <div key={it.label} className="flex justify-between gap-2">
-                            <span className="text-[#78716C]">{it.label}</span>
-                            <span className="font-mono font-semibold">{it.value}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    <h3 className="mt-1.5 font-display text-lg font-bold">{sec.title}</h3>
+                    <p className="mt-0.5 text-xs text-[#6E5648]">{sec.description}</p>
                   </div>
                 ))}
               </div>
             )}
+
             {activeModule === "dashboard" && (
               <AdminOverviewPanel
                 orders={data.orders}
                 enquiries={data.enquiries}
                 products={data.products}
-                onNavigateTab={(t) => setActiveModule(t as AdminModule)}
-              />
-            )}
-            {activeModule === "winnie-copilot" && (
-              <AdminWinnieCopilotPanel
-                actorEmail={actorEmail}
-                onDataMutated={reloadAllAdminData}
+                onNavigateTab={(t) => navigateToModule(t as AdminModule)}
               />
             )}
             {activeModule === "analytics" && (
@@ -455,6 +512,9 @@ function AdminPage() {
               <AdminOrdersAndEnquiriesPanel orders={data.orders} enquiries={data.enquiries} />
             )}
             {activeModule === "deliveries" && <AdminDeliveriesPanel actorEmail={actorEmail} />}
+            {activeModule === "customers" && (
+              <AdminCustomersPanel orders={data.orders} enquiries={data.enquiries} profiles={data.profiles} />
+            )}
             {activeModule === "inventory" && (
               <AdminInventoryPanel
                 products={data.products}
@@ -472,26 +532,6 @@ function AdminPage() {
                 onReload={reloadAllAdminData}
               />
             )}
-            {activeModule === "media" && (
-              <AdminMediaLibraryPanel
-                mediaAssets={data.mediaAssets}
-                onReload={reloadAllAdminData}
-              />
-            )}
-            {activeModule === "banners" && (
-              <AdminBannersPanel
-                banners={data.banners}
-                mediaAssets={data.mediaAssets}
-                onReload={reloadAllAdminData}
-              />
-            )}
-            {activeModule === "customers" && (
-              <AdminCustomersPanel orders={data.orders} enquiries={data.enquiries} profiles={data.profiles} />
-            )}
-            {activeModule === "blog" && (
-              <AdminBloggerWorkspace actorEmail={actorEmail} mediaAssets={data.mediaAssets} />
-            )}
-            {activeModule === "translations" && <AdminTranslationsPanel actorEmail={actorEmail} />}
             {activeModule === "promotions" && (
               <AdminPromotionsPanel
                 actorEmail={actorEmail}
@@ -501,8 +541,18 @@ function AdminPage() {
                 onReload={reloadAllAdminData}
               />
             )}
-            {activeModule === "contact" && <AdminContactSocialPanel />}
             {activeModule === "editor" && <VisualSiteEditor actorEmail={actorEmail} initialPage={editorInitialPage} />}
+            {activeModule === "media" && (
+              <AdminMediaLibraryPanel mediaAssets={data.mediaAssets} onReload={reloadAllAdminData} />
+            )}
+            {activeModule === "banners" && (
+              <AdminBannersPanel banners={data.banners} mediaAssets={data.mediaAssets} onReload={reloadAllAdminData} />
+            )}
+            {activeModule === "blog" && (
+              <AdminBloggerWorkspace actorEmail={actorEmail} mediaAssets={data.mediaAssets} />
+            )}
+            {activeModule === "translations" && <AdminTranslationsPanel actorEmail={actorEmail} />}
+            {activeModule === "contact" && <AdminContactSocialPanel />}
             {activeModule === "integrations" && <AdminIntegrationsPanel actorEmail={actorEmail} />}
             {activeModule === "settings" && (
               <AdminSettingsPanel
@@ -510,84 +560,114 @@ function AdminPage() {
                 onReload={reloadAllAdminData}
                 onOpenEditorPage={(pg) => {
                   setEditorInitialPage(pg);
-                  setActiveModule("editor");
+                  navigateToModule("editor");
                 }}
               />
             )}
-          </div>
+          </main>
         </div>
       </div>
 
-      {/* Mobile App Sticky Bottom Quick-Nav */}
+      {/* Mobile 5-Hub Bottom Tab Bar (minimum 44px touch targets) */}
       <nav
-        aria-label="Mobile quick actions"
-        className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#E7E2DA] bg-white/95 backdrop-blur-md lg:hidden"
+        aria-label="Admin 5-Hub Navigation"
+        className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#E5D9CB] bg-[#FDFBF8]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md dark:border-[#33261F] dark:bg-[#1B130F]/95 lg:hidden"
       >
-        {[
-          { id: "dashboard" as AdminModule, label: "Overview", icon: LayoutDashboard },
-          { id: "winnie-copilot" as AdminModule, label: "Copilot", icon: Bot },
-          { id: "orders" as AdminModule, label: "Orders", icon: ShoppingBag },
-          { id: "inventory" as AdminModule, label: "Products", icon: Package },
-          { id: "media" as AdminModule, label: "Media", icon: ImageIcon },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = activeModule === item.id;
+        {ADMIN_HUBS.map((hub) => {
+          const Icon = hub.icon;
+          const isActive = activeHub === hub.id;
           return (
             <button
-              key={item.id}
+              key={hub.id}
               type="button"
-              onClick={() => setActiveModule(item.id)}
+              onClick={() => selectHub(hub.id)}
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 py-2 text-[0.62rem] font-semibold",
-                active ? "text-[#9A3412]" : "text-[#78716C]",
+                "relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[0.65rem] font-semibold transition",
+                isActive ? "text-[#C68343]" : "text-[#6E5648] dark:text-[#BCA89B]",
               )}
             >
-              <Icon className="size-4" />
-              <span>{item.label}</span>
+              {isActive && (
+                <span className="absolute top-0 h-0.5 w-8 rounded-full bg-[#C68343]" />
+              )}
+              <Icon className="size-5" />
+              <span>{hub.label}</span>
             </button>
           );
         })}
       </nav>
 
-      {/* All Modules Quick Launcher Modal */}
-      {launcherOpen && (
-        <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs" onClick={() => setLauncherOpen(false)}>
+      {/* Global Floating Winnie AI Copilot Orb & Cmd+K Drawer */}
+      <AdminWinnieCopilotDrawer actorEmail={actorEmail} onDataMutated={reloadAllAdminData} />
+
+      {/* System & Account Slide-Over Sheet */}
+      {systemSheetOpen && (
+        <div
+          className="no-print fixed inset-0 z-[90] flex items-end justify-end bg-[#130D0A]/50 backdrop-blur-[2px] sm:items-stretch"
+          onClick={() => setSystemSheetOpen(false)}
+        >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="System & Account"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl rounded-3xl border border-[#E7E2DA] bg-white p-6 shadow-2xl"
+            className="flex w-full max-w-sm flex-col rounded-t-3xl border border-[#E5D9CB] bg-[#FDFBF8] p-5 shadow-2xl sm:h-full sm:rounded-l-3xl sm:rounded-tr-none dark:border-[#33261F] dark:bg-[#1B130F]"
           >
-            <div className="flex items-center justify-between border-b border-[#E7E2DA] pb-3">
-              <span className="font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">
-                All Operations Modules ({FLAT_MODULES.length})
-              </span>
-              <button type="button" onClick={() => setLauncherOpen(false)} className="rounded-full border border-[#E7E2DA] p-1.5">
+            <div className="flex items-center justify-between border-b border-[#E5D9CB] pb-4 dark:border-[#33261F]">
+              <div className="min-w-0">
+                <p className="font-display text-xl font-bold text-[#1D120C] dark:text-[#F7EFE6]">System</p>
+                <p className="truncate font-mono text-[0.68rem] text-[#6E5648] dark:text-[#BCA89B]">{actorEmail}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close System sheet"
+                onClick={() => setSystemSheetOpen(false)}
+                className="inline-flex size-9 items-center justify-center rounded-full border border-[#E5D9CB] dark:border-[#33261F]"
+              >
                 <X className="size-4" />
               </button>
             </div>
-            <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
-              {FLAT_MODULES.map((m) => {
-                const Icon = m.icon;
+
+            <div className="mt-4 flex-1 space-y-1.5">
+              {(ADMIN_HUBS.find((h) => h.id === "system")?.items ?? []).map((item) => {
+                const Icon = item.icon;
                 return (
                   <button
-                    key={m.id}
+                    key={item.id}
                     type="button"
                     onClick={() => {
-                      setActiveModule(m.id);
-                      setLauncherOpen(false);
+                      navigateToModule(item.id);
+                      setSystemSheetOpen(false);
                     }}
                     className={cn(
-                      "flex items-center gap-2.5 rounded-2xl border p-3 text-left text-xs font-semibold transition",
-                      activeModule === m.id
-                        ? "border-[#9A3412] bg-[#FFF7ED] text-[#9A3412]"
-                        : "border-[#E7E2DA] bg-[#FAF8F5] hover:border-[#9A3412]",
+                      "flex min-h-[48px] w-full items-center gap-3 rounded-2xl border px-4 text-left text-sm font-semibold transition",
+                      activeModule === item.id
+                        ? "border-[#C68343] bg-[#F4E6D4] text-[#5E172E]"
+                        : "border-[#E5D9CB] bg-[#FAF6F0] text-[#1D120C] hover:border-[#C68343] dark:border-[#33261F] dark:bg-[#130D0A] dark:text-[#F7EFE6]",
                     )}
                   >
-                    <Icon className="size-4 shrink-0 text-[#9A3412]" />
-                    <span>{m.label}</span>
+                    <Icon className="size-4 shrink-0 text-[#C68343]" />
+                    <span>{item.label}</span>
                   </button>
                 );
               })}
+
+              <Link
+                to="/"
+                onClick={() => setSystemSheetOpen(false)}
+                className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl border border-[#E5D9CB] bg-[#FAF6F0] px-4 text-sm font-semibold text-[#1D120C] hover:border-[#C68343] dark:border-[#33261F] dark:bg-[#130D0A] dark:text-[#F7EFE6]"
+              >
+                <Store className="size-4 shrink-0 text-[#6E5648]" />
+                <span>View Public Storefront</span>
+              </Link>
             </div>
+
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#5E172E] px-5 text-sm font-semibold text-[#FAF6F0] transition hover:bg-[#431020]"
+            >
+              <LogOut className="size-4" /> Sign Out
+            </button>
           </div>
         </div>
       )}

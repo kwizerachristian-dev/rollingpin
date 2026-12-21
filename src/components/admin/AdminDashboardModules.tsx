@@ -5,6 +5,7 @@ import {
   Cake,
   CheckCircle2,
   Clock,
+  Copy,
   Database,
   Download,
   Eye,
@@ -16,6 +17,7 @@ import {
   MapPin,
   MessageCircle,
   Minus,
+  MoreHorizontal,
   Package,
   Plus,
   Printer,
@@ -185,6 +187,25 @@ export function AdminOverviewPanel({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5D9CB] bg-[#FDFBF8] px-5 py-3.5 dark:border-[#33261F] dark:bg-[#1B130F]">
+        <div>
+          <p className="eyebrow text-[#C68343]">Gikondo Hearth · 04:30 AM Batch Live</p>
+          <p className="mt-0.5 text-xs text-[#6E5648] dark:text-[#BCA89B]">
+            {products.filter((p) => (p.stock_quantity ?? 14) <= 5).length} low-stock SKU alert(s) · {pendingOrders} pending order(s)
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            toast.success("Morning Batch Reset checklist opened — reviewing fresh bake stock in Kitchen.");
+            onNavigateTab("inventory");
+          }}
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#1D120C] px-4 text-xs font-semibold text-[#FAF6F0] transition hover:bg-[#5E172E] dark:bg-[#C68343] dark:text-[#130D0A]"
+        >
+          <RefreshCw className="size-3.5" /> Morning Batch Reset
+        </button>
+      </div>
+
       <ModuleAnalyticsStrip
         metrics={[
           {
@@ -464,6 +485,9 @@ export function AdminOrdersAndEnquiriesPanel({
 }) {
   const [viewMode, setViewMode] = useState<"kanban" | "list">("list");
   const [filterType, setFilterType] = useState<"all" | "bakery" | "concierge" | "custom_cake" | "newsletter">("all");
+  const [selectedOrder, setSelectedOrder] = useState<AdminOrderRow | null>(null);
+  const [selectedEnquiry, setSelectedEnquiry] = useState<AdminEnquiryRow | null>(null);
+  const [replyDraft, setReplyDraft] = useState("");
   const updateOrderMgmtFn = useServerFn(updateAdminOrderManagement);
   const updateEnquiryFn = useServerFn(updateAdminEnquiryStatus);
   const queryClient = useQueryClient();
@@ -630,150 +654,341 @@ export function AdminOrdersAndEnquiriesPanel({
         </div>
       )}
 
-      {/* Detailed Order + GPS + Payment Management List */}
+      {/* Compact Scannable Order Queue + Slide-Over Detail Drawer */}
       <div className={cn("grid gap-6", viewMode === "list" ? "lg:grid-cols-2" : "lg:grid-cols-1")}>
         {viewMode === "list" && (
-          <div className="space-y-3">
-            <h2 className="font-display text-xl font-bold text-[#1C1917] dark:text-[#FAF8F5]">
+          <div className="space-y-2.5">
+            <h2 className="font-display text-2xl font-bold text-[#1D120C] dark:text-[#F7EFE6]">
               Orders ({filteredOrders.length})
             </h2>
-            {filteredOrders.map((order) => (
-              <article key={order.id} className="space-y-3 rounded-2xl border border-[#E7E2DA] bg-white p-5 dark:border-[#2E2723] dark:bg-[#1E1916]">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-xs font-bold text-[#9A3412]">
-                      {order.order_reference || `#${order.id.slice(0, 8).toUpperCase()}`}
-                      {order.fulfillment_type && ` · ${order.fulfillment_type.toUpperCase()}`}
-                    </p>
-                    <p className="text-xs text-[#78716C]">{new Date(order.created_at).toLocaleString()}</p>
-                    {(order.customer_name || order.customer_phone) && (
-                      <p className="mt-1 text-xs font-semibold text-[#1C1917] dark:text-[#FAF8F5]">
-                        {order.customer_name || "Customer"} {order.customer_phone ? `· ${order.customer_phone}` : ""}
-                      </p>
-                    )}
-                    {order.delivery_address && (
-                      <p className="mt-0.5 text-xs text-[#78716C] dark:text-[#C5BCB3]">
-                        Address: {order.delivery_address}
-                      </p>
-                    )}
-                    {order.gps_lat != null && order.gps_lng != null && (
-                      <a
-                        href={`https://www.google.com/maps?q=${order.gps_lat},${order.gps_lng}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#FFF7ED] px-2.5 py-0.5 text-[0.68rem] font-semibold text-[#9A3412] hover:underline"
-                      >
-                        <MapPin className="size-3" /> Open GPS Pin ({order.gps_lat.toFixed(5)}, {order.gps_lng.toFixed(5)})
-                      </a>
-                    )}
-                  </div>
-
-                  <div className="flex flex-col items-end gap-1.5">
-                    <span className="font-display text-lg font-bold tabular-nums">{formatRwf(order.total_rwf)}</span>
-                    {order.payment_method && (
-                      <span className="text-[0.68rem] text-[#78716C]">{order.payment_method}</span>
-                    )}
-                    <div className="flex flex-wrap justify-end gap-1.5">
-                      <select
-                        aria-label="Order status"
-                        value={order.status}
-                        onChange={(e) => void setOrderState(order.id, { status: e.target.value as ExtendedOrderStatus })}
-                        className="rounded-lg border border-[#E7E2DA] bg-[#FAF8F5] px-2.5 py-1 text-[0.68rem] font-semibold uppercase dark:border-[#2E2723] dark:bg-[#14110F]"
-                      >
-                        {ORDER_STATUS_CHOICES.map((st) => (
-                          <option key={st.id} value={st.id}>{st.label}</option>
-                        ))}
-                      </select>
-                      <select
-                        aria-label="Payment status"
-                        value={order.payment_status || "pending"}
-                        onChange={(e) => void setOrderState(order.id, { payment_status: e.target.value as PaymentStatusType })}
-                        className="rounded-lg border border-[#E7E2DA] bg-[#FAF8F5] px-2.5 py-1 text-[0.68rem] font-semibold uppercase dark:border-[#2E2723] dark:bg-[#14110F]"
-                      >
-                        <option value="pending">Pay: Pending</option>
-                        <option value="pending_verification">Pay: Verify</option>
-                        <option value="paid">Pay: Paid</option>
-                        <option value="failed">Pay: Failed</option>
-                      </select>
+            {filteredOrders.map((order) => {
+              const refCode = order.order_reference || `#${order.id.slice(0, 8).toUpperCase()}`;
+              const channelLabel =
+                order.order_channel?.toLowerCase().includes("whatsapp")
+                  ? "WhatsApp"
+                  : order.customer_note?.toLowerCase().includes("winnie")
+                    ? "Winnie AI"
+                    : "Web";
+              const statusTone =
+                order.status === "completed" || order.status === "ready_for_pickup"
+                  ? "bg-[#2D6A4F]/15 text-[#2D6A4F]"
+                  : order.status === "processing" || order.status === "out_for_delivery"
+                    ? "bg-[#C68343]/20 text-[#925722] dark:text-[#E6B177]"
+                    : order.status === "cancelled"
+                      ? "bg-red-100 text-red-700"
+                      : "bg-[#5E172E]/12 text-[#5E172E] dark:bg-[#5E172E]/35 dark:text-[#F4C7D4]";
+              const shortStatus =
+                order.status === "processing"
+                  ? "BAKING"
+                  : order.status === "out_for_delivery"
+                    ? "EN ROUTE"
+                    : order.status === "pending"
+                      ? "NEW"
+                      : order.status.replace(/_/g, " ").toUpperCase();
+              return (
+                <button
+                  key={order.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedEnquiry(null);
+                    setSelectedOrder(order);
+                    setReplyDraft(`Hello ${order.customer_name || "valued guest"}, regarding order ${refCode}: `);
+                  }}
+                  className="flex min-h-[68px] w-full items-center justify-between gap-3 rounded-2xl border border-[#E5D9CB] bg-[#FDFBF8] px-4 py-3 text-left shadow-2xs transition hover:border-[#C68343] dark:border-[#33261F] dark:bg-[#1B130F]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-[#1D120C] dark:text-[#F7EFE6]">
+                        {refCode}
+                      </span>
+                      <span className="rounded-full bg-[#F2EAE0] px-2 py-0.5 text-[0.6rem] font-semibold text-[#6E5648] dark:bg-[#2A1C14] dark:text-[#BCA89B]">
+                        {channelLabel}
+                      </span>
                     </div>
+                    <p className="mt-0.5 truncate text-xs text-[#6E5648] dark:text-[#BCA89B]">
+                      {order.customer_name || "Bakery Guest"} · {order.order_items.length} item{order.order_items.length === 1 ? "" : "s"}
+                    </p>
                   </div>
-                </div>
-                <ul className="space-y-1 border-t border-[#E7E2DA] pt-2 text-xs dark:border-[#2E2723]">
-                  {order.order_items.map((item, idx) => (
-                    <li key={idx}>{item.quantity} × {item.product_name} ({formatRwf(item.line_total_rwf)})</li>
-                  ))}
-                </ul>
-                {order.customer_note && <p className="text-xs italic text-[#78716C] dark:text-[#A89F95]">{order.customer_note}</p>}
-              </article>
-            ))}
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="font-sans text-sm font-bold tabular-nums text-[#1D120C] dark:text-[#F7EFE6]">
+                      {formatRwf(order.total_rwf)}
+                    </span>
+                    <span className={cn("rounded-full px-2 py-0.5 font-mono text-[0.58rem] font-bold uppercase", statusTone)}>
+                      {shortStatus}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+            {filteredOrders.length === 0 && (
+              <p className="rounded-2xl border border-[#E5D9CB] bg-[#FDFBF8] p-8 text-center text-sm text-[#6E5648] dark:border-[#33261F] dark:bg-[#1B130F]">
+                No orders match this filter.
+              </p>
+            )}
           </div>
         )}
 
-        {/* Custom Cake Commission & Concierge Inbox */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-display text-xl font-bold text-[#1C1917] dark:text-[#FAF8F5]">
-              <Cake className="size-5 text-[#9A3412]" /> Custom Cake Requests &amp; Enquiries ({filteredEnquiries.length})
-            </h2>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
+        {/* Custom Cake Commission & Concierge Compact Queue */}
+        <div className="space-y-2.5">
+          <h2 className="flex items-center gap-2 font-display text-2xl font-bold text-[#1D120C] dark:text-[#F7EFE6]">
+            <Cake className="size-5 text-[#C68343]" /> Requests &amp; Enquiries ({filteredEnquiries.length})
+          </h2>
+          <div className="space-y-2.5">
             {filteredEnquiries.map((enquiry) => {
+              const isTakeover = enquiry.subject.toLowerCase().includes("takeover") || enquiry.subject.toLowerCase().includes("hmn-");
               const isCake = enquiry.subject.toLowerCase().includes("cake");
+              const ticketCode =
+                enquiry.subject.match(/HMN-\d+|TRP-\d+/i)?.[0]?.toUpperCase() ||
+                `REQ-${enquiry.id.slice(0, 5).toUpperCase()}`;
               return (
-                <article key={enquiry.id} className="rounded-2xl border border-[#E7E2DA] bg-white p-5 space-y-3 shadow-2xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF7ED] px-2.5 py-0.5 text-[0.62rem] font-semibold uppercase text-[#9A3412]">
-                        {isCake && <Clock className="size-3" />} {enquiry.subject}
+                <button
+                  key={enquiry.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedOrder(null);
+                    setSelectedEnquiry(enquiry);
+                    setReplyDraft(`Hello ${enquiry.name}, Chef Eric's team reviewed your request (${enquiry.subject}): `);
+                  }}
+                  className="flex min-h-[68px] w-full items-center justify-between gap-3 rounded-2xl border border-[#E5D9CB] bg-[#FDFBF8] px-4 py-3 text-left shadow-2xs transition hover:border-[#C68343] dark:border-[#33261F] dark:bg-[#1B130F]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-[#1D120C] dark:text-[#F7EFE6]">
+                        {ticketCode}
                       </span>
-                      <h3 className="mt-1.5 font-display text-lg font-bold text-[#1C1917]">{enquiry.name}</h3>
+                      <span className="rounded-full bg-[#F4E6D4] px-2 py-0.5 text-[0.6rem] font-semibold text-[#5E172E] dark:bg-[#2A1C14] dark:text-[#E6B177]">
+                        {isTakeover ? "Human Takeover" : isCake ? "Custom Cake" : "Web"}
+                      </span>
                     </div>
-                    <select
-                      aria-label="Enquiry status"
-                      value={enquiry.status}
-                      onChange={(e) => void setEnquiryStatus(enquiry.id, e.target.value as "new" | "read" | "archived")}
-                      className="rounded-lg border border-[#E7E2DA] bg-[#FAF8F5] px-2.5 py-1 text-xs uppercase"
-                    >
-                      <option value="new">New</option>
-                      <option value="read">Reviewed / Quoted</option>
-                      <option value="archived">Archived</option>
-                    </select>
+                    <p className="mt-0.5 truncate text-xs font-medium text-[#6E5648] dark:text-[#BCA89B]">
+                      {enquiry.name} · {enquiry.subject}
+                    </p>
                   </div>
-                  <p className="whitespace-pre-wrap rounded-xl bg-[#FAF8F5] p-3 text-xs leading-relaxed text-[#1C1917]">
-                    {enquiry.message}
-                  </p>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#78716C]">
-                    <div className="flex flex-wrap gap-3">
-                      <a href={`mailto:${enquiry.email}`} className="font-medium text-[#9A3412] underline">{enquiry.email}</a>
-                      {enquiry.phone && <span className="font-mono">{enquiry.phone}</span>}
-                    </div>
-                    <div className="flex gap-2">
-                      {isCake && (
-                        <button type="button" onClick={() => window.print()} className="rounded-full border border-[#E7E2DA] px-2.5 py-1 text-[0.65rem] font-semibold text-[#1C1917]">
-                          Bake Sheet
-                        </button>
-                      )}
-                      <a
-                        href={buildWhatsAppOrderUrl(`Hello ${enquiry.name}, Chef Eric's team reviewed your request (${enquiry.subject}):`)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full bg-[#9A3412] px-3 py-1 text-[0.65rem] font-semibold text-white"
-                      >
-                        <MessageCircle className="size-3" /> Quote
-                      </a>
-                    </div>
-                  </div>
-                </article>
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[0.58rem] font-bold uppercase",
+                      enquiry.status === "new"
+                        ? "bg-[#5E172E] text-[#FAF6F0]"
+                        : enquiry.status === "read"
+                          ? "bg-[#2D6A4F]/15 text-[#2D6A4F]"
+                          : "bg-[#F2EAE0] text-[#6E5648]",
+                    )}
+                  >
+                    {enquiry.status === "read" ? "QUOTED" : enquiry.status.toUpperCase()}
+                  </span>
+                </button>
               );
             })}
             {filteredEnquiries.length === 0 && (
-              <p className="rounded-2xl border border-[#E7E2DA] bg-white p-8 text-center text-sm text-[#78716C] md:col-span-2">
+              <p className="rounded-2xl border border-[#E5D9CB] bg-[#FDFBF8] p-8 text-center text-sm text-[#6E5648] dark:border-[#33261F] dark:bg-[#1B130F]">
                 No briefs in this channel yet.
               </p>
             )}
           </div>
         </div>
       </div>
+
+      {/* Slide-Over / Bottom-Sheet Detail Drawer for Selected Order or Request */}
+      {(selectedOrder || selectedEnquiry) && (
+        <div
+          className="no-print fixed inset-0 z-[85] flex items-end justify-end bg-[#130D0A]/50 backdrop-blur-[2px] md:items-stretch"
+          onClick={() => {
+            setSelectedOrder(null);
+            setSelectedEnquiry(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedOrder ? "Order Detail Drawer" : "Request Detail Drawer"}
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90dvh] w-full flex-col overflow-y-auto rounded-t-3xl border border-[#E5D9CB] bg-[#FDFBF8] p-5 shadow-2xl md:h-full md:max-h-full md:max-w-[460px] md:rounded-l-3xl md:rounded-tr-none dark:border-[#33261F] dark:bg-[#1B130F]"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[#E5D9CB] pb-4 dark:border-[#33261F]">
+              <div className="min-w-0">
+                <p className="font-mono text-xs font-bold text-[#C68343]">
+                  {selectedOrder
+                    ? selectedOrder.order_reference || `#${selectedOrder.id.slice(0, 8).toUpperCase()}`
+                    : selectedEnquiry?.subject}
+                </p>
+                <h3 className="mt-0.5 font-display text-2xl font-bold text-[#1D120C] dark:text-[#F7EFE6]">
+                  {selectedOrder ? selectedOrder.customer_name || "Bakery Guest" : selectedEnquiry?.name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close detail drawer"
+                onClick={() => {
+                  setSelectedOrder(null);
+                  setSelectedEnquiry(null);
+                }}
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-[#E5D9CB] dark:border-[#33261F]"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            {selectedOrder && (
+              <div className="mt-4 flex-1 space-y-4 text-xs">
+                <div className="flex items-center justify-between rounded-2xl bg-[#FAF6F0] p-3.5 dark:bg-[#130D0A]">
+                  <span className="font-semibold text-[#6E5648]">Order Total</span>
+                  <span className="font-display text-2xl font-bold tabular-nums text-[#1D120C] dark:text-[#F7EFE6]">
+                    {formatRwf(selectedOrder.total_rwf)}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <label className="block">
+                    <span className="text-[0.62rem] font-semibold uppercase tracking-wider text-[#6E5648]">Order Stage</span>
+                    <select
+                      value={selectedOrder.status}
+                      onChange={(e) => {
+                        const nextStatus = e.target.value as ExtendedOrderStatus;
+                        setSelectedOrder({ ...selectedOrder, status: nextStatus });
+                        void setOrderState(selectedOrder.id, { status: nextStatus });
+                      }}
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E5D9CB] bg-[#FAF6F0] px-3 text-xs font-semibold dark:border-[#33261F] dark:bg-[#130D0A]"
+                    >
+                      {ORDER_STATUS_CHOICES.map((st) => (
+                        <option key={st.id} value={st.id}>{st.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="text-[0.62rem] font-semibold uppercase tracking-wider text-[#6E5648]">Payment</span>
+                    <select
+                      value={selectedOrder.payment_status || "pending"}
+                      onChange={(e) => {
+                        const nextPay = e.target.value as PaymentStatusType;
+                        setSelectedOrder({ ...selectedOrder, payment_status: nextPay });
+                        void setOrderState(selectedOrder.id, { payment_status: nextPay });
+                      }}
+                      className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E5D9CB] bg-[#FAF6F0] px-3 text-xs font-semibold dark:border-[#33261F] dark:bg-[#130D0A]"
+                    >
+                      <option value="pending">Pending</option>
+                      <option value="pending_verification">Verify</option>
+                      <option value="paid">Paid</option>
+                      <option value="failed">Failed</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="space-y-1.5 rounded-2xl border border-[#E5D9CB] p-3.5 dark:border-[#33261F]">
+                  <p className="font-semibold text-[#6E5648]">Items Ordered</p>
+                  {selectedOrder.order_items.map((item, idx) => (
+                    <div key={idx} className="flex justify-between gap-2 text-xs">
+                      <span>{item.quantity}× {item.product_name}</span>
+                      <span className="font-mono font-semibold tabular-nums">{formatRwf(item.line_total_rwf)}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {(selectedOrder.customer_phone || selectedOrder.customer_email || selectedOrder.delivery_address) && (
+                  <div className="space-y-1 rounded-2xl bg-[#FAF6F0] p-3.5 dark:bg-[#130D0A]">
+                    {selectedOrder.customer_phone && <p className="font-mono font-semibold">{selectedOrder.customer_phone}</p>}
+                    {selectedOrder.customer_email && (
+                      <a href={`mailto:${selectedOrder.customer_email}`} className="block text-[#C68343] underline">
+                        {selectedOrder.customer_email}
+                      </a>
+                    )}
+                    {selectedOrder.delivery_address && <p className="text-[#6E5648]">{selectedOrder.delivery_address}</p>}
+                    {selectedOrder.gps_lat != null && selectedOrder.gps_lng != null && (
+                      <a
+                        href={`https://www.google.com/maps?q=${selectedOrder.gps_lat},${selectedOrder.gps_lng}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#F4E6D4] px-2.5 py-1 text-[0.68rem] font-semibold text-[#5E172E]"
+                      >
+                        <MapPin className="size-3" /> Open GPS Pin
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                {selectedOrder.customer_note && (
+                  <div className="rounded-2xl bg-[#F4E6D4]/50 p-3.5 italic text-[#1D120C] dark:bg-[#2A1C14] dark:text-[#F7EFE6]">
+                    {selectedOrder.customer_note}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {selectedEnquiry && (
+              <div className="mt-4 flex-1 space-y-4 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <a href={`mailto:${selectedEnquiry.email}`} className="font-semibold text-[#C68343] underline">
+                    {selectedEnquiry.email}
+                  </a>
+                  <select
+                    aria-label="Enquiry status"
+                    value={selectedEnquiry.status}
+                    onChange={(e) => {
+                      const nextSt = e.target.value as "new" | "read" | "archived";
+                      setSelectedEnquiry({ ...selectedEnquiry, status: nextSt });
+                      void setEnquiryStatus(selectedEnquiry.id, nextSt);
+                    }}
+                    className="min-h-[38px] rounded-xl border border-[#E5D9CB] bg-[#FAF6F0] px-3 text-xs font-semibold dark:border-[#33261F] dark:bg-[#130D0A]"
+                  >
+                    <option value="new">New</option>
+                    <option value="read">Reviewed / Quoted</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </div>
+
+                {selectedEnquiry.phone && (
+                  <p className="font-mono text-xs text-[#6E5648]">Phone: {selectedEnquiry.phone}</p>
+                )}
+
+                <div className="rounded-2xl border border-[#E5D9CB] bg-[#FAF6F0] p-4 dark:border-[#33261F] dark:bg-[#130D0A]">
+                  <p className="mb-1.5 text-[0.62rem] font-semibold uppercase tracking-wider text-[#6E5648]">
+                    Full Message / Conversation Log
+                  </p>
+                  <p className="whitespace-pre-wrap leading-relaxed text-[#1D120C] dark:text-[#F7EFE6]">
+                    {selectedEnquiry.message}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Shared Quote / Reply Composer */}
+            <div className="mt-5 space-y-2.5 border-t border-[#E5D9CB] pt-4 dark:border-[#33261F]">
+              <label className="block">
+                <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-[#6E5648]">
+                  Quote / Reply Composer
+                </span>
+                <textarea
+                  rows={3}
+                  value={replyDraft}
+                  onChange={(e) => setReplyDraft(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#E5D9CB] bg-[#FAF6F0] p-3 text-xs outline-none focus:border-[#C68343] dark:border-[#33261F] dark:bg-[#130D0A]"
+                />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={buildWhatsAppOrderUrl(
+                    replyDraft,
+                    (selectedOrder?.customer_phone || selectedEnquiry?.phone || "").replace(/\D/g, "").length >= 8
+                      ? (selectedOrder?.customer_phone || selectedEnquiry?.phone || undefined)
+                      : undefined,
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[#2D6A4F] px-4 text-xs font-semibold text-white transition hover:opacity-95"
+                >
+                  <MessageCircle className="size-4" /> Send Quote via WhatsApp
+                </a>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[#E5D9CB] bg-white px-4 text-xs font-semibold text-[#1D120C] dark:border-[#33261F] dark:bg-[#130D0A] dark:text-[#F7EFE6]"
+                >
+                  <Printer className="size-4" /> Bake Sheet
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -965,6 +1180,7 @@ export function AdminInventoryPanel({
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
   const [selectedFilterCategory, setSelectedFilterCategory] = useState<string>("all");
   const [showArchived, setShowArchived] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [addingCategoryOpen, setAddingCategoryOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategorySubcategories, setNewCategorySubcategories] = useState("");
@@ -1401,7 +1617,7 @@ export function AdminInventoryPanel({
           </Button>
         </form>
 
-        <div className="space-y-2.5">
+        <div className="min-w-0 space-y-3">
           {listItems.map((item) => {
             const prod = mode === "shop" ? (item as AdminProductRow) : null;
             const qty = stockCounts[item.id] ?? prod?.stock_quantity ?? 14;
@@ -1409,17 +1625,49 @@ export function AdminInventoryPanel({
               batchStatuses[item.id] ??
               (item.category.toLowerCase().includes("cake") ? "Made to Order" : "Baked Today");
             const thumb = prod ? resolveSiteImage(prod.image_key || undefined, prod.image_url || undefined) : null;
+            const menuOpen = openMenuId === item.id;
+
             return (
-              <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E2DA] bg-white p-4 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">
-                {thumb && (
-                  <img src={thumb.src} alt={item.name} className="size-12 shrink-0 rounded-xl object-cover" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-[#FFF7ED] px-2.5 py-0.5 text-[0.62rem] font-semibold text-[#9A3412]">
-                      {item.category}
-                    </span>
+              <article
+                key={item.id}
+                className="admin-product-card relative rounded-2xl border border-[#E5D9CB] bg-[#FDFBF8] p-3.5 shadow-2xs transition hover:border-[#C68343]/60 dark:border-[#33261F] dark:bg-[#1B130F] sm:p-4"
+              >
+                <div className="admin-product-layout space-y-3">
+                  {/* Top Row / Zone 1: 56x56 Thumbnail + Full Untruncated Title + Category Pill + Inline Price */}
+                  <div className="flex min-w-0 items-start gap-3">
+                    {thumb ? (
+                      <img
+                        src={thumb.src}
+                        alt={item.name}
+                        className="size-14 shrink-0 rounded-xl border border-[#E5D9CB] object-cover dark:border-[#33261F]"
+                      />
+                    ) : (
+                      <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-[#F2EAE0] text-[#6E5648] dark:bg-[#2A1C14]">
+                        <Package className="size-5" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words font-display text-lg font-bold leading-snug text-[#1D120C] dark:text-[#F7EFE6]">
+                        {item.name}
+                      </h3>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="inline-flex rounded-full bg-[#F4E6D4] px-2.5 py-0.5 text-[0.65rem] font-semibold text-[#5E172E] dark:bg-[#2A1C14] dark:text-[#E6B177]">
+                          {item.category}
+                        </span>
+                        <span className="whitespace-nowrap font-sans text-xs font-bold tabular-nums text-[#C68343]">
+                          {formatRwf(item.price_rwf)}{" "}
+                          <span className="font-normal text-[#6E5648] dark:text-[#BCA89B]">
+                            ({formatUsdAmount(item.price_rwf)})
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bottom Action Bar / Zone 2: Status Dropdown left; Compact Stock Stepper + Overflow Menu right */}
+                  <div className="admin-product-actions border-t border-[#E5D9CB]/80 pt-3 dark:border-[#33261F]">
                     <select
+                      aria-label={`Batch status for ${item.name}`}
                       value={batch}
                       onChange={(e) =>
                         setBatchStatuses((prev) => ({
@@ -1427,94 +1675,130 @@ export function AdminInventoryPanel({
                           [item.id]: e.target.value as "Baked Today" | "Made to Order" | "Fresh Daily",
                         }))
                       }
-                      className="rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-2 py-0.5 text-[0.62rem] font-medium dark:border-[#2E2723] dark:bg-[#14110F]"
+                      className="min-h-[40px] rounded-full border border-[#E5D9CB] bg-[#FAF6F0] px-3 text-xs font-semibold text-[#2D6A4F] outline-none focus:border-[#C68343] dark:border-[#33261F] dark:bg-[#130D0A] dark:text-[#52B788]"
                     >
                       <option value="Baked Today">Baked Today</option>
                       <option value="Made to Order">Made to Order</option>
                       <option value="Fresh Daily">Fresh Daily</option>
                     </select>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      <div className="inline-flex min-h-[40px] items-center rounded-full border border-[#E5D9CB] bg-[#FAF6F0] px-1 dark:border-[#33261F] dark:bg-[#130D0A]">
+                        <button
+                          type="button"
+                          aria-label={`Decrease stock for ${item.name}`}
+                          onClick={() => {
+                            const nextQty = Math.max(0, qty - 1);
+                            if (prod) void persistInlineStock(prod, nextQty);
+                            else setStockCounts((p) => ({ ...p, [item.id]: nextQty }));
+                          }}
+                          className="inline-flex size-9 items-center justify-center rounded-full text-[#6E5648] hover:text-[#1D120C] dark:hover:text-white"
+                        >
+                          <Minus className="size-3.5" />
+                        </button>
+                        <span className="min-w-[2.25rem] text-center font-mono text-xs font-bold tabular-nums text-[#1D120C] dark:text-[#F7EFE6]">
+                          {qty}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Increase stock for ${item.name}`}
+                          onClick={() => {
+                            const nextQty = qty + 1;
+                            if (prod) void persistInlineStock(prod, nextQty);
+                            else setStockCounts((p) => ({ ...p, [item.id]: nextQty }));
+                          }}
+                          className="inline-flex size-9 items-center justify-center rounded-full text-[#6E5648] hover:text-[#1D120C] dark:hover:text-white"
+                        >
+                          <Plus className="size-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="relative">
+                        <button
+                          type="button"
+                          aria-label={`More actions for ${item.name}`}
+                          onClick={() => setOpenMenuId(menuOpen ? null : item.id)}
+                          className="inline-flex size-10 items-center justify-center rounded-full border border-[#E5D9CB] bg-white text-[#1D120C] hover:border-[#C68343] dark:border-[#33261F] dark:bg-[#130D0A] dark:text-[#F7EFE6]"
+                        >
+                          <MoreHorizontal className="size-4" />
+                        </button>
+
+                        {menuOpen && (
+                          <div className="absolute right-0 top-full z-30 mt-1.5 w-40 overflow-hidden rounded-2xl border border-[#E5D9CB] bg-white p-1.5 shadow-xl dark:border-[#33261F] dark:bg-[#1B130F]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                setEditingId(item.id);
+                                setName(item.name);
+                                setSlug(item.slug);
+                                setDescription(item.description);
+                                setCategory(item.category);
+                                setPriceRwf(String(item.price_rwf));
+                                setAvailable(item.available);
+                                if (prod) {
+                                  setStockQuantity(String(prod.stock_quantity ?? 14));
+                                  setImageKey(prod.image_key ?? "");
+                                  setImageUrl(prod.image_url ?? "");
+                                  setFeatured(prod.featured);
+                                }
+                                window.scrollTo({ top: 0, behavior: "smooth" });
+                              }}
+                              className="flex min-h-[38px] w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold hover:bg-[#F4E6D4]/70 dark:hover:bg-[#2A1C14]"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                setEditingId(undefined);
+                                setName(`${item.name} Copy`);
+                                setSlug(`${item.slug}-copy-${Date.now().toString().slice(-3)}`);
+                                setDescription(item.description);
+                                setCategory(item.category);
+                                setPriceRwf(String(item.price_rwf));
+                                if (prod) {
+                                  setStockQuantity(String(prod.stock_quantity ?? 14));
+                                  setImageKey(prod.image_key ?? "");
+                                  setImageUrl(prod.image_url ?? "");
+                                }
+                                toast.info(`Duplicated "${item.name}" into editor — click Save Live Product.`);
+                              }}
+                              className="flex min-h-[38px] w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold hover:bg-[#F4E6D4]/70 dark:hover:bg-[#2A1C14]"
+                            >
+                              <Copy className="size-3.5" /> Duplicate
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                setOpenMenuId(null);
+                                try {
+                                  if (mode === "shop") {
+                                    await deleteProdFn({ data: { id: item.id } });
+                                    await queryClient.invalidateQueries({ queryKey: ["shop-products"] });
+                                  } else {
+                                    await deleteMenuFn({ data: { id: item.id } });
+                                    await queryClient.invalidateQueries({ queryKey: ["restaurant-menu"] });
+                                  }
+                                  if (onReload) await onReload();
+                                  else await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+                                  toast.success("Deleted from Supabase.");
+                                } catch {
+                                  toast.error("Cannot delete item referenced by an order; mark unavailable instead.");
+                                }
+                              }}
+                              className="flex min-h-[38px] w-full items-center gap-2 rounded-xl px-3 text-left text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
+                            >
+                              <Trash2 className="size-3.5" /> Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <h3 className="mt-1 font-display text-base font-bold text-[#1C1917] dark:text-[#FAF8F5]">{item.name}</h3>
-                  <p className="font-mono text-xs font-semibold tabular-nums text-[#9A3412]">
-                    {formatRwf(item.price_rwf)} · {formatUsdAmount(item.price_rwf)}
-                  </p>
                 </div>
-
-                <div className="flex items-center gap-1 rounded-full border border-[#E7E2DA] bg-[#FAF8F5] px-2 py-1 dark:border-[#2E2723] dark:bg-[#14110F]">
-                  <button
-                    type="button"
-                    aria-label="Decrease stock"
-                    onClick={() => {
-                      const nextQty = Math.max(0, qty - 1);
-                      if (prod) void persistInlineStock(prod, nextQty);
-                      else setStockCounts((p) => ({ ...p, [item.id]: nextQty }));
-                    }}
-                    className="rounded-full p-1 text-[#78716C] hover:text-[#1C1917] dark:hover:text-white"
-                  >
-                    <Minus className="size-3" />
-                  </button>
-                  <span className="min-w-[2.2rem] text-center font-mono text-xs font-bold tabular-nums">{qty}</span>
-                  <button
-                    type="button"
-                    aria-label="Increase stock"
-                    onClick={() => {
-                      const nextQty = qty + 1;
-                      if (prod) void persistInlineStock(prod, nextQty);
-                      else setStockCounts((p) => ({ ...p, [item.id]: nextQty }));
-                    }}
-                    className="rounded-full p-1 text-[#78716C] hover:text-[#1C1917] dark:hover:text-white"
-                  >
-                    <Plus className="size-3" />
-                  </button>
-                </div>
-
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingId(item.id);
-                      setName(item.name);
-                      setSlug(item.slug);
-                      setDescription(item.description);
-                      setCategory(item.category);
-                      setPriceRwf(String(item.price_rwf));
-                      setAvailable(item.available);
-                      if (prod) {
-                        setStockQuantity(String(prod.stock_quantity ?? 14));
-                        setImageKey(prod.image_key ?? "");
-                        setImageUrl(prod.image_url ?? "");
-                        setFeatured(prod.featured);
-                      }
-                    }}
-                    className="rounded-full border border-[#E7E2DA] px-3 py-1.5 text-xs font-semibold hover:border-[#9A3412] dark:border-[#2E2723]"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${item.name}`}
-                    onClick={async () => {
-                      try {
-                        if (mode === "shop") {
-                          await deleteProdFn({ data: { id: item.id } });
-                          await queryClient.invalidateQueries({ queryKey: ["shop-products"] });
-                        } else {
-                          await deleteMenuFn({ data: { id: item.id } });
-                          await queryClient.invalidateQueries({ queryKey: ["restaurant-menu"] });
-                        }
-                        if (onReload) await onReload();
-                        else await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
-                        toast.success("Deleted from Supabase.");
-                      } catch {
-                        toast.error("Cannot delete item referenced by an order; mark unavailable instead.");
-                      }
-                    }}
-                    className="rounded-full border border-destructive/30 p-2 text-destructive hover:bg-destructive hover:text-white"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                </div>
-              </div>
+              </article>
             );
           })}
         </div>

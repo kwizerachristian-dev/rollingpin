@@ -22,6 +22,7 @@ import {
   PRODUCT_META_BY_SLUG,
   enrichProducts,
   resolveProductTaxonomy,
+  resolveShopCounter,
 } from "@/lib/catalog";
 import { extractBakeryStoragePath } from "@/lib/commerce.functions";
 import { PICKUP_ADDRESS, PICKUP_LANDMARK, WHATSAPP_PHONE } from "@/lib/contact";
@@ -101,6 +102,8 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
       "/menu",
       "/shop",
       "/shop/blackberry-opera-cake",
+      "/bespoke",
+      "/atelier",
       "/custom-cake",
       "/blog",
       "/blog/inside-the-blackberry-opera-cake",
@@ -212,6 +215,16 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     expect(resolveProductTaxonomy("Samosas").collectionSlug).toBe("snacks-savouries");
     expect(resolveProductTaxonomy("Whole Wheat Bread").collectionSlug).toBe("breads");
     expect(resolveProductTaxonomy("Croissants").collectionSlug).toBe("pastries-treats");
+
+    // Verify coffee, water, apple pie, and strawberry tart never fall back to "Cupcakes"
+    expect(resolveShopCounter("Coffee & Drinks", "espresso", "Espresso")).toBe("cafe");
+    expect(resolveShopCounter("Coffee & Drinks", "water", "Mineral Water")).toBe("cafe");
+    expect(resolveShopCounter("Pastries & Treats", "apple-pie", "Apple Pie")).toBe("tarts-pies");
+    expect(resolveShopCounter("Pastries & Treats", "strawberry-tart", "Strawberry Tart")).toBe("tarts-pies");
+    expect(resolveProductTaxonomy("Coffee & Drinks", "espresso").subcategoryName).not.toBe("Cupcakes");
+    expect(resolveProductTaxonomy("Coffee & Drinks", "water").subcategoryName).not.toBe("Cupcakes");
+    expect(resolveProductTaxonomy("Pastries & Treats", "apple-pie").subcategoryName).not.toBe("Cupcakes");
+    expect(resolveProductTaxonomy("Pastries & Treats", "strawberry-tart").subcategoryName).not.toBe("Cupcakes");
   });
 
   it("enforces AI admin vs public separation and supports checkpoint rollback", () => {

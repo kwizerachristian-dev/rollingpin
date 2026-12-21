@@ -50,6 +50,8 @@ const RAW_BAKERY_HUB_ITEMS = [
   { label: "Viennoiserie", sub: "Croissants, Muffins, Cookies & Donuts", to: "/collections/$slug" as const, slug: "pastries-treats", pageKey: "collections" },
   { label: "Patisserie & Cakes", sub: "Wedding, Birthday & Celebration cakes", to: "/collections/$slug" as const, slug: "cakes", pageKey: "collections" },
   { label: "Savouries & Snacks", sub: "Samosas, Sausage Rolls & Pies", to: "/collections/$slug" as const, slug: "snacks-savouries", pageKey: "collections" },
+  { label: "Unified Boutique", sub: "Bakery & café counter in one view", to: "/shop" as const, slug: undefined, pageKey: "shop" },
+  { label: "Bespoke Cake Studio", sub: "5-step custom cake configurator", to: "/bespoke" as const, slug: undefined, pageKey: "custom-cake" },
   { label: "Custom Cakes", sub: "Order your favourite cakes with ease", to: "/custom-cake" as const, slug: undefined, pageKey: "custom-cake" },
   { label: "Recipe Book", sub: "Chef Eric's culinary collection", to: "/recipes" as const, slug: undefined, pageKey: "recipes" },
 ];
@@ -169,6 +171,7 @@ export function SiteHeader() {
 
   const DISCOVER_ITEMS = [
     { label: t("nav.ourStory"), sub: "Heritage & baking craft", to: "/about" as const },
+    { label: "The Atelier", sub: "Chef Eric's craft, journal & book", to: "/atelier" as const },
     { label: t("nav.menu"), sub: "Complete bakery catalogue", to: "/menu" as const },
     { label: t("nav.blog"), sub: "Stories & tips from our kitchen", to: "/blog" as const },
     { label: t("nav.contact"), sub: "785 KK 785 St, Gikondo & WhatsApp", to: "/contact" as const },
@@ -476,7 +479,7 @@ export function SiteHeader() {
 
             {/* 2. Custom Cake pill */}
             <Link
-              to="/custom-cake"
+              to="/bespoke"
               className="hidden items-center gap-1 rounded-full border border-[#E7E2DA] bg-white px-3 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#9A3412] hover:text-[#9A3412] active:scale-[0.98] dark:border-[#332C27] dark:bg-[#1E1A17] dark:text-[#FAF8F5] xl:inline-flex"
             >
               <Sparkles className="size-3.5 text-[#B45309]" />
@@ -619,7 +622,7 @@ export function SiteHeader() {
 
               <div className="grid grid-cols-2 gap-2.5">
                 <Link
-                  to="/custom-cake"
+                  to="/bespoke"
                   onClick={() => setMobileOpen(false)}
                   className="rounded-2xl border border-[#E7E2DA] bg-white p-3.5 text-center text-xs font-semibold dark:border-[#332C27] dark:bg-[#1E1A17]"
                 >

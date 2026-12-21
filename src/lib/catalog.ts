@@ -26,6 +26,62 @@ export type CollectionSlug =
   | "pastries-treats"
   | "snacks-savouries";
 
+export type ShopCounterSlug =
+  | "all"
+  | "viennoiserie"
+  | "breads"
+  | "cakes"
+  | "tarts-pies"
+  | "cupcakes-cookies"
+  | "savouries"
+  | "cafe";
+
+export const SHOP_COUNTERS: Array<{
+  slug: ShopCounterSlug;
+  label: string;
+  shortLabel: string;
+  description: string;
+}> = [
+  { slug: "all", label: "All Fresh Bakes", shortLabel: "All", description: "Everything from our 4:30 AM Gikondo hearth" },
+  { slug: "viennoiserie", label: "Viennoiserie", shortLabel: "Viennoiserie", description: "Cultured-butter croissants, pain chocolat, muffins & donuts" },
+  { slug: "breads", label: "Artisan Breads", shortLabel: "Breads", description: "White, brown, salt & whole-wheat loaves baked daily" },
+  { slug: "cakes", label: "Cakes", shortLabel: "Cakes", description: "Birthday, chocolate, marble, banana loaf & bespoke tiers" },
+  { slug: "tarts-pies", label: "Tarts & Pies", shortLabel: "Tarts & Pies", description: "Glazed strawberry, dark ganache, mixed fruit & apple pie" },
+  { slug: "cupcakes-cookies", label: "Cupcakes & Cookies", shortLabel: "Cupcakes & Cookies", description: "Hand-piped cupcake boxes & crisp butter cookies" },
+  { slug: "savouries", label: "Savouries", shortLabel: "Savouries", description: "Samosas, flaky sausage rolls & warm meat pies" },
+  { slug: "cafe", label: "Café & Beverages", shortLabel: "Café", description: "Breakfast plates, espresso, cappuccino, hot cocoa & juice" },
+];
+
+export function resolveShopCounter(rawCategory: string, slug = "", name = ""): ShopCounterSlug {
+  const txt = `${rawCategory} ${slug} ${name}`.toLowerCase();
+  if (/coffee|espresso|cappuccino|hot-chocolate|hot chocolate|juice|water|beverage|drink|breakfast|brioche-and-preserves/.test(txt)) {
+    return "cafe";
+  }
+  if (/samosa|sausage|meat pie|savouri|snack/.test(txt)) {
+    return "savouries";
+  }
+  if (/tart|pie|apple-pie/.test(txt)) {
+    return "tarts-pies";
+  }
+  if (/cupcake|cookie|biscuit|sable/.test(txt)) {
+    return "cupcakes-cookies";
+  }
+  if (/croissant|pain chocolat|pain-chocolat|muffin|donut|viennoiserie|pastry/.test(txt)) {
+    return "viennoiserie";
+  }
+  if (/cake|banana loaf|banana-loaf|opera|mousse|pavlova/.test(txt)) {
+    return "cakes";
+  }
+  if (/bread|loaf|baguette|roll|wheat|brown|salt-bread/.test(txt)) {
+    return "breads";
+  }
+  return "cakes";
+}
+
+export function resolveCounterLabel(counter: ShopCounterSlug): string {
+  return SHOP_COUNTERS.find((c) => c.slug === counter)?.label ?? "Fresh Bakes";
+}
+
 export type SubcategoryName =
   | "Wedding Cakes"
   | "Birthday & Celebration Cakes"
@@ -38,6 +94,10 @@ export type SubcategoryName =
   | "Croissants"
   | "Cookies"
   | "Donuts"
+  | "Tarts & Pies"
+  | "Café & Beverages"
+  | "Desserts & Entremets"
+  | "Breakfast & Bakery"
   | "Samosas"
   | "Sausage Rolls"
   | "Meat Pies";
@@ -327,6 +387,19 @@ export function resolveProductTaxonomy(
     return { collectionSlug: "breads", collectionTitle: "Breads", subcategoryName: "White Bread" };
   }
 
+  // Café, Beverages & Breakfast (NEVER map drinks/coffee/water to Cupcakes)
+  if (cat.includes("coffee") || cat.includes("drink") || cat.includes("beverage") || /espresso|cappuccino|hot-chocolate|juice|water/.test(s)) {
+    return { collectionSlug: "pastries-treats", collectionTitle: "Café & Beverages", subcategoryName: "Café & Beverages" };
+  }
+  if (cat.includes("breakfast") || s.includes("breakfast") || s.includes("brioche")) {
+    return { collectionSlug: "pastries-treats", collectionTitle: "Café & Beverages", subcategoryName: "Breakfast & Bakery" };
+  }
+
+  // Tarts & Pies (NEVER map tarts/apple pie to Cupcakes or Meat Pies)
+  if (cat.includes("tart") || s.includes("tart") || s.includes("apple-pie")) {
+    return { collectionSlug: "pastries-treats", collectionTitle: "Pastries & Treats", subcategoryName: "Tarts & Pies" };
+  }
+
   // Pastries & Treats
   if (cat.includes("cupcake") || s.includes("cupcake")) {
     return { collectionSlug: "pastries-treats", collectionTitle: "Pastries & Treats", subcategoryName: "Cupcakes" };
@@ -340,12 +413,14 @@ export function resolveProductTaxonomy(
   if (cat.includes("donut") || s.includes("donut")) {
     return { collectionSlug: "pastries-treats", collectionTitle: "Pastries & Treats", subcategoryName: "Donuts" };
   }
-  if (cat.includes("croissant") || cat.includes("pastry") || cat.includes("viennoiserie") || s.includes("croissant")) {
+  if (cat.includes("croissant") || cat.includes("pastry") || cat.includes("viennoiserie") || s.includes("croissant") || s.includes("pain-chocolat")) {
     return { collectionSlug: "pastries-treats", collectionTitle: "Pastries & Treats", subcategoryName: "Croissants" };
   }
+  if (cat.includes("dessert") || s.includes("opera") || s.includes("mousse") || s.includes("pavlova")) {
+    return { collectionSlug: "cakes", collectionTitle: "Cakes", subcategoryName: "Desserts & Entremets" };
+  }
 
-  // Remaining dessert entremets/tarts map cleanly into Pastries & Treats
-  return { collectionSlug: "pastries-treats", collectionTitle: "Pastries & Treats", subcategoryName: "Cupcakes" };
+  return { collectionSlug: "pastries-treats", collectionTitle: "Pastries & Treats", subcategoryName: "Croissants" };
 }
 
 export function mapShopCategory(raw: string, slug = ""): SubcategoryName {
