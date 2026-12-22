@@ -1,10 +1,10 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 /* ================================================================== */
 /*  Winnie Super AI Copilot — Redesigned UI/UX                        */
-/*  • Warm bakery-gradient header with frosted glass panel           */
-/*  • NEW: Fullscreen toggle (header button, Esc to exit)             */
-/*  • Animated typing indicator, quick-action chips, auto-scroll     */
+/*  • Warm bakery-gradient header with frosted glass panel            */
+/*  • NEW: Fullscreen toggle (header button, Esc to exit)            */
+/*  • Animated typing indicator, quick-action chips, auto-scroll      */
 /* ================================================================== */
 
 export interface WinnieMessage {
@@ -22,32 +22,33 @@ const QUICK_ACTIONS = [
   'Sales analytics',
   'Low stock report',
   'Recent orders',
-  'Manage pages',
+  'Manage website pages',
 ];
 
-const WELCOME: WinnieMessage = {
-  id: 'winnie-welcome',
-  role: 'assistant',
-  content:
-    "Hello! I'm Winnie, your Super AI Copilot. Ask me for live order and inventory analytics, or instruct me to create, edit, or delete products, adjust stock and prices, update orders, launch promotions, or edit and publish website pages.",
-};
-
-export default function WinnieCopilot({
+const WinnieCopilot: React.FC<WinnieCopilotProps> = ({
   onSendMessage,
-  initialMessages,
-}: WinnieCopilotProps) {
+  initialMessages = [],
+}) => {
   const [open, setOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [messages, setMessages] = useState<WinnieMessage[]>(
-    initialMessages && initialMessages.length > 0 ? initialMessages : [WELCOME]
+    initialMessages.length > 0
+      ? initialMessages
+      : [
+          {
+            id: 'welcome',
+            role: 'assistant',
+            content:
+              "Hello! I'm Winnie, your Super AI Copilot. Ask me for live analytics or tell me to manage products, orders, pages, and more.",
+          },
+        ]
   );
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
-  /* Auto-scroll to newest message */
+  /* Auto-scroll to latest message */
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -70,216 +71,298 @@ export default function WinnieCopilot({
     };
   }, [fullscreen]);
 
-  const send = useCallback(
-    async (text: string) => {
-      const trimmed = text.trim();
-      if (!trimmed || isTyping) return;
-      const userMsg: WinnieMessage = {
-        id: `u-${Date.now()}`,
-        role: 'user',
-        content: trimmed,
-      };
-      setMessages((prev) => [...prev, userMsg]);
-      setInput('');
-      setIsTyping(true);
-      try {
-        if (onSendMessage) {
-          await onSendMessage(trimmed);
-        } else {
-          await new Promise((r) => setTimeout(r, 700));
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: `a-${Date.now()}`,
-              role: 'assistant',
-              content:
-                "Got it! I've noted your request. Connect me to the admin API to execute live actions.",
-            },
-          ]);
+  const send = (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const userMsg: WinnieMessage = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      content: trimmed,
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setInput('');
+    setIsTyping(true);
+
+    Promise.resolve(onSendMessage ? onSendMessage(trimmed) : undefined)
+      .catch(() => undefined)
+      .finally(() => setIsTyping(false));
+  };
+
+  const appendAssistantMessage = (content: string) => {
+    setMessages((prev) => [
+      ...prev,
+      { id: `a-${Date.now()}`, role: 'assistant', content },
+    ]);
+  };
+
+  /* ---------------- styles ---------------- */
+  const headerStyle: React.CSSProperties = {
+    background: 'linear-gradient(135deg, #f59e0b 0%, #ea580c 100%)',
+    color: '#fff',
+    padding: '14px 18px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopLeftRadius: fullscreen ? 0 : 18,
+    borderTopRightRadius: fullscreen ? 0 : 18,
+  };
+
+  const panelStyle: React.CSSProperties = {
+    position: fullscreen ? 'fixed' : 'absolute',
+    top: fullscreen ? 0 : undefined,
+    left: fullscreen ? 0 : undefined,
+    right: fullscreen ? 0 : undefined,
+    bottom: fullscreen ? 0 : undefined,
+    width: fullscreen ? '100vw' : 380,
+    height: fullscreen ? '100vh' : 560,
+    maxHeight: fullscreen ? '100vh' : '75vh',
+    background: 'rgba(15, 15, 20, 0.92)',
+    backdropFilter: 'blur(14px)',
+    border: '1px solid rgba(255,255,255,0.12)',
+    borderRadius: fullscreen ? 0 : 20,
+    boxShadow: '0 24px 64px rgba(0,0,0,0.45)',
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
+    zIndex: 9999,
+  };
+
+  const bubbleStyle = (role: 'user' | 'assistant'): React.CSSProperties =>
+    role === 'user'
+      ? {
+          alignSelf: 'flex-end',
+          background: 'linear-gradient(135deg, #f59e0b, #ea580c)',
+          color: '#fff',
+          borderRadius: '16px 16px 4px 16px',
         }
-      } finally {
-        setIsTyping(false);
-      }
-    },
-    [isTyping, onSendMessage]
-  );
+      : {
+          alignSelf: 'flex-start',
+          background: 'rgba(255,255,255,0.08)',
+          color: '#f3f4f6',
+          border: '1px solid rgba(255,255,255,0.08)',
+          borderRadius: '16px 16px 16px 4px',
+        };
 
-  /* ---------------- Launcher bubble ---------------- */
-  if (!open) {
-    return (
-      <button
-        onClick={() => setOpen(true)}
-        aria-label="Open Winnie Super AI Copilot"
-        className="fixed bottom-6 right-6 z-[9999] flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 text-white shadow-[0_10px_30px_rgba(249,115,22,0.45)] transition-transform duration-300 hover:scale-110 active:scale-95"
-      >
-        <span className="absolute inset-0 rounded-full bg-orange-400/40 animate-ping opacity-30" />
-        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 8V4H8" />
-          <rect x="4" y="8" width="16" height="12" rx="3" />
-          <path d="M2 14h2" />
-          <path d="M20 14h2" />
-          <path d="M15 13v.01" />
-          <path d="M9 13v.01" />
-        </svg>
-      </button>
-    );
-  }
-
-  /* ---------------- Panel ---------------- */
+  /* ---------------- render ---------------- */
   return (
     <div
-      className={
-        fullscreen
-          ? 'fixed inset-0 z-[9999] flex items-stretch justify-center bg-black/40 backdrop-blur-sm'
-          : 'fixed bottom-6 right-6 z-[9999]'
-      }
+      style={{
+        position: 'fixed',
+        bottom: 24,
+        right: 24,
+        zIndex: 9998,
+        fontFamily: "'Inter', system-ui, sans-serif",
+      }}
     >
-      <div
-        role="dialog"
-        aria-label="Winnie Super AI Copilot"
-        className={
-          (fullscreen
-            ? 'w-full max-w-4xl mx-auto my-auto rounded-none sm:rounded-3xl'
-            : 'w-[380px] max-w-[calc(100vw-3rem)] rounded-3xl') +
-          ' flex flex-col overflow-hidden border border-white/10 bg-slate-900/90 text-slate-100 shadow-2xl backdrop-blur-xl transition-all duration-300'
-        }
-        style={fullscreen ? { height: '100%' } : { height: 'min(620px, calc(100vh - 3rem))' }}
-      >
-        {/* ---------- Header ---------- */}
-        <div className="relative flex items-center gap-3 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-4 py-3 text-white">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 backdrop-blur">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 8V4H8" />
-              <rect x="4" y="8" width="16" height="12" rx="3" />
-              <path d="M15 13v.01" />
-              <path d="M9 13v.01" />
-            </svg>
+      {/* Launcher */}
+      {!open && (
+        <button
+          onClick={() => setOpen(true)}
+          aria-label="Open Winnie AI Copilot"
+          style={{
+            width: 64,
+            height: 64,
+            borderRadius: '50%',
+            border: 'none',
+            cursor: 'pointer',
+            background: 'linear-gradient(135deg, #f59e0b, #ea580c)',
+            color: '#fff',
+            fontSize: 28,
+            boxShadow: '0 12px 32px rgba(234,88,12,0.45)',
+          }}
+        >
+          🧁
+        </button>
+      )}
+
+      {/* Panel */}
+      {open && (
+        <div style={panelStyle}>
+          {/* Header */}
+          <div style={headerStyle}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 15 }}>
+                Winnie Super AI Copilot
+              </div>
+              <div style={{ fontSize: 11, opacity: 0.9 }}>
+                Rolling Pin Bakery &amp; Atelier
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                onClick={() => setFullscreen((f) => !f)}
+                aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                title={fullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen'}
+                style={{
+                  background: 'rgba(255,255,255,0.2)',
+                  border: 'none',
+                  color: '#fff',
+                  borderRadius: 8,
+                  width: 32,
+                  height: 32,
+                  cursor: 'pointer',
+                  fontSize: 14,
+                }}
+              >
+                {fullscreen ? '⤡' : '⤢'}
+              </button>
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  setFullscreen(false);
+                }}
+                aria-label="Close copilot"
+                style={{
+                  background: 'rgba(255,255,255,0.2)',
+                  border: 'none',
+                  color: '#fff',
+                  borderRadius: 8,
+                  width: 32,
+                  height: 32,
+                  cursor: 'pointer',
+                  fontSize: 14,
+                }}
+              >
+                ✕
+              </button>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold tracking-wide">Winnie Super AI Copilot</p>
-            <p className="flex items-center gap-1.5 text-[11px] text-white/85">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
-              Online — Admin Workspace
-            </p>
-          </div>
 
-          {/* Fullscreen toggle */}
-          <button
-            onClick={() => setFullscreen((f) => !f)}
-            aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-            title={fullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen'}
-            className="rounded-lg p-1.5 text-white/90 transition hover:bg-white/20 hover:text-white"
+          {/* Messages */}
+          <div
+            ref={scrollRef}
+            style={{
+              flex: 1,
+              overflowY: 'auto',
+              padding: '16px 14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
           >
-            {fullscreen ? (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M8 3v3a2 2 0 0 1-2 2H3" />
-                <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
-                <path d="M3 16h3a2 2 0 0 1 2 2v3" />
-                <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
-              </svg>
-            ) : (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M8 3H5a2 2 0 0 0-2 2v3" />
-                <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
-                <path d="M3 16v3a2 2 0 0 0 2 2h3" />
-                <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
-              </svg>
-            )}
-          </button>
-
-          {/* Close */}
-          <button
-            onClick={() => { setOpen(false); setFullscreen(false); }}
-            aria-label="Close copilot"
-            className="rounded-lg p-1.5 text-white/90 transition hover:bg-white/20 hover:text-white"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 6 6 18" />
-              <path d="M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        {/* ---------- Messages ---------- */
-        <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-          {messages.map((m) => (
-            <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+            {messages.map((m) => (
               <div
-                className={
-                  (m.role === 'user'
-                    ? 'bg-gradient-to-br from-amber-500 to-orange-600 text-white rounded-2xl rounded-br-md'
-                    : 'bg-white/10 text-slate-100 rounded-2xl rounded-bl-md') +
-                  ' max-w-[85%] px-3.5 py-2.5 text-sm leading-relaxed shadow-sm'
-                }
+                key={m.id}
+                style={{
+                  ...bubbleStyle(m.role),
+                  maxWidth: '82%',
+                  padding: '10px 14px',
+                  fontSize: 13.5,
+                  lineHeight: 1.5,
+                  whiteSpace: 'pre-wrap',
+                }}
               >
                 {m.content}
               </div>
-            </div>
-          ))}
+            ))}
 
-          {isTyping && (
-            <div className="flex justify-start">
-              <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-md bg-white/10 px-4 py-3">
-                {[0, 1, 2].map((i) => (
-                  <span
-                    key={i}
-                    className="inline-block h-2 w-2 rounded-full bg-amber-300"
-                    style={{
-                      animation: 'winnieBounce 1.2s infinite',
-                      animationDelay: `${i * 0.18}s`,
-                    }}
-                  />
-                ))}
+            {isTyping && (
+              <div
+                style={{
+                  ...bubbleStyle('assistant'),
+                  padding: '12px 16px',
+                  display: 'flex',
+                  gap: 5,
+                }}
+              >
+                <Dot delay="0s" />
+                <Dot delay="0.15s" />
+                <Dot delay="0.3s" />
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
 
-        {/* ---------- Quick actions ---------- */
-        <div className="flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
-          {QUICK_ACTIONS.map((qa) => (
-            <button
-              key={qa}
-              onClick={() => send(qa)}
-              className="whitespace-nowrap rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-xs font-medium text-amber-300 transition hover:bg-amber-400/20 hover:text-amber-200"
-            >
-              {qa}
-            </button>
-          ))}
-        </div>
-
-        {/* ---------- Input ---------- */
-        <form
-          onSubmit={(e) => { e.preventDefault(); send(input); }}
-          className="flex items-center gap-2 border-t border-white/10 bg-slate-900/80 px-3 py-3"
-        >
-          <input
-            ref={inputRef}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask Winnie anything…"
-            className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-slate-100 placeholder-slate-400 outline-none transition focus:border-amber-400/50 focus:bg-white/10"
-          />
-          <button
-            type="submit"
-            disabled={!input.trim() || isTyping}
-            aria-label="Send message"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-600 text-white shadow-md transition hover:brightness-110 disabled:opacity-40"
+          {/* Quick actions */}
+          <div
+            style={{
+              display: 'flex',
+              gap: 6,
+              padding: '0 14px 10px',
+              flexWrap: 'wrap',
+            }}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="m22 2-7 20-4-9-9-4Z" />
-              <path d="M22 2 11 13" />
-            </svg>
-          </button>
-        </form>
-      </div>
+            {QUICK_ACTIONS.map((qa) => (
+              <button
+                key={qa}
+                onClick={() => send(qa)}
+                style={{
+                  background: 'rgba(245,158,11,0.15)',
+                  color: '#fbbf24',
+                  border: '1px solid rgba(245,158,11,0.35)',
+                  borderRadius: 999,
+                  padding: '5px 12px',
+                  fontSize: 11.5,
+                  cursor: 'pointer',
+                }}
+              >
+                {qa}
+              </button>
+            ))}
+          </div>
 
-      <style>{`
-        @keyframes winnieBounce {
-          0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
-          30% { transform: translateY(-5px); opacity: 1; }
-        }
-      `}</style>
+          {/* Input */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              send(input);
+            }}
+            style={{
+              display: 'flex',
+              gap: 8,
+              padding: '12px 14px 16px',
+              borderTop: '1px solid rgba(255,255,255,0.08)',
+            }}
+          >
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask Winnie anything…"
+              style={{
+                flex: 1,
+                background: 'rgba(255,255,255,0.08)',
+                border: '1px solid rgba(255,255,255,0.12)',
+                borderRadius: 12,
+                padding: '10px 14px',
+                color: '#f3f4f6',
+                fontSize: 13.5,
+                outline: 'none',
+              }}
+            />
+            <button
+              type="submit"
+              aria-label="Send message"
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 12,
+                border: 'none',
+                cursor: 'pointer',
+                background: 'linear-gradient(135deg, #f59e0b, #ea580c)',
+                color: '#fff',
+                fontSize: 16,
+              }}
+            >
+              ➤
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
-}
+};
+
+/* Animated typing dot */
+const Dot: React.FC<{ delay: string }> = ({ delay }) => (
+  <span
+    style={{
+      width: 7,
+      height: 7,
+      borderRadius: '50%',
+      background: '#fbbf24',
+      display: 'inline-block',
+      animation: `winnieBounce 1s infinite ${delay}`,
+    }}
+  />
+);
+
+export default WinnieCopilot;
