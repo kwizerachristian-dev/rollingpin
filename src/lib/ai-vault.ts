@@ -4,6 +4,7 @@ import {
   DEFAULT_SALES_MODEL,
   DEFAULT_SALES_PERSONA,
   MAX_ROTATED_API_KEYS,
+  normalizeOpenRouterModelId,
 } from "@/lib/ai-models";
 
 export type ApiKeySlotStatus = "ready" | "empty" | "exhausted" | "rate_limited" | "invalid";
@@ -174,8 +175,8 @@ export function parsePersonaEnvelope(
           v: 2,
           salesPersona: parsed.salesPersona?.trim() || DEFAULT_SALES_PERSONA,
           copilotPersona: parsed.copilotPersona?.trim() || DEFAULT_COPILOT_PERSONA,
-          salesModel: parsed.salesModel?.trim() || safeSalesModel,
-          copilotModel: parsed.copilotModel?.trim() || DEFAULT_COPILOT_MODEL,
+          salesModel: normalizeOpenRouterModelId(parsed.salesModel, safeSalesModel),
+          copilotModel: normalizeOpenRouterModelId(parsed.copilotModel, DEFAULT_COPILOT_MODEL),
           tokenLedger: {
             totalTokens: Number(ledger.totalTokens ?? 0) || 0,
             promptTokens: Number(ledger.promptTokens ?? 0) || 0,

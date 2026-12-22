@@ -9,7 +9,9 @@ import {
   DEFAULT_COPILOT_MODEL,
   DEFAULT_SALES_MODEL,
   estimateTokensFromText,
+  isReasoningModelId,
   MAX_ROTATED_API_KEYS,
+  normalizeOpenRouterModelId,
 } from "@/lib/ai-models";
 import {
   applyTokenUsageToLedger,
@@ -97,6 +99,10 @@ async function callOpenRouterWithRotation(params: {
   userId?: string | undefined;
 }): Promise<OpenRouterRotationResult> {
   const workingPool = params.pool.map((s) => ({ ...s }));
+  const normalizedModel = normalizeOpenRouterModelId(
+    params.model,
+    params.agent === "copilot" ? DEFAULT_COPILOT_MODEL : DEFAULT_SALES_MODEL,
+  );
   const candidates = params.overrideKey?.trim()
     ? [{ slot: 0, key: params.overrideKey.trim(), isEnvFallback: true }]
     : selectRotationCandidates(workingPool, params.envFallbackKey);
@@ -105,17 +111,21 @@ async function callOpenRouterWithRotation(params: {
     return {
       ok: false,
       reply: "",
-      usedModel: params.model,
+      usedModel: normalizedModel,
       usedSlot: 0,
       usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
       ledger: params.envelope.tokenLedger,
       keyPool: workingPool,
-      error: "No active OpenRouter API keys available. Add up to 6 keys in Winnie AI & Keys.",
+      error: "No active OpenRouter API keys found. Add at least one key in System → Winnie AI & Keys (or set OPENROUTER_API_KEY in Cloudflare Workers Secrets).",
     };
   }
 
   let poolDirty = false;
   let lastError = "OpenRouter request failed.";
+  const modelToTry = normalizedModel;
+  const maxTokensForCall = isReasoningModelId(modelToTry)
+    ? Math.max(params.maxTokens, params.agent === "copilot" ? 4096 : 1600)
+    : params.maxTokens;
 
   for (const candidate of candidates) {
     try {
@@ -128,16 +138,17 @@ async function callOpenRouterWithRotation(params: {
           "X-Title": params.title ?? "The Rolling Pin Bakery Atelier",
         },
         body: JSON.stringify({
-          model: params.model,
+          model: modelToTry,
           temperature: params.temperature,
-          max_tokens: params.maxTokens,
+          max_tokens: maxTokensForCall,
+          ...(isReasoningModelId(modelToTry) ? { reasoning: { exclude: true } } : {}),
           messages: params.messages,
         }),
       });
 
       if (!response.ok) {
         const errBody = await response.text().catch(() => "");
-        lastError = `Slot ${candidate.slot || "ENV"} HTTP ${response.status}: ${errBody.slice(0, 140)}`;
+        lastError = `Slot ${candidate.slot || "ENV"} (${modelToTry}) HTTP ${response.status}: ${errBody.slice(0, 180)}`;
         const failStatus = classifyOpenRouterFailure(response.status, errBody);
         if (!candidate.isEnvFallback && failStatus) {
           const slotObj = workingPool[candidate.slot - 1];
@@ -149,12 +160,20 @@ async function callOpenRouterWithRotation(params: {
           }
           continue; // Rotate immediately to next key!
         }
+        // If the model itself was rejected (400/404), do not burn through all 6 keys — bail out with clear error
+        if (response.status === 400 || response.status === 404) {
+          break;
+        }
         continue;
       }
 
       const json = (await response.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
+        choices?: Array<{
+          message?: { content?: string | null; reasoning?: string | null };
+          finish_reason?: string | null;
+        }>;
         model?: string;
+        error?: { message?: string };
         usage?: {
           prompt_tokens?: number;
           completion_tokens?: number;
@@ -162,11 +181,25 @@ async function callOpenRouterWithRotation(params: {
         };
       };
 
-      const rawReply = json.choices?.[0]?.message?.content ?? "";
+      if (json.error?.message) {
+        lastError = `Slot ${candidate.slot || "ENV"} (${modelToTry}): ${json.error.message}`;
+        continue;
+      }
+
+      const rawContent = (json.choices?.[0]?.message?.content ?? "")
+        .replace(/<think>[\s\S]*?<\/think>/gi, "")
+        .trim();
+
+      if (!rawContent) {
+        const finish = json.choices?.[0]?.finish_reason ?? "empty";
+        lastError = `Slot ${candidate.slot || "ENV"} (${modelToTry}) returned empty text (finish_reason: ${finish}). Try increasing max tokens or selecting z-ai/glm-5.3-flash / openai/gpt-4o-mini.`;
+        continue;
+      }
+
       const estimatedPrompt = estimateTokensFromText(
         params.messages.map((m) => m.content).join("\n"),
       );
-      const estimatedComp = estimateTokensFromText(rawReply);
+      const estimatedComp = estimateTokensFromText(rawContent);
       const promptTokens = Number(json.usage?.prompt_tokens ?? estimatedPrompt) || estimatedPrompt;
       const completionTokens =
         Number(json.usage?.completion_tokens ?? estimatedComp) || estimatedComp;
@@ -199,13 +232,16 @@ async function callOpenRouterWithRotation(params: {
 
       if (params.client && !params.overrideKey?.trim()) {
         try {
+          const updatePayload: Record<string, unknown> = {
+            system_persona: serializePersonaEnvelope(nextEnvelope),
+            updated_at: new Date().toISOString(),
+          };
+          if (poolDirty) {
+            updatePayload["api_key"] = serializeKeyPool(workingPool);
+          }
           await params.client
             .from("ai_provider_configs" as never)
-            .update({
-              api_key: poolDirty ? serializeKeyPool(workingPool) : undefined,
-              system_persona: serializePersonaEnvelope(nextEnvelope),
-              updated_at: new Date().toISOString(),
-            } as never)
+            .update(updatePayload as never)
             .eq("provider", "openrouter");
         } catch {
           // Non-fatal persistence miss (e.g. anonymous visitor without service role key)
@@ -214,8 +250,8 @@ async function callOpenRouterWithRotation(params: {
 
       return {
         ok: true,
-        reply: rawReply,
-        usedModel: json.model ?? params.model,
+        reply: rawContent,
+        usedModel: json.model ?? modelToTry,
         usedSlot: candidate.slot,
         usage: { promptTokens, completionTokens, totalTokens },
         ledger: nextLedger,
@@ -244,7 +280,7 @@ async function callOpenRouterWithRotation(params: {
   return {
     ok: false,
     reply: "",
-    usedModel: params.model,
+    usedModel: modelToTry,
     usedSlot: 0,
     usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
     ledger: params.envelope.tokenLedger,
@@ -285,6 +321,24 @@ function resolvePublicEnv() {
     (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined) ||
     "";
   return { url, key };
+}
+
+function createSafeSupabaseClient(url: string, key: string, bearerToken?: string) {
+  return createClient<Database>(url, key, {
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input, init) => {
+        const headers = new Headers(init?.headers);
+        headers.set("apikey", key);
+        if (bearerToken) {
+          headers.set("Authorization", `Bearer ${bearerToken}`);
+        } else if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) {
+          headers.delete("Authorization");
+        }
+        return fetch(input, { ...init, headers });
+      },
+    },
+  });
 }
 
 function stripMarkdownClutter(text: string): string {
@@ -580,7 +634,7 @@ export const testAdminAiConnection = createServerFn({ method: "POST" })
       envFallbackKey: process.env["OPENROUTER_API_KEY"],
       model,
       temperature,
-      maxTokens: 280,
+      maxTokens: 1000,
       messages: [
         { role: "system", content: persona },
         { role: "user", content: data.prompt },
@@ -633,16 +687,11 @@ export const chatWithAiConcierge = createServerFn({ method: "POST" })
     if (url && (serviceRoleKey || (key && data.authToken))) {
       try {
         const authKey = serviceRoleKey || key;
-        const vaultClient = createClient<Database>(url, authKey, {
-          auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-          ...(serviceRoleKey
-            ? {}
-            : {
-                global: {
-                  headers: { Authorization: `Bearer ${data.authToken}` },
-                },
-              }),
-        });
+        const vaultClient = createSafeSupabaseClient(
+          url,
+          authKey,
+          serviceRoleKey ? undefined : data.authToken,
+        );
         vaultClientRef = vaultClient;
         const { data: cfg } = await vaultClient
           .from("ai_provider_configs" as never)
@@ -669,16 +718,17 @@ export const chatWithAiConcierge = createServerFn({ method: "POST" })
 
     const pool = parseStoredKeyPool(rawKey);
     const envelope = parsePersonaEnvelope(rawPersona, rawModel);
-    const runtimeModel = envelope.salesModel || rawModel || DEFAULT_SALES_MODEL;
+    const runtimeModel = normalizeOpenRouterModelId(
+      envelope.salesModel || rawModel,
+      DEFAULT_SALES_MODEL,
+    );
     const runtimePersona = envelope.salesPersona;
 
     let catalogSummary = "";
     let productSlugs: string[] = [];
     if (url && key) {
       try {
-        const client = createClient<Database>(url, key, {
-          auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-        });
+        const client = createSafeSupabaseClient(url, key);
         const [{ data: prods }, { data: menuRows }] = await Promise.all([
           client
             .from("products")
@@ -716,7 +766,15 @@ export const chatWithAiConcierge = createServerFn({ method: "POST" })
     }
 
     if (selectRotationCandidates(pool, process.env["OPENROUTER_API_KEY"]).length === 0) {
-      return { usedLiveModel: false as const, reply: "", matchedSlugs: [] as string[] };
+      return {
+        usedLiveModel: false as const,
+        reply: "",
+        matchedSlugs: [] as string[],
+        diagnostic:
+          !serviceRoleKey && !data.authToken
+            ? "Public sales agent needs OPENROUTER_API_KEY or SUPABASE_SERVICE_ROLE_KEY in Cloudflare Workers Secrets so anonymous visitors can reach OpenRouter."
+            : "No active OpenRouter API key available in vault.",
+      };
     }
 
     try {
@@ -755,7 +813,12 @@ export const chatWithAiConcierge = createServerFn({ method: "POST" })
       });
 
       if (!rot.ok) {
-        return { usedLiveModel: false as const, reply: "", matchedSlugs: [] as string[] };
+        return {
+          usedLiveModel: false as const,
+          reply: "",
+          matchedSlugs: [] as string[],
+          diagnostic: rot.error || "OpenRouter request failed.",
+        };
       }
 
       const cleanReply = stripMarkdownClutter(rot.reply);
@@ -769,9 +832,15 @@ export const chatWithAiConcierge = createServerFn({ method: "POST" })
         usedLiveModel: true as const,
         reply: cleanReply,
         matchedSlugs: matched.slice(0, 4),
+        diagnostic: undefined,
       };
-    } catch {
-      return { usedLiveModel: false as const, reply: "", matchedSlugs: [] as string[] };
+    } catch (err) {
+      return {
+        usedLiveModel: false as const,
+        reply: "",
+        matchedSlugs: [] as string[],
+        diagnostic: err instanceof Error ? err.message : "OpenRouter request threw an error.",
+      };
     }
   });
 
@@ -1898,7 +1967,10 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
       await loadCopilotOperationalState(context);
 
     const aiSettings = workingSiteDoc.aiSettings ?? createDefaultAiSettings();
-    const model = aiSettings.copilotModel?.trim() || envelope.copilotModel || DEFAULT_COPILOT_MODEL;
+    const model = normalizeOpenRouterModelId(
+      aiSettings.copilotModel?.trim() || envelope.copilotModel,
+      DEFAULT_COPILOT_MODEL,
+    );
     const masterPersona =
       aiSettings.copilotPersona?.trim() || envelope.copilotPersona;
     const turboMode = Boolean(aiSettings.turboMode);
@@ -1909,6 +1981,8 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
         reply: "Winnie Super AI Copilot is currently disabled in Settings -> AI Configuration & Roles. Enable it there to continue.",
         pendingPlan: undefined,
         usedModel: "disabled",
+        aiError: undefined,
+        aiStatus: "disabled" as const,
         generatedFiles: [] as GeneratedCopilotFile[],
         tokenInfo: undefined,
         autoExecuted: false,
@@ -1946,9 +2020,16 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
     const generatedFiles: GeneratedCopilotFile[] = [];
     let tokenInfo: CopilotThreadMessage["tokenInfo"] = undefined;
     let usedModel = "built-in-copilot";
+    let aiError: string | undefined = undefined;
+    let aiStatus: "live" | "fallback" | "error" = "fallback";
 
     const hasOpenRouterCandidates =
       selectRotationCandidates(pool, process.env["OPENROUTER_API_KEY"]).length > 0;
+
+    if (!hasOpenRouterCandidates) {
+      aiError = "No active OpenRouter API key found in System → Winnie AI & Keys (or all saved keys are disabled/exhausted).";
+      aiStatus = "error";
+    }
 
     if (hasOpenRouterCandidates) {
       try {
@@ -2053,6 +2134,7 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
 
         if (rot.ok) {
           usedModel = rot.usedModel;
+          aiStatus = "live";
           tokenInfo = {
             promptTokens: rot.usage.promptTokens,
             completionTokens: rot.usage.completionTokens,
@@ -2091,9 +2173,16 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
               .replace(/<ACTIONS>[\s\S]*?<\/ACTIONS>/gi, "")
               .replace(/<FILE\s+name="[^"]+"(?:\s+mime="[^"]+")?>[\s\S]*?<\/FILE>/gi, ""),
           );
+          if (!replyText && stagedActions.length > 0) {
+            replyText = `Ready to run ${stagedActions.length} action(s): ${stagedActions.map(describeCopilotAction).join(" · ")}.`;
+          }
+        } else {
+          aiError = rot.error || "OpenRouter failed across all active key slots.";
+          aiStatus = "error";
         }
-      } catch {
-        // Fall through cleanly to deterministic Copilot
+      } catch (err) {
+        aiError = err instanceof Error ? err.message : "OpenRouter call threw an unexpected error.";
+        aiStatus = "error";
       }
     }
 
@@ -2252,9 +2341,13 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
         : undefined;
 
     return {
-      reply: replyText,
+      reply: aiError && aiStatus === "error" && !stagedActions.length
+        ? `${replyText}\n\n[Diagnostic] Live model (${model}) could not respond: ${aiError}`
+        : replyText,
       pendingPlan,
       usedModel,
+      aiError,
+      aiStatus,
       generatedFiles,
       tokenInfo,
       autoExecuted,

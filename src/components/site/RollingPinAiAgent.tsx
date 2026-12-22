@@ -168,7 +168,12 @@ export function RollingPinAiAgent({
 
     setThinking(true);
     try {
-      let liveResponse: { usedLiveModel: boolean; reply: string; matchedSlugs: string[] } | null = null;
+      let liveResponse: {
+        usedLiveModel: boolean;
+        reply: string;
+        matchedSlugs: string[];
+        diagnostic?: string | undefined;
+      } | null = null;
       try {
         const sessionRes = user ? await supabase.auth.getSession() : null;
         const authToken = sessionRes?.data.session?.access_token;
@@ -186,7 +191,11 @@ export function RollingPinAiAgent({
             authToken,
           },
         });
-      } catch {
+        if (!liveResponse.usedLiveModel && liveResponse.diagnostic) {
+          console.warn("[Winnie Sales Agent]", liveResponse.diagnostic);
+        }
+      } catch (err) {
+        console.warn("[Winnie Sales Agent] Server call failed:", err);
         liveResponse = null;
       }
 

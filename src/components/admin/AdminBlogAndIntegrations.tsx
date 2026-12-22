@@ -601,10 +601,11 @@ export function AdminIntegrationsPanel({ actorEmail }: { actorEmail: string }) {
     try {
       const selectedModel = testAgent === "copilot" ? copilotModel : salesModel;
       const selectedPersona = testAgent === "copilot" ? copilotPersona : salesPersona;
+      const firstUnsavedKey = keySlots.find((s) => s.active && s.apiKey.trim())?.apiKey.trim();
       const res = await testFn({
         data: {
           prompt: testPrompt,
-          overrideKey: keySlots[0]?.apiKey.trim() || undefined,
+          overrideKey: firstUnsavedKey || undefined,
           model: selectedModel,
           temperature: Number(temperature) || 0.4,
           systemPersona: selectedPersona,

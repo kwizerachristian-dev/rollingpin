@@ -6,6 +6,9 @@ export interface OpenRouterModelOption {
   recommendedFor: "copilot" | "sales" | "both";
 }
 
+/**
+ * Verified live OpenRouter model IDs (checked against https://openrouter.ai/api/v1/models).
+ */
 export const OPENROUTER_MODEL_OPTIONS: OpenRouterModelOption[] = [
   {
     id: "z-ai/glm-5.3",
@@ -22,6 +25,13 @@ export const OPENROUTER_MODEL_OPTIONS: OpenRouterModelOption[] = [
     recommendedFor: "both",
   },
   {
+    id: "z-ai/glm-5.3:free",
+    label: "GLM-5.3 (Free Tier)",
+    badge: "Free",
+    contextWindow: "1M tokens",
+    recommendedFor: "both",
+  },
+  {
     id: "openai/gpt-4o-mini",
     label: "GPT-4o Mini (OpenAI)",
     badge: "Default Sales",
@@ -29,15 +39,15 @@ export const OPENROUTER_MODEL_OPTIONS: OpenRouterModelOption[] = [
     recommendedFor: "sales",
   },
   {
-    id: "anthropic/claude-3.5-sonnet",
-    label: "Claude 3.5 Sonnet",
+    id: "anthropic/claude-sonnet-4.6",
+    label: "Claude Sonnet 4.6 (Anthropic)",
     badge: "Editorial",
     contextWindow: "200K tokens",
     recommendedFor: "copilot",
   },
   {
-    id: "google/gemini-2.5-flash",
-    label: "Gemini 2.5 Flash",
+    id: "google/gemini-3.5-flash",
+    label: "Gemini 3.5 Flash (Google)",
     badge: "Fast",
     contextWindow: "1M tokens",
     recommendedFor: "both",
@@ -50,6 +60,26 @@ export const OPENROUTER_MODEL_OPTIONS: OpenRouterModelOption[] = [
     recommendedFor: "both",
   },
 ];
+
+const DEPRECATED_MODEL_MAP: Record<string, string> = {
+  "anthropic/claude-3.5-sonnet": "anthropic/claude-sonnet-4.6",
+  "anthropic/claude-3-5-sonnet": "anthropic/claude-sonnet-4.6",
+  "google/gemini-2.5-flash": "google/gemini-3.5-flash",
+  "google/gemini-2.0-flash": "google/gemini-3.5-flash",
+};
+
+/**
+ * Automatically maps retired OpenRouter model IDs saved in older DB rows to live verified IDs.
+ */
+export function normalizeOpenRouterModelId(rawModel: string | null | undefined, fallback: string): string {
+  const clean = (rawModel ?? "").trim();
+  if (!clean) return fallback;
+  return DEPRECATED_MODEL_MAP[clean] ?? clean;
+}
+
+export function isReasoningModelId(modelId: string): boolean {
+  return /glm-5|deepseek-r1|\bo1\b|\bo3\b|reasoning/i.test(modelId);
+}
 
 export const OPENROUTER_MODELS = OPENROUTER_MODEL_OPTIONS.map((m) => m.id);
 export const DEFAULT_SALES_MODEL = "openai/gpt-4o-mini";

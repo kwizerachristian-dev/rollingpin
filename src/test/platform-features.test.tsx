@@ -39,7 +39,9 @@ import {
 import {
   DEFAULT_COPILOT_MODEL,
   DEFAULT_SALES_MODEL,
+  isReasoningModelId,
   MAX_ROTATED_API_KEYS,
+  normalizeOpenRouterModelId,
   OPENROUTER_MODEL_OPTIONS,
 } from "@/lib/ai-models";
 import {
@@ -455,6 +457,17 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
 
   it("supports GLM-5.3, 6-key rotation failover, dual personas, tokens, and AI modes", () => {
     expect(OPENROUTER_MODEL_OPTIONS.some((m) => m.id === "z-ai/glm-5.3")).toBe(true);
+    expect(OPENROUTER_MODEL_OPTIONS.some((m) => m.id === "anthropic/claude-sonnet-4.6")).toBe(true);
+    expect(OPENROUTER_MODEL_OPTIONS.some((m) => m.id === "google/gemini-3.5-flash")).toBe(true);
+    expect(OPENROUTER_MODEL_OPTIONS.some((m) => m.id === "anthropic/claude-3.5-sonnet")).toBe(false);
+    expect(normalizeOpenRouterModelId("anthropic/claude-3.5-sonnet", DEFAULT_COPILOT_MODEL)).toBe(
+      "anthropic/claude-sonnet-4.6",
+    );
+    expect(normalizeOpenRouterModelId("google/gemini-2.5-flash", DEFAULT_SALES_MODEL)).toBe(
+      "google/gemini-3.5-flash",
+    );
+    expect(isReasoningModelId("z-ai/glm-5.3")).toBe(true);
+    expect(isReasoningModelId("openai/gpt-4o-mini")).toBe(false);
     expect(DEFAULT_COPILOT_MODEL).toBe("z-ai/glm-5.3");
     expect(DEFAULT_SALES_MODEL).toBe("openai/gpt-4o-mini");
     expect(MAX_ROTATED_API_KEYS).toBe(6);

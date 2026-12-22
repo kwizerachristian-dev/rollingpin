@@ -389,6 +389,9 @@ export function AdminWinnieCopilotPanel({
       if (res.tokenInfo) {
         void queryClient.invalidateQueries({ queryKey: ["admin-ai-vault"] });
       }
+      if (res.aiError) {
+        toast.warning(`Fallback active — ${res.aiError.slice(0, 140)}`);
+      }
 
       const aiMsg: CopilotThreadMessage = {
         id: `a-${Date.now()}`,
