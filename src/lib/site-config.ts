@@ -12,6 +12,12 @@ import {
   WHATSAPP_URL,
 } from "@/lib/contact";
 import {
+  DEFAULT_COPILOT_MODEL,
+  DEFAULT_COPILOT_PERSONA,
+  DEFAULT_SALES_MODEL,
+  DEFAULT_SALES_PERSONA,
+} from "@/lib/ai-models";
+import {
   KIGALI_DELIVERY_DESTINATIONS,
   type KigaliDeliveryDestination,
 } from "@/lib/kigali-delivery";
@@ -279,12 +285,36 @@ export const SITE_PAGE_CATALOG: SitePageCatalogEntry[] = [
   { key: "cart", label: "Shopping Bag", route: "/cart", description: "Customer shopping bag" },
 ];
 
+export interface AiCapabilityPermissions {
+  cmsPages: boolean;
+  databaseCrud: boolean;
+  mediaStorage: boolean;
+  adminPanelStructure: boolean;
+  githubMainCommits: boolean;
+  documentProcessing: boolean;
+}
+
+export interface AiSettingsConfig {
+  copilotEnabled: boolean;
+  salesAssistantEnabled: boolean;
+  copilotModel: string;
+  salesModel: string;
+  copilotPersona: string;
+  salesPersona: string;
+  autonomousMode: boolean;
+  turboMode: boolean;
+  staffCanUseCopilot: boolean;
+  tokenBudget: number;
+  permissions: AiCapabilityPermissions;
+}
+
 export interface SiteDocument {
   business: BusinessConfig;
   pages: Record<PageKey, PageSection[]>;
   pageStates?: Record<string, PagePublicationState> | undefined;
   adminPanelConfig?: AdminPanelConfig | undefined;
   bespokeConfig?: BespokeCakeConfig | undefined;
+  aiSettings?: AiSettingsConfig | undefined;
   masterBook: MasterBookConfig;
   customRecipes: CustomRecipeEntry[];
   blogPosts: BlogPost[];
@@ -904,6 +934,7 @@ export function createDefaultSiteDocument(): SiteDocument {
       customSections: [],
     },
     bespokeConfig: createDefaultBespokeConfig(),
+    aiSettings: createDefaultAiSettings(),
     operationalSettings: {
       requireOrderConfirmationEmail: true,
       whatsappNotifications: true,
@@ -1155,6 +1186,29 @@ export function createDefaultBespokeConfig(): BespokeCakeConfig {
   };
 }
 
+export function createDefaultAiSettings(): AiSettingsConfig {
+  return {
+    copilotEnabled: true,
+    salesAssistantEnabled: true,
+    copilotModel: DEFAULT_COPILOT_MODEL,
+    salesModel: DEFAULT_SALES_MODEL,
+    copilotPersona: DEFAULT_COPILOT_PERSONA,
+    salesPersona: DEFAULT_SALES_PERSONA,
+    autonomousMode: false,
+    turboMode: false,
+    staffCanUseCopilot: false,
+    tokenBudget: 1_000_000,
+    permissions: {
+      cmsPages: true,
+      databaseCrud: true,
+      mediaStorage: true,
+      adminPanelStructure: true,
+      githubMainCommits: true,
+      documentProcessing: true,
+    },
+  };
+}
+
 export function isSitePagePublic(doc: SiteDocument, keyOrRoute: string): boolean {
   const clean = keyOrRoute.replace(/^\/+/, "").split("/")[0]?.split("?")[0] || "home";
   const key = clean === "" ? "home" : clean;
@@ -1234,6 +1288,20 @@ export function mergeSiteDocumentWithDefaults(partial?: Partial<SiteDocument> | 
           Array.isArray(inc.deliveryDestinations) && inc.deliveryDestinations.length > 0
             ? inc.deliveryDestinations
             : def.deliveryDestinations,
+      };
+    })(),
+    aiSettings: (() => {
+      const def = createDefaultAiSettings();
+      const inc = partial.aiSettings;
+      if (!inc) return def;
+      return {
+        ...def,
+        ...inc,
+        permissions: {
+          ...def.permissions,
+          ...(inc.permissions ?? {}),
+        },
+        tokenBudget: Number(inc.tokenBudget) > 0 ? Number(inc.tokenBudget) : def.tokenBudget,
       };
     })(),
     operationalSettings: { ...base.operationalSettings, ...(partial.operationalSettings ?? {}) },

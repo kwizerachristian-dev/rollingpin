@@ -35,6 +35,23 @@ import {
   matchKigaliDestination,
 } from "@/lib/kigali-delivery";
 import {
+  DEFAULT_COPILOT_MODEL,
+  DEFAULT_SALES_MODEL,
+  MAX_ROTATED_API_KEYS,
+  OPENROUTER_MODEL_OPTIONS,
+} from "@/lib/ai-models";
+import {
+  applyTokenUsageToLedger,
+  classifyOpenRouterFailure,
+  createEmptyTokenLedger,
+  parsePersonaEnvelope,
+  parseStoredKeyPool,
+  selectRotationCandidates,
+  serializeKeyPool,
+  serializePersonaEnvelope,
+} from "@/lib/ai-vault";
+import {
+  createDefaultAiSettings,
   createDefaultBespokeConfig,
   createDefaultSiteDocument,
   isSitePagePublic,
@@ -432,5 +449,48 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     );
     expect(cfg.sponges.length).toBeGreaterThanOrEqual(4);
     expect(cfg.deliveryDestinations.length).toBe(34);
+  });
+
+  it("supports GLM-5.3, 6-key rotation failover, dual personas, tokens, and AI modes", () => {
+    expect(OPENROUTER_MODEL_OPTIONS.some((m) => m.id === "z-ai/glm-5.3")).toBe(true);
+    expect(DEFAULT_COPILOT_MODEL).toBe("z-ai/glm-5.3");
+    expect(DEFAULT_SALES_MODEL).toBe("openai/gpt-4o-mini");
+    expect(MAX_ROTATED_API_KEYS).toBe(6);
+
+    const pool = parseStoredKeyPool("sk-or-legacy-primary");
+    expect(pool.length).toBe(6);
+    expect(pool[0]?.key).toBe("sk-or-legacy-primary");
+    pool[1] = { ...pool[1]!, key: "sk-or-backup-2", active: true, status: "ready" };
+    pool[0] = { ...pool[0]!, status: classifyOpenRouterFailure(402, "insufficient credits") ?? "exhausted" };
+
+    const reparsed = parseStoredKeyPool(serializeKeyPool(pool));
+    const candidates = selectRotationCandidates(reparsed);
+    expect(candidates[0]?.slot).toBe(2);
+    expect(candidates[0]?.key).toBe("sk-or-backup-2");
+
+    const ledger = applyTokenUsageToLedger(createEmptyTokenLedger(500_000), "copilot", {
+      promptTokens: 1200,
+      completionTokens: 400,
+      totalTokens: 1600,
+    });
+    const env = parsePersonaEnvelope(
+      serializePersonaEnvelope({
+        v: 2,
+        salesPersona: "Sales prompt",
+        copilotPersona: "Copilot master prompt",
+        salesModel: "openai/gpt-4o-mini",
+        copilotModel: "z-ai/glm-5.3",
+        tokenLedger: ledger,
+      }),
+    );
+    expect(env.copilotModel).toBe("z-ai/glm-5.3");
+    expect(env.copilotPersona).toBe("Copilot master prompt");
+    expect(env.tokenLedger.totalTokens).toBe(1600);
+    expect(env.tokenLedger.tokenBudget - env.tokenLedger.totalTokens).toBe(498_400);
+
+    const aiCfg = createDefaultAiSettings();
+    expect(aiCfg.permissions.githubMainCommits).toBe(true);
+    expect(aiCfg.permissions.documentProcessing).toBe(true);
+    expect(aiCfg.turboMode).toBe(false);
   });
 });

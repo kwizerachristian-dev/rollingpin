@@ -71,6 +71,7 @@ import { buildWhatsAppOrderUrl, PICKUP_ADDRESS } from "@/lib/contact";
 import { formatUsdAmount } from "@/lib/currency";
 import { DEFAULT_TRANSLATIONS, LOCALES, type Locale } from "@/lib/i18n";
 import {
+  createDefaultAiSettings,
   isSitePagePublic,
   resolveSiteImage,
   SITE_PAGE_CATALOG,
@@ -2735,6 +2736,142 @@ export function AdminSettingsPanel({
           { label: "Immutable Audit Log", value: String(auditLogs.length), sublabel: "Price, stock & Winnie AI trail", sparkline: [1, 3, 5, 8, auditLogs.length] },
         ]}
       />
+
+      {/* ADMIN-ONLY: AI CONFIGURATION, ROLES, AUTONOMOUS & TURBO MODES */}
+      <div className="rounded-2xl border border-[#E5D9CB] bg-white p-5 shadow-2xs sm:p-6 dark:border-[#33261F] dark:bg-[#1B130F]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5D9CB] pb-4 dark:border-[#33261F]">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="size-5 text-[#C68343]" />
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#1D120C] dark:text-[#F7EFE6]">
+                AI Configuration, Roles &amp; Execution Modes
+              </h2>
+              <p className="text-xs text-[#6E5648] dark:text-[#BCA89B]">
+                Control Winnie Super AI Copilot &amp; Sales Assistant permissions, Autonomous Mode, and Turbo unrestricted execution.
+              </p>
+            </div>
+          </div>
+          <span
+            className={cn(
+              "rounded-full px-3 py-1 font-mono text-[0.65rem] font-bold uppercase",
+              (draft.aiSettings ?? createDefaultAiSettings()).turboMode
+                ? "bg-blue-600 text-white"
+                : (draft.aiSettings ?? createDefaultAiSettings()).autonomousMode
+                  ? "bg-emerald-600 text-white"
+                  : "bg-[#F4E6D4] text-[#5E172E]",
+            )}
+          >
+            {(draft.aiSettings ?? createDefaultAiSettings()).turboMode
+              ? "TURBO MODE"
+              : (draft.aiSettings ?? createDefaultAiSettings()).autonomousMode
+                ? "AUTONOMOUS"
+                : "BLUE CONFIRM MODE"}
+          </span>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {(
+            [
+              ["copilotEnabled", "Enable Super AI Copilot", "Full-access Admin command assistant"],
+              ["salesAssistantEnabled", "Enable Winnie Sales Agent", "Customer-facing bottom-right chat"],
+              ["autonomousMode", "Autonomous Mode", "Auto-run CMS/DB/Media; blue confirm for GitHub"],
+              ["turboMode", "Turbo Mode (No Confirmation)", "Run ALL commands immediately without prompts"],
+              ["staffCanUseCopilot", "Allow Authorized Staff", "Grant pastry staff read-only Copilot help"],
+            ] as const
+          ).map(([field, label, sub]) => {
+            const cfg = draft.aiSettings ?? createDefaultAiSettings();
+            return (
+              <label
+                key={field}
+                className={cn(
+                  "flex cursor-pointer items-start justify-between gap-3 rounded-xl border p-3.5 text-xs transition",
+                  cfg[field]
+                    ? "border-[#C68343] bg-[#F4E6D4]/45 dark:bg-[#2A1C14]"
+                    : "border-[#E5D9CB] bg-[#FAF6F0] dark:border-[#33261F] dark:bg-[#130D0A]",
+                )}
+              >
+                <div className="min-w-0">
+                  <p className="font-bold text-[#1D120C] dark:text-[#F7EFE6]">{label}</p>
+                  <p className="mt-0.5 text-[0.68rem] text-[#6E5648] dark:text-[#BCA89B]">{sub}</p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(cfg[field])}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    mutate(
+                      (d) => {
+                        const cur = d.aiSettings ?? createDefaultAiSettings();
+                        cur[field] = checked;
+                        d.aiSettings = cur;
+                      },
+                      {
+                        targetPage: "all",
+                        description: `${checked ? "Enabled" : "Disabled"} AI setting "${label}"`,
+                        actor: actorEmail,
+                        actorType: "admin",
+                        autoPublish: true,
+                      },
+                    );
+                    toast.success(`${label}: ${checked ? "Enabled" : "Disabled"}`);
+                  }}
+                  className="mt-0.5 size-4 shrink-0 accent-[#C68343]"
+                />
+              </label>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 border-t border-[#E5D9CB] pt-4 dark:border-[#33261F]">
+          <p className="mb-2.5 text-[0.68rem] font-semibold uppercase tracking-wider text-[#6E5648]">
+            Super AI Copilot Capability Permissions
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {(
+              [
+                ["cmsPages", "CMS Pages & Visibility"],
+                ["databaseCrud", "Database & Product CRUD"],
+                ["mediaStorage", "Media Library & Storage"],
+                ["adminPanelStructure", "Admin Panel Structure"],
+                ["githubMainCommits", "GitHub main Repo Commits"],
+                ["documentProcessing", "Document & File Generation"],
+              ] as const
+            ).map(([permKey, label]) => {
+              const cfg = draft.aiSettings ?? createDefaultAiSettings();
+              return (
+                <label
+                  key={permKey}
+                  className="flex cursor-pointer items-center gap-2 rounded-xl border border-[#E5D9CB] bg-[#FAF6F0] px-3 py-2 text-xs font-medium dark:border-[#33261F] dark:bg-[#130D0A]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(cfg.permissions[permKey])}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      mutate(
+                        (d) => {
+                          const cur = d.aiSettings ?? createDefaultAiSettings();
+                          cur.permissions[permKey] = checked;
+                          d.aiSettings = cur;
+                        },
+                        {
+                          targetPage: "all",
+                          description: `${checked ? "Granted" : "Revoked"} Copilot permission "${label}"`,
+                          actor: actorEmail,
+                          actorType: "admin",
+                          autoPublish: true,
+                        },
+                      );
+                    }}
+                    className="accent-[#C68343]"
+                  />
+                  <span>{label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      </div>
 
       {/* ADMIN-ONLY: ALL WEBSITE PAGES MANAGER (PUBLISH / HIDE / EDIT EACH PAGE) */}
       <div className="rounded-2xl border border-[#E7E2DA] bg-white p-6 shadow-2xs dark:border-[#2E2723] dark:bg-[#1E1916]">

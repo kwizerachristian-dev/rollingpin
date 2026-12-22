@@ -5,10 +5,31 @@ import { bakeryPhotos } from "@/assets/bakery";
 import { photos } from "@/data/book";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database, Json } from "@/integrations/supabase/types";
+import {
+  DEFAULT_COPILOT_MODEL,
+  DEFAULT_SALES_MODEL,
+  estimateTokensFromText,
+  MAX_ROTATED_API_KEYS,
+} from "@/lib/ai-models";
+import {
+  applyTokenUsageToLedger,
+  classifyOpenRouterFailure,
+  parsePersonaEnvelope,
+  parseStoredKeyPool,
+  selectRotationCandidates,
+  serializeKeyPool,
+  serializePersonaEnvelope,
+  toMaskedKeyPool,
+  type MaskedApiKeySlot,
+  type StoredApiKeySlot,
+  type StoredPersonaEnvelope,
+  type TokenUsageLedger,
+} from "@/lib/ai-vault";
 import { extractBakeryStoragePath } from "@/lib/commerce.functions";
 import { recordSystemCheckpoint } from "@/lib/rollback.functions";
 import {
   cloneSiteDocument,
+  createDefaultAiSettings,
   mergeSiteDocumentWithDefaults,
   type PageKey,
   type PageSection,
@@ -22,11 +43,214 @@ export interface MaskedAiProviderConfig {
   hasKey: boolean;
   maskedKey: string;
   model: string;
+  copilotModel?: string | undefined;
+  salesModel?: string | undefined;
   temperature: number;
   systemPersona: string;
+  copilotPersona?: string | undefined;
+  salesPersona?: string | undefined;
+  keyPool?: MaskedApiKeySlot[] | undefined;
+  tokenLedger?: TokenUsageLedger | undefined;
   autoSyncCatalog: boolean;
   active: boolean;
   updatedAt: string | null;
+}
+
+export interface GeneratedCopilotFile {
+  name: string;
+  mimeType: string;
+  content: string;
+}
+
+export interface CopilotAttachedFile {
+  name: string;
+  mimeType: string;
+  size: number;
+  textContent?: string | undefined;
+  url?: string | undefined;
+}
+
+interface OpenRouterRotationResult {
+  ok: boolean;
+  reply: string;
+  usedModel: string;
+  usedSlot: number;
+  usage: { promptTokens: number; completionTokens: number; totalTokens: number };
+  ledger: TokenUsageLedger;
+  keyPool: StoredApiKeySlot[];
+  error?: string | undefined;
+}
+
+async function callOpenRouterWithRotation(params: {
+  client: import("@supabase/supabase-js").SupabaseClient<Database> | null;
+  agent: "copilot" | "sales";
+  pool: StoredApiKeySlot[];
+  envelope: StoredPersonaEnvelope;
+  envFallbackKey?: string | undefined;
+  model: string;
+  temperature: number;
+  maxTokens: number;
+  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
+  referer?: string | undefined;
+  title?: string | undefined;
+  overrideKey?: string | undefined;
+  userId?: string | undefined;
+}): Promise<OpenRouterRotationResult> {
+  const workingPool = params.pool.map((s) => ({ ...s }));
+  const candidates = params.overrideKey?.trim()
+    ? [{ slot: 0, key: params.overrideKey.trim(), isEnvFallback: true }]
+    : selectRotationCandidates(workingPool, params.envFallbackKey);
+
+  if (candidates.length === 0) {
+    return {
+      ok: false,
+      reply: "",
+      usedModel: params.model,
+      usedSlot: 0,
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      ledger: params.envelope.tokenLedger,
+      keyPool: workingPool,
+      error: "No active OpenRouter API keys available. Add up to 6 keys in Winnie AI & Keys.",
+    };
+  }
+
+  let poolDirty = false;
+  let lastError = "OpenRouter request failed.";
+
+  for (const candidate of candidates) {
+    try {
+      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${candidate.key}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": params.referer ?? "https://therollingpin.rw",
+          "X-Title": params.title ?? "The Rolling Pin Bakery Atelier",
+        },
+        body: JSON.stringify({
+          model: params.model,
+          temperature: params.temperature,
+          max_tokens: params.maxTokens,
+          messages: params.messages,
+        }),
+      });
+
+      if (!response.ok) {
+        const errBody = await response.text().catch(() => "");
+        lastError = `Slot ${candidate.slot || "ENV"} HTTP ${response.status}: ${errBody.slice(0, 140)}`;
+        const failStatus = classifyOpenRouterFailure(response.status, errBody);
+        if (!candidate.isEnvFallback && failStatus) {
+          const slotObj = workingPool[candidate.slot - 1];
+          if (slotObj) {
+            slotObj.status = failStatus;
+            slotObj.lastError = lastError;
+            slotObj.lastUsedAt = new Date().toISOString();
+            poolDirty = true;
+          }
+          continue; // Rotate immediately to next key!
+        }
+        continue;
+      }
+
+      const json = (await response.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+        model?: string;
+        usage?: {
+          prompt_tokens?: number;
+          completion_tokens?: number;
+          total_tokens?: number;
+        };
+      };
+
+      const rawReply = json.choices?.[0]?.message?.content ?? "";
+      const estimatedPrompt = estimateTokensFromText(
+        params.messages.map((m) => m.content).join("\n"),
+      );
+      const estimatedComp = estimateTokensFromText(rawReply);
+      const promptTokens = Number(json.usage?.prompt_tokens ?? estimatedPrompt) || estimatedPrompt;
+      const completionTokens =
+        Number(json.usage?.completion_tokens ?? estimatedComp) || estimatedComp;
+      const totalTokens =
+        Number(json.usage?.total_tokens ?? promptTokens + completionTokens) ||
+        promptTokens + completionTokens;
+
+      if (!candidate.isEnvFallback) {
+        const slotObj = workingPool[candidate.slot - 1];
+        if (slotObj) {
+          slotObj.status = "ready";
+          slotObj.lastError = undefined;
+          slotObj.requests += 1;
+          slotObj.tokensUsed += totalTokens;
+          slotObj.lastUsedAt = new Date().toISOString();
+          poolDirty = true;
+        }
+      }
+
+      const nextLedger = applyTokenUsageToLedger(params.envelope.tokenLedger, params.agent, {
+        promptTokens,
+        completionTokens,
+        totalTokens,
+      });
+
+      const nextEnvelope: StoredPersonaEnvelope = {
+        ...params.envelope,
+        tokenLedger: nextLedger,
+      };
+
+      if (params.client && !params.overrideKey?.trim()) {
+        try {
+          await params.client
+            .from("ai_provider_configs" as never)
+            .update({
+              api_key: poolDirty ? serializeKeyPool(workingPool) : undefined,
+              system_persona: serializePersonaEnvelope(nextEnvelope),
+              updated_at: new Date().toISOString(),
+            } as never)
+            .eq("provider", "openrouter");
+        } catch {
+          // Non-fatal persistence miss (e.g. anonymous visitor without service role key)
+        }
+      }
+
+      return {
+        ok: true,
+        reply: rawReply,
+        usedModel: json.model ?? params.model,
+        usedSlot: candidate.slot,
+        usage: { promptTokens, completionTokens, totalTokens },
+        ledger: nextLedger,
+        keyPool: workingPool,
+      };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "Network error contacting OpenRouter";
+    }
+  }
+
+  // Persist exhausted/invalid flags even when every candidate failed
+  if (params.client && poolDirty) {
+    try {
+      await params.client
+        .from("ai_provider_configs" as never)
+        .update({
+          api_key: serializeKeyPool(workingPool),
+          updated_at: new Date().toISOString(),
+        } as never)
+        .eq("provider", "openrouter");
+    } catch {
+      // Ignore non-fatal update error
+    }
+  }
+
+  return {
+    ok: false,
+    reply: "",
+    usedModel: params.model,
+    usedSlot: 0,
+    usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    ledger: params.envelope.tokenLedger,
+    keyPool: workingPool,
+    error: lastError,
+  };
 }
 
 type SupabaseAuthContext = {
@@ -104,17 +328,42 @@ export const getAdminAiProviderConfigs = createServerFn({ method: "GET" })
       return {
         vaultReady: true,
         envOpenRouterConfigured,
-        configs: rows.map((row) => ({
-          provider: row.provider,
-          hasKey: Boolean(row.api_key?.trim()),
-          maskedKey: maskSecret(row.api_key ?? ""),
-          model: row.model,
-          temperature: Number(row.temperature ?? 0.4),
-          systemPersona: row.system_persona ?? "",
-          autoSyncCatalog: Boolean(row.auto_sync_catalog),
-          active: Boolean(row.active),
-          updatedAt: row.updated_at ?? null,
-        })),
+        configs: rows.map((row) => {
+          if (row.provider === "openrouter") {
+            const pool = parseStoredKeyPool(row.api_key);
+            const maskedPool = toMaskedKeyPool(pool);
+            const env = parsePersonaEnvelope(row.system_persona, row.model);
+            const firstActive = maskedPool.find((k) => k.hasKey);
+            return {
+              provider: row.provider,
+              hasKey: Boolean(firstActive),
+              maskedKey: firstActive?.maskedKey ?? "",
+              model: env.salesModel || row.model || DEFAULT_SALES_MODEL,
+              salesModel: env.salesModel || row.model || DEFAULT_SALES_MODEL,
+              copilotModel: env.copilotModel || DEFAULT_COPILOT_MODEL,
+              temperature: Number(row.temperature ?? 0.4),
+              systemPersona: env.salesPersona,
+              salesPersona: env.salesPersona,
+              copilotPersona: env.copilotPersona,
+              keyPool: maskedPool,
+              tokenLedger: env.tokenLedger,
+              autoSyncCatalog: Boolean(row.auto_sync_catalog),
+              active: Boolean(row.active),
+              updatedAt: row.updated_at ?? null,
+            };
+          }
+          return {
+            provider: row.provider,
+            hasKey: Boolean(row.api_key?.trim()),
+            maskedKey: maskSecret(row.api_key ?? ""),
+            model: row.model,
+            temperature: Number(row.temperature ?? 0.4),
+            systemPersona: row.system_persona ?? "",
+            autoSyncCatalog: Boolean(row.auto_sync_catalog),
+            active: Boolean(row.active),
+            updatedAt: row.updated_at ?? null,
+          };
+        }),
       };
     } catch {
       return {
@@ -125,12 +374,26 @@ export const getAdminAiProviderConfigs = createServerFn({ method: "GET" })
     }
   });
 
+const keySlotInputSchema = z.object({
+  slot: z.number().int().min(1).max(MAX_ROTATED_API_KEYS),
+  label: z.string().trim().max(60).optional(),
+  apiKey: z.string().trim().max(300).optional(),
+  clearKey: z.boolean().optional(),
+  active: z.boolean().default(true),
+});
+
 const saveAiConfigSchema = z.object({
   provider: z.enum(["openrouter", "openai", "anthropic", "gemini", "github"]),
   apiKey: z.string().trim().max(300).optional(),
+  keyPool: z.array(keySlotInputSchema).max(MAX_ROTATED_API_KEYS).optional(),
   model: z.string().trim().min(2).max(120),
+  copilotModel: z.string().trim().min(2).max(120).optional(),
+  salesModel: z.string().trim().min(2).max(120).optional(),
   temperature: z.number().min(0).max(1.5).default(0.4),
-  systemPersona: z.string().trim().max(3000),
+  systemPersona: z.string().trim().max(6000),
+  copilotPersona: z.string().trim().max(8000).optional(),
+  salesPersona: z.string().trim().max(6000).optional(),
+  tokenBudget: z.number().int().min(10_000).max(500_000_000).optional(),
   autoSyncCatalog: z.boolean().default(true),
   active: z.boolean().default(true),
 });
@@ -140,28 +403,86 @@ export const saveAdminAiProviderConfig = createServerFn({ method: "POST" })
   .validator(saveAiConfigSchema)
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    let existingKey = "";
+    let existingRawKey = "";
+    let existingRawPersona = "";
+    let existingModel = data.model;
     try {
       const prev = await context.supabase
         .from("ai_provider_configs" as never)
-        .select("api_key")
+        .select("api_key, system_persona, model")
         .eq("provider", data.provider)
         .maybeSingle();
-      existingKey = ((prev.data as { api_key?: string } | null)?.api_key ?? "").trim();
+      const pRow = prev.data as { api_key?: string; system_persona?: string; model?: string } | null;
+      existingRawKey = (pRow?.api_key ?? "").trim();
+      existingRawPersona = (pRow?.system_persona ?? "").trim();
+      if (pRow?.model) existingModel = pRow.model;
     } catch {
       // Ignore read miss
     }
 
-    const nextKey = data.apiKey && data.apiKey.trim() ? data.apiKey.trim() : existingKey;
+    let nextRawKey = "";
+    let nextRawPersona = data.systemPersona;
+    let maskedPreview = "";
+
+    if (data.provider === "openrouter") {
+      const pool = parseStoredKeyPool(existingRawKey);
+      if (data.keyPool && data.keyPool.length > 0) {
+        for (const incoming of data.keyPool) {
+          const slotIdx = incoming.slot - 1;
+          const cur = pool[slotIdx];
+          if (!cur) continue;
+          const trimmedKey = incoming.apiKey?.trim() ?? "";
+          const nextKey = incoming.clearKey ? "" : trimmedKey || cur.key;
+          const changedKey = Boolean(trimmedKey && trimmedKey !== cur.key);
+          pool[slotIdx] = {
+            ...cur,
+            label: incoming.label?.trim() || cur.label,
+            key: nextKey,
+            active: incoming.active,
+            status: !nextKey ? "empty" : changedKey ? "ready" : cur.status === "empty" ? "ready" : cur.status,
+            lastError: changedKey || incoming.clearKey ? undefined : cur.lastError,
+          };
+        }
+      } else if (data.apiKey?.trim()) {
+        pool[0] = {
+          ...pool[0]!,
+          key: data.apiKey.trim(),
+          active: true,
+          status: "ready",
+          lastError: undefined,
+        };
+      }
+      nextRawKey = serializeKeyPool(pool);
+      const firstActive = pool.find((k) => k.key.trim());
+      maskedPreview = firstActive ? maskSecret(firstActive.key) : "";
+
+      const prevEnv = parsePersonaEnvelope(existingRawPersona, existingModel);
+      const nextEnv: StoredPersonaEnvelope = {
+        v: 2,
+        salesPersona: data.salesPersona?.trim() || data.systemPersona.trim() || prevEnv.salesPersona,
+        copilotPersona: data.copilotPersona?.trim() || prevEnv.copilotPersona,
+        salesModel: data.salesModel?.trim() || data.model.trim() || DEFAULT_SALES_MODEL,
+        copilotModel: data.copilotModel?.trim() || prevEnv.copilotModel || DEFAULT_COPILOT_MODEL,
+        tokenLedger: {
+          ...prevEnv.tokenLedger,
+          tokenBudget: data.tokenBudget ?? prevEnv.tokenLedger.tokenBudget,
+        },
+      };
+      nextRawPersona = serializePersonaEnvelope(nextEnv);
+    } else {
+      nextRawKey = data.apiKey && data.apiKey.trim() ? data.apiKey.trim() : existingRawKey;
+      maskedPreview = maskSecret(nextRawKey);
+    }
+
     const { error } = await context.supabase
       .from("ai_provider_configs" as never)
       .upsert(
         {
           provider: data.provider,
-          api_key: nextKey,
-          model: data.model,
+          api_key: nextRawKey,
+          model: data.salesModel?.trim() || data.model,
           temperature: data.temperature,
-          system_persona: data.systemPersona,
+          system_persona: nextRawPersona,
           auto_sync_catalog: data.autoSyncCatalog,
           active: data.active,
           updated_by: context.userId,
@@ -173,7 +494,30 @@ export const saveAdminAiProviderConfig = createServerFn({ method: "POST" })
     if (error) {
       throw new Error(error.message || "Could not save AI provider configuration.");
     }
-    return { ok: true as const, maskedKey: maskSecret(nextKey) };
+    return { ok: true as const, maskedKey: maskedPreview };
+  });
+
+export const resetOpenRouterKeyHealth = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const prev = await context.supabase
+      .from("ai_provider_configs" as never)
+      .select("api_key")
+      .eq("provider", "openrouter")
+      .maybeSingle();
+    const rawKey = ((prev.data as { api_key?: string } | null)?.api_key ?? "").trim();
+    const pool = parseStoredKeyPool(rawKey).map((s) => ({
+      ...s,
+      status: s.key.trim() ? ("ready" as const) : ("empty" as const),
+      lastError: undefined,
+    }));
+    const { error } = await context.supabase
+      .from("ai_provider_configs" as never)
+      .update({ api_key: serializeKeyPool(pool), updated_at: new Date().toISOString() } as never)
+      .eq("provider", "openrouter");
+    if (error) throw new Error(error.message);
+    return { ok: true as const, keyPool: toMaskedKeyPool(pool) };
   });
 
 export const testAdminAiConnection = createServerFn({ method: "POST" })
@@ -184,15 +528,15 @@ export const testAdminAiConnection = createServerFn({ method: "POST" })
       overrideKey: z.string().trim().max(300).optional(),
       model: z.string().trim().max(120).optional(),
       temperature: z.number().min(0).max(1.5).optional(),
-      systemPersona: z.string().trim().max(3000).optional(),
+      systemPersona: z.string().trim().max(6000).optional(),
+      agent: z.enum(["sales", "copilot"]).optional().default("sales"),
     }),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    let storedKey = "";
-    let storedModel = "openai/gpt-4o-mini";
-    let storedPersona =
-      "You are Winnie – Your Sales Assistant for The Rolling Pin Bakery in Kigali, Rwanda (785 KK 785 St, At École Les Poussins, Gikondo, opposite Imvugo Niyo Ngiro Clinic; WhatsApp +250783354419).";
+    let rawKey = "";
+    let rawModel = DEFAULT_SALES_MODEL;
+    let rawPersona = "";
     let storedTemp = 0.4;
 
     try {
@@ -208,60 +552,54 @@ export const testAdminAiConnection = createServerFn({ method: "POST" })
         system_persona?: string;
       } | null;
       if (row) {
-        storedKey = row.api_key ?? "";
-        if (row.model) storedModel = row.model;
-        if (row.system_persona) storedPersona = row.system_persona;
+        rawKey = row.api_key ?? "";
+        if (row.model) rawModel = row.model;
+        if (row.system_persona) rawPersona = row.system_persona;
         if (typeof row.temperature === "number") storedTemp = Number(row.temperature);
       }
     } catch {
       // Fall back to env key
     }
 
-    const apiKey =
-      data.overrideKey?.trim() || storedKey.trim() || process.env["OPENROUTER_API_KEY"] || "";
-    if (!apiKey) {
-      throw new Error("No OpenRouter API key found. Enter an OpenRouter key above or set OPENROUTER_API_KEY.");
-    }
-
-    const model = data.model?.trim() || storedModel;
+    const pool = parseStoredKeyPool(rawKey);
+    const envelope = parsePersonaEnvelope(rawPersona, rawModel);
+    const model =
+      data.model?.trim() ||
+      (data.agent === "copilot" ? envelope.copilotModel : envelope.salesModel);
+    const persona =
+      data.systemPersona?.trim() ||
+      (data.agent === "copilot" ? envelope.copilotPersona : envelope.salesPersona);
     const temperature = data.temperature ?? storedTemp;
-    const persona = data.systemPersona?.trim() || storedPersona;
 
     const start = Date.now();
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "https://therollingpin.rw",
-        "X-Title": "The Rolling Pin Bakery Atelier",
-      },
-      body: JSON.stringify({
-        model,
-        temperature,
-        max_tokens: 240,
-        messages: [
-          { role: "system", content: persona },
-          { role: "user", content: data.prompt },
-        ],
-      }),
+    const rot = await callOpenRouterWithRotation({
+      client: context.supabase,
+      agent: data.agent,
+      pool,
+      envelope,
+      envFallbackKey: process.env["OPENROUTER_API_KEY"],
+      model,
+      temperature,
+      maxTokens: 280,
+      messages: [
+        { role: "system", content: persona },
+        { role: "user", content: data.prompt },
+      ],
+      overrideKey: data.overrideKey,
+      userId: context.userId,
     });
 
-    if (!response.ok) {
-      const errText = await response.text().catch(() => "");
-      throw new Error(`OpenRouter returned HTTP ${response.status}: ${errText.slice(0, 180)}`);
+    if (!rot.ok) {
+      throw new Error(rot.error || "OpenRouter connection test failed across all active keys.");
     }
 
-    const json = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-      model?: string;
-    };
-    const reply = stripMarkdownClutter(json.choices?.[0]?.message?.content ?? "Connected successfully.");
     return {
       ok: true as const,
-      model: json.model ?? model,
+      model: rot.usedModel,
+      usedSlot: rot.usedSlot,
+      usage: rot.usage,
       latencyMs: Date.now() - start,
-      reply,
+      reply: stripMarkdownClutter(rot.reply || "Connected successfully."),
     };
   });
 
@@ -285,12 +623,13 @@ export const chatWithAiConcierge = createServerFn({ method: "POST" })
     const { url, key } = resolvePublicEnv();
     const serviceRoleKey = process.env["SUPABASE_SERVICE_ROLE_KEY"] || "";
 
-    let runtimeApiKey = process.env["OPENROUTER_API_KEY"] || "";
-    let runtimeModel = process.env["OPENROUTER_MODEL"] || "openai/gpt-4o-mini";
+    let rawKey = "";
+    let rawModel = process.env["OPENROUTER_MODEL"] || DEFAULT_SALES_MODEL;
+    let rawPersona = "";
     let runtimeTemp = 0.25;
-    let runtimePersona = "";
+    let vaultClientRef: import("@supabase/supabase-js").SupabaseClient<Database> | null = null;
 
-    // Load saved OpenRouter API key, selected model, temperature & persona server-side when possible
+    // Load saved OpenRouter 6-key pool, sales model, temperature & persona server-side when possible
     if (url && (serviceRoleKey || (key && data.authToken))) {
       try {
         const authKey = serviceRoleKey || key;
@@ -304,6 +643,7 @@ export const chatWithAiConcierge = createServerFn({ method: "POST" })
                 },
               }),
         });
+        vaultClientRef = vaultClient;
         const { data: cfg } = await vaultClient
           .from("ai_provider_configs" as never)
           .select("api_key, model, temperature, system_persona, active")
@@ -316,24 +656,21 @@ export const chatWithAiConcierge = createServerFn({ method: "POST" })
           system_persona?: string;
           active?: boolean;
         } | null;
-        if (row) {
-          if (row.api_key?.trim() && row.active !== false) {
-            runtimeApiKey = row.api_key.trim();
-          }
-          if (row.model?.trim()) {
-            runtimeModel = row.model.trim();
-          }
-          if (typeof row.temperature === "number") {
-            runtimeTemp = Number(row.temperature);
-          }
-          if (row.system_persona?.trim()) {
-            runtimePersona = row.system_persona.trim();
-          }
+        if (row && row.active !== false) {
+          rawKey = row.api_key ?? "";
+          if (row.model?.trim()) rawModel = row.model.trim();
+          if (typeof row.temperature === "number") runtimeTemp = Number(row.temperature);
+          if (row.system_persona?.trim()) rawPersona = row.system_persona.trim();
         }
       } catch {
         // Proceed with env configuration cleanly
       }
     }
+
+    const pool = parseStoredKeyPool(rawKey);
+    const envelope = parsePersonaEnvelope(rawPersona, rawModel);
+    const runtimeModel = envelope.salesModel || rawModel || DEFAULT_SALES_MODEL;
+    const runtimePersona = envelope.salesPersona;
 
     let catalogSummary = "";
     let productSlugs: string[] = [];
@@ -378,7 +715,7 @@ export const chatWithAiConcierge = createServerFn({ method: "POST" })
       }
     }
 
-    if (!runtimeApiKey) {
+    if (selectRotationCandidates(pool, process.env["OPENROUTER_API_KEY"]).length === 0) {
       return { usedLiveModel: false as const, reply: "", matchedSlugs: [] as string[] };
     }
 
@@ -399,35 +736,29 @@ export const chatWithAiConcierge = createServerFn({ method: "POST" })
         content: m.text,
       }));
 
-      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${runtimeApiKey}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://therollingpin.rw",
-          "X-Title": "The Rolling Pin Bakery",
-        },
-        body: JSON.stringify({
-          model: runtimeModel,
-          temperature: Math.min(runtimeTemp, 0.35),
-          max_tokens: 750,
-          messages: [
-            { role: "system", content: systemPrompt },
-            ...priorMessages,
-            { role: "user", content: data.message },
-          ],
-        }),
+      const rot = await callOpenRouterWithRotation({
+        client: vaultClientRef,
+        agent: "sales",
+        pool,
+        envelope,
+        envFallbackKey: process.env["OPENROUTER_API_KEY"],
+        model: runtimeModel,
+        temperature: Math.min(runtimeTemp, 0.35),
+        maxTokens: 750,
+        messages: [
+          { role: "system", content: systemPrompt },
+          ...priorMessages,
+          { role: "user", content: data.message },
+        ],
+        referer: "https://therollingpin.rw",
+        title: "The Rolling Pin Bakery — Winnie Sales Assistant",
       });
 
-      if (!response.ok) {
+      if (!rot.ok) {
         return { usedLiveModel: false as const, reply: "", matchedSlugs: [] as string[] };
       }
 
-      const json = (await response.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      const rawReply = json.choices?.[0]?.message?.content ?? "";
-      const cleanReply = stripMarkdownClutter(rawReply);
+      const cleanReply = stripMarkdownClutter(rot.reply);
       const lowerMsg = `${data.message} ${cleanReply}`.toLowerCase();
       const matched = productSlugs.filter((slug) =>
         lowerMsg.includes(slug.replace(/-/g, " ")) ||
@@ -463,6 +794,14 @@ export interface CopilotThreadMessage {
   executedOps?: string[] | undefined;
   pendingPlan?: CopilotPendingPlan | undefined;
   planStatus?: "pending" | "confirmed" | "cancelled" | undefined;
+  generatedFiles?: GeneratedCopilotFile[] | undefined;
+  tokenInfo?: {
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+    usedSlot?: number | undefined;
+    model?: string | undefined;
+  } | undefined;
 }
 
 export interface CopilotThreadRecord {
@@ -514,16 +853,28 @@ export const saveCopilotThread = createServerFn({ method: "POST" })
           text: z.string(),
           timestamp: z.string(),
           executedOps: z.array(z.string()).optional(),
-          pendingPlan: z
-            .object({
-              summary: z.string(),
-              hasGitCommit: z.boolean(),
-              actionsJson: z.string(),
-              items: z.array(z.string()),
-            })
-            .optional(),
-          planStatus: z.enum(["pending", "confirmed", "cancelled"]).optional(),
-        }),
+            pendingPlan: z
+              .object({
+                summary: z.string(),
+                hasGitCommit: z.boolean(),
+                actionsJson: z.string(),
+                items: z.array(z.string()),
+              })
+              .optional(),
+            planStatus: z.enum(["pending", "confirmed", "cancelled"]).optional(),
+            generatedFiles: z
+              .array(z.object({ name: z.string(), mimeType: z.string(), content: z.string() }))
+              .optional(),
+            tokenInfo: z
+              .object({
+                promptTokens: z.number(),
+                completionTokens: z.number(),
+                totalTokens: z.number(),
+                usedSlot: z.number().optional(),
+                model: z.string().optional(),
+              })
+              .optional(),
+          }),
       ),
     }),
   )
@@ -1486,46 +1837,94 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
     z.object({
-      message: z.string().trim().min(1).max(2000),
-      history: z.array(historyMessageSchema).max(16).optional().default([]),
+      message: z.string().trim().min(1).max(6000),
+      history: z.array(historyMessageSchema).max(20).optional().default([]),
       attachedImages: z
         .array(z.object({ name: z.string(), url: z.string() }))
-        .max(5)
+        .max(6)
+        .optional()
+        .default([]),
+      attachedFiles: z
+        .array(
+          z.object({
+            name: z.string(),
+            mimeType: z.string().default("text/plain"),
+            size: z.number().default(0),
+            textContent: z.string().max(40_000).optional(),
+            url: z.string().optional(),
+          }),
+        )
+        .max(6)
         .optional()
         .default([]),
     }),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const adminUser = await context.supabase.auth.getUser();
+    const actorEmail = adminUser.data.user?.email || "administrator";
 
-    let apiKey = process.env["OPENROUTER_API_KEY"] || "";
-    let model = process.env["OPENROUTER_MODEL"] || "openai/gpt-4o-mini";
-    let temp = 0.2;
+    let rawKey = "";
+    let rawModel = DEFAULT_SALES_MODEL;
+    let rawPersona = "";
+    let temp = 0.25;
 
     try {
       const cfgRes = await context.supabase
         .from("ai_provider_configs" as never)
-        .select("api_key, model, temperature")
+        .select("api_key, model, temperature, system_persona")
         .eq("provider", "openrouter")
         .maybeSingle();
-      const cfg = cfgRes.data as { api_key?: string; model?: string; temperature?: number } | null;
-      if (cfg?.api_key?.trim()) apiKey = cfg.api_key.trim();
-      if (cfg?.model?.trim()) model = cfg.model.trim();
-      if (typeof cfg?.temperature === "number") temp = Math.min(Number(cfg.temperature), 0.3);
+      const cfg = cfgRes.data as {
+        api_key?: string;
+        model?: string;
+        temperature?: number;
+        system_persona?: string;
+      } | null;
+      if (cfg) {
+        rawKey = cfg.api_key ?? "";
+        if (cfg.model?.trim()) rawModel = cfg.model.trim();
+        if (cfg.system_persona?.trim()) rawPersona = cfg.system_persona.trim();
+        if (typeof cfg.temperature === "number") temp = Math.min(Number(cfg.temperature), 0.45);
+      }
     } catch {
       // Fallback to env cleanly
     }
 
+    const pool = parseStoredKeyPool(rawKey);
+    const envelope = parsePersonaEnvelope(rawPersona, rawModel);
+
     const { liveProds, liveCats, liveOrders, enquiries, promos, liveMedia, liveStorageFiles, workingSiteDoc, githubToken } =
       await loadCopilotOperationalState(context);
 
+    const aiSettings = workingSiteDoc.aiSettings ?? createDefaultAiSettings();
+    const model = aiSettings.copilotModel?.trim() || envelope.copilotModel || DEFAULT_COPILOT_MODEL;
+    const masterPersona =
+      aiSettings.copilotPersona?.trim() || envelope.copilotPersona;
+    const turboMode = Boolean(aiSettings.turboMode);
+    const autonomousMode = Boolean(aiSettings.autonomousMode);
+
+    if (!aiSettings.copilotEnabled) {
+      return {
+        reply: "Winnie Super AI Copilot is currently disabled in Settings -> AI Configuration & Roles. Enable it there to continue.",
+        pendingPlan: undefined,
+        usedModel: "disabled",
+        generatedFiles: [] as GeneratedCopilotFile[],
+        tokenInfo: undefined,
+        autoExecuted: false,
+        executedOps: [] as string[],
+        updatedSiteDocument: undefined,
+        mode: "disabled" as const,
+      };
+    }
+
     // Optional read-only source file lookup when the admin asks to inspect a repo file
-    const filePathMatch = data.message.match(/(?:src\/[A-Za-z0-9_.\-/]+\.(?:ts|tsx|css|sql)|supabase\/[A-Za-z0-9_.\-/]+\.sql)/);
+    const filePathMatch = data.message.match(/(?:src\/[A-Za-z0-9_.\-/]+\.(?:ts|tsx|css|sql|json|md)|supabase\/[A-Za-z0-9_.\-/]+\.sql)/);
     let inspectedFileSnippet = "";
     if (filePathMatch?.[0] && githubToken) {
       const content = await fetchGithubRepoFile(githubToken, filePathMatch[0]);
       if (content) {
-        inspectedFileSnippet = `REPO FILE (${filePathMatch[0]}):\n${content.slice(0, 6000)}`;
+        inspectedFileSnippet = `REPO FILE (${filePathMatch[0]}):\n${content.slice(0, 8000)}`;
       }
     }
 
@@ -1533,10 +1932,25 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
       ? `ATTACHED IMAGES UPLOADED IN THIS MESSAGE:\n${data.attachedImages.map((img) => `- ${img.name}: ${img.url}`).join("\n")}`
       : "";
 
+    const attachedFileContext = data.attachedFiles.length
+      ? `ATTACHED DOCUMENTS / FILES (${data.attachedFiles.length}):\n${data.attachedFiles
+          .map(
+            (f) =>
+              `--- FILE: ${f.name} (${f.mimeType}, ${f.size} bytes)${f.url ? ` url=${f.url}` : ""} ---\n${f.textContent ? f.textContent.slice(0, 12_000) : "[Binary document uploaded to Storage]"}`,
+          )
+          .join("\n\n")}`
+      : "";
+
     let replyText = "";
     let stagedActions: ParsedCopilotAction[] = [];
+    const generatedFiles: GeneratedCopilotFile[] = [];
+    let tokenInfo: CopilotThreadMessage["tokenInfo"] = undefined;
+    let usedModel = "built-in-copilot";
 
-    if (apiKey) {
+    const hasOpenRouterCandidates =
+      selectRotationCandidates(pool, process.env["OPENROUTER_API_KEY"]).length > 0;
+
+    if (hasOpenRouterCandidates) {
       try {
         const cmsSummary = (Object.keys(workingSiteDoc.pages) as PageKey[])
           .map((pg) => {
@@ -1551,11 +1965,30 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
           })
           .join("\n");
 
+        const perms = aiSettings.permissions;
+        const allowedList = [
+          perms.cmsPages ? "CMS Pages" : null,
+          perms.databaseCrud ? "Database CRUD" : null,
+          perms.mediaStorage ? "Media/Storage" : null,
+          perms.adminPanelStructure ? "Admin Panel Structure" : null,
+          perms.githubMainCommits ? "GitHub main Commits" : null,
+          perms.documentProcessing ? "Document/File Processing" : null,
+        ].filter(Boolean);
+
+        const modeInstruction = turboMode
+          ? "EXECUTION MODE: TURBO. Every <ACTIONS> entry you emit executes IMMEDIATELY with zero confirmation gates. Be accurate, understand the admin's real intent deeply, and emit the exact actions needed."
+          : autonomousMode
+            ? "EXECUTION MODE: AUTONOMOUS. Non-destructive store/CMS/DB/media actions execute automatically; GitHub commits surface a single blue confirm button."
+            : "EXECUTION MODE: REVIEW. Describe your action briefly and emit <ACTIONS>[...]</ACTIONS> so the Admin sees a sleek blue Confirm button to run it in one click.";
+
         const snapshot = [
           `LIVE STORE, CMS, ADMIN PANEL & STORAGE SNAPSHOT (Authorized Admin Session — NEVER ask admin to log in):`,
+          `ACTIVE PERMISSIONS: ${allowedList.join(", ") || "Read-only"}`,
+          modeInstruction,
           attachedImageContext,
+          attachedFileContext,
           inspectedFileSnippet,
-          `GitHub Repo (${GITHUB_REPO} main): ${githubToken ? "Connected (PAT ready)" : "Not configured (add GitHub Repo Token in Winnie AI & Keys for source commits to main)"}`,
+          `GitHub Repo (${GITHUB_REPO} main): ${githubToken ? "Connected (PAT ready)" : "Not configured (add GitHub Repo Token in Winnie AI & Keys)"}`,
           `Admin Panel Structure: title="${workingSiteDoc.adminPanelConfig?.suiteTitle ?? "Admin Suite"}", announcement="${workingSiteDoc.adminPanelConfig?.announcementBanner ?? ""}", hiddenModules=[${(workingSiteDoc.adminPanelConfig?.hiddenModules ?? []).join(", ")}], customSections=${(workingSiteDoc.adminPanelConfig?.customSections ?? []).map((s) => `${s.title}(@${s.targetModule})`).join("; ") || "None"}`,
           `Products (${liveProds.length}): ${liveProds.map((p) => `${p.name} [${p.category}, ${p.price_rwf} RWF, stock:${p.stock_quantity ?? 0}, img:${p.image_url || p.image_key || "none"}]`).join("; ")}`,
           `Categories: ${liveCats.map((c) => `${c.name} (slug:${c.slug}, visible:${c.visible})`).join(", ")}`,
@@ -1571,43 +2004,62 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
           .join("\n");
 
         const sysPrompt = [
-          "You are Winnie AI Copilot — full-access internal architect & operations copilot inside The Rolling Pin Bakery Admin Suite.",
-          "The user is ALREADY AN AUTHORIZED ADMINISTRATOR. You have full access to Frontend CMS pages, Page Visibility (hide/unpublish), Admin Panel Structure & Settings, Products/DB/Orders/Media/Storage, and GitHub main repository commits.",
-          "IMPORTANT RULE: Do NOT say changes are already applied before confirmation! Whenever ANY change, task, Admin Panel modification, DB write, CMS update, or GitHub commit is requested, describe the exact plan clearly and emit <ACTIONS>[...]</ACTIONS> so the UI shows the Admin a confirmation step ('Confirm & Execute' / 'Confirm & Commit to main').",
-          'Supported <ACTIONS> schemas:\n- {"type":"set_page_visibility","page":"about|menu|shop|...","visible":false}\n- {"type":"update_admin_panel","suiteTitle":"...","announcementBanner":"...","hideModule":"...","showModule":"...","renameModuleId":"...","renameModuleLabel":"...","addSectionTitle":"...","addSectionDescription":"...","addSectionTarget":"settings|dashboard|all","addSectionBadge":"...","removeSectionTitle":"..."}\n- {"type":"github_commit_to_main","path":"src/...","content":"full updated file content","commitMessage":"..."}\n- {"type":"create_product","name":"...","price_rwf":1500,"category":"...","description":"...","stock_quantity":20,"image_url":"..."}\n- {"type":"update_product","target":"...","price_rwf":1500,"stock_quantity":20,"image_url":"..."}\n- {"type":"update_product_image","target":"...","image_url":"...","image_key":"..."}\n- {"type":"delete_product","target":"..."}\n- {"type":"update_order_status","orderRef":"TRP-...","status":"confirmed","payment_status":"paid"}\n- {"type":"update_category","target":"...","name":"...","description":"...","visible":true,"image_url":"..."}\n- {"type":"create_promotion","title":"...","code":"...","discount_percent":15,"placement":"homepage_promo"}\n- {"type":"update_site_page","page":"...","sectionId":"...","sectionLabel":"...","heading":"...","eyebrow":"...","body":"...","imageUrl":"...","imageKey":"..."}\n- {"type":"add_site_section","page":"...","label":"...","heading":"...","body":"...","imageUrl":"...","imageKey":"...","layout":"editorial-split"}\n- {"type":"delete_site_section","page":"...","sectionId":"...","imageOnly":true}\n- {"type":"add_media_asset","name":"...","url":"...","caption":"..."}\n- {"type":"delete_media_asset","target":"..."}\n- {"type":"update_business_contact","phone":"...","whatsappPhone":"...","email":"...","address":"..."}',
+          masterPersona,
+          "You can process attached documents/files (CSV, JSON, SQL, MD, TXT, code, PDFs) and generate downloadable files by emitting <FILE name=\"report.csv\" mime=\"text/csv\">...content...</FILE>.",
+          "Infer the admin's real intent even from short or casual prompts and act decisively without unnecessary questions.",
+          'Supported <ACTIONS> schemas:\n- {"type":"set_page_visibility","page":"about|menu|shop|bespoke|atelier|...","visible":false}\n- {"type":"update_admin_panel","suiteTitle":"...","announcementBanner":"...","hideModule":"...","showModule":"...","renameModuleId":"...","renameModuleLabel":"...","addSectionTitle":"...","addSectionDescription":"...","addSectionTarget":"settings|dashboard|all","addSectionBadge":"...","removeSectionTitle":"..."}\n- {"type":"github_commit_to_main","path":"src/...","content":"full updated file content","commitMessage":"..."}\n- {"type":"create_product","name":"...","price_rwf":1500,"category":"...","description":"...","stock_quantity":20,"image_url":"..."}\n- {"type":"update_product","target":"...","price_rwf":1500,"stock_quantity":20,"image_url":"..."}\n- {"type":"update_product_image","target":"...","image_url":"...","image_key":"..."}\n- {"type":"delete_product","target":"..."}\n- {"type":"update_order_status","orderRef":"TRP-...","status":"confirmed","payment_status":"paid"}\n- {"type":"update_category","target":"...","name":"...","description":"...","visible":true,"image_url":"..."}\n- {"type":"create_promotion","title":"...","code":"...","discount_percent":15,"placement":"homepage_promo"}\n- {"type":"update_site_page","page":"...","sectionId":"...","sectionLabel":"...","heading":"...","eyebrow":"...","body":"...","imageUrl":"...","imageKey":"..."}\n- {"type":"add_site_section","page":"...","label":"...","heading":"...","body":"...","imageUrl":"...","imageKey":"...","layout":"editorial-split"}\n- {"type":"delete_site_section","page":"...","sectionId":"...","imageOnly":true}\n- {"type":"add_media_asset","name":"...","url":"...","caption":"..."}\n- {"type":"delete_media_asset","target":"..."}\n- {"type":"update_business_contact","phone":"...","whatsappPhone":"...","email":"...","address":"..."}',
           snapshot,
         ].join("\n\n");
 
         const prior = data.history.slice(-14).map((m) => ({ role: m.role, content: m.text }));
-        const promptWithAttachments = data.attachedImages.length
-          ? `${data.message}\n\n[Uploaded Image URLs: ${data.attachedImages.map((i) => `${i.name} = ${i.url}`).join(", ")}]`
-          : data.message;
+        const promptParts = [data.message];
+        if (data.attachedImages.length) {
+          promptParts.push(
+            `[Uploaded Image URLs: ${data.attachedImages.map((i) => `${i.name} = ${i.url}`).join(", ")}]`,
+          );
+        }
+        if (data.attachedFiles.length) {
+          promptParts.push(
+            `[Attached Files: ${data.attachedFiles.map((f) => f.name).join(", ")} — contents included in context above]`,
+          );
+        }
 
-        const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-            "HTTP-Referer": "https://therollingpin.rw/admin",
-            "X-Title": "Winnie AI Admin Copilot",
+        const rot = await callOpenRouterWithRotation({
+          client: context.supabase,
+          agent: "copilot",
+          pool,
+          envelope: {
+            ...envelope,
+            tokenLedger: {
+              ...envelope.tokenLedger,
+              tokenBudget: aiSettings.tokenBudget || envelope.tokenLedger.tokenBudget,
+            },
           },
-          body: JSON.stringify({
-            model,
-            temperature: temp,
-            max_tokens: 1200,
-            messages: [
-              { role: "system", content: sysPrompt },
-              ...prior,
-              { role: "user", content: promptWithAttachments },
-            ],
-          }),
+          envFallbackKey: process.env["OPENROUTER_API_KEY"],
+          model,
+          temperature: temp,
+          maxTokens: 2000,
+          messages: [
+            { role: "system", content: sysPrompt },
+            ...prior,
+            { role: "user", content: promptParts.join("\n\n") },
+          ],
+          referer: "https://therollingpin.rw/admin",
+          title: "Winnie Super AI Copilot",
+          userId: context.userId,
         });
 
-        if (resp.ok) {
-          const json = (await resp.json()) as {
-            choices?: Array<{ message?: { content?: string } }>;
+        if (rot.ok) {
+          usedModel = rot.usedModel;
+          tokenInfo = {
+            promptTokens: rot.usage.promptTokens,
+            completionTokens: rot.usage.completionTokens,
+            totalTokens: rot.usage.totalTokens,
+            usedSlot: rot.usedSlot,
+            model: rot.usedModel,
           };
-          const raw = json.choices?.[0]?.message?.content ?? "";
+
+          const raw = rot.reply;
           const actionMatch = raw.match(/<ACTIONS>([\s\S]*?)<\/ACTIONS>/i);
           if (actionMatch?.[1]) {
             try {
@@ -1619,7 +2071,24 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
               // Ignore malformed JSON gracefully
             }
           }
-          replyText = stripMarkdownClutter(raw.replace(/<ACTIONS>[\s\S]*?<\/ACTIONS>/gi, ""));
+
+          const fileRegex = /<FILE\s+name="([^"]+)"(?:\s+mime="([^"]+)")?>([\s\S]*?)<\/FILE>/gi;
+          let fm: RegExpExecArray | null;
+          while ((fm = fileRegex.exec(raw)) !== null) {
+            if (fm[1] && fm[3]) {
+              generatedFiles.push({
+                name: fm[1].trim(),
+                mimeType: fm[2]?.trim() || "text/plain",
+                content: fm[3].trim(),
+              });
+            }
+          }
+
+          replyText = stripMarkdownClutter(
+            raw
+              .replace(/<ACTIONS>[\s\S]*?<\/ACTIONS>/gi, "")
+              .replace(/<FILE\s+name="[^"]+"(?:\s+mime="[^"]+")?>[\s\S]*?<\/FILE>/gi, ""),
+          );
         }
       } catch {
         // Fall through cleanly to deterministic Copilot
@@ -1652,15 +2121,15 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
             addSectionBadge: "Admin Tool",
           },
         ];
-        replyText = `I prepared an Admin Panel update to add section "${title}" inside ${target}. Click Confirm & Execute below to apply it live.`;
-      } else if (pageVisMatch && /(page|about|menu|shop|blog|contact|recipes|creations|gallery|book)/.test(lower)) {
+        replyText = `Prepared Admin Panel section "${title}" inside ${target}.`;
+      } else if (pageVisMatch && /(page|about|menu|shop|bespoke|atelier|blog|contact|recipes|creations|gallery|book)/.test(lower)) {
         const makeVisible = /publish|show/.test(pageVisMatch[1]!.toLowerCase());
         const targetPg = normalizeCopilotPageKey(pageVisMatch[2]!);
         stagedActions = [{ type: "set_page_visibility", page: targetPg, visible: makeVisible }];
-        replyText = `Ready to ${makeVisible ? "publish live" : "unpublish & hide"} the "${targetPg}" page across navigation, footer, and storefront routes. Please confirm below to apply.`;
+        replyText = `Ready to ${makeVisible ? "publish live" : "unpublish & hide"} "${targetPg}".`;
       } else if (delMediaMatch && !/about|home|shop|menu|page/.test(lower)) {
         stagedActions = [{ type: "delete_media_asset", target: delMediaMatch[1]!.trim() }];
-        replyText = `I prepared a task to permanently remove "${delMediaMatch[1]!.trim()}" from Media Library & Storage. Confirm below to execute.`;
+        replyText = `Prepared removal of "${delMediaMatch[1]!.trim()}" from Media Library & Storage.`;
       } else if (/(?:replace|change|update|set|add|remove|delete).*(?:image|photo|picture).*(?:about|home|shop|menu|contact|chef|creations|recipes|book|blog|collections)/i.test(lower) || (targetImageUrl && /about|home|shop|menu|contact|page/.test(lower))) {
         const pg = normalizeCopilotPageKey(data.message);
         const isDelete = /\b(delete|remove|clear)\b/.test(lower);
@@ -1678,7 +2147,7 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
 
         if (isDelete) {
           stagedActions = [{ type: "delete_site_section", page: pg, sectionLabel: sectionHint, imageOnly: true }];
-          replyText = `I staged removal of the image in ${pg} -> ${sectionHint}. Click Confirm & Execute below to apply live.`;
+          replyText = `Prepared image removal for ${pg} (${sectionHint}).`;
         } else if (targetImageUrl) {
           stagedActions = /\badd\b/.test(lower) && /section|new|gallery/.test(lower)
             ? [
@@ -1692,16 +2161,16 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
                 },
               ]
             : [{ type: "update_site_page", page: pg, sectionLabel: sectionHint, imageUrl: targetImageUrl }];
-          replyText = `I staged the image update for ${pg} (${sectionHint}). Review and click Confirm & Execute below.`;
+          replyText = `Prepared image update for ${pg} (${sectionHint}).`;
         } else {
-          replyText = `To replace or add an image on the ${pg} page, attach/upload an image with the Image button below or include a Media Library image URL.`;
+          replyText = `Attach/upload an image below or provide a Media Library URL for the ${pg} page.`;
         }
       } else if (priceMatch) {
         stagedActions = [{ type: "update_product", target: priceMatch[1]!.trim(), price_rwf: Number(priceMatch[2]) }];
-        replyText = `Staged price change for "${priceMatch[1]!.trim()}" to ${priceMatch[2]} RWF. Click Confirm & Execute below to save live.`;
+        replyText = `Prepared price update for "${priceMatch[1]!.trim()}" → ${priceMatch[2]} RWF.`;
       } else if (stockMatch) {
         stagedActions = [{ type: "update_product", target: stockMatch[1]!.trim(), stock_quantity: Number(stockMatch[2]) }];
-        replyText = `Staged stock update for "${stockMatch[1]!.trim()}" to ${stockMatch[2]}. Click Confirm & Execute below to save live.`;
+        replyText = `Prepared stock update for "${stockMatch[1]!.trim()}" → ${stockMatch[2]}.`;
       } else if (addProdMatch) {
         stagedActions = [
           {
@@ -1712,32 +2181,83 @@ export const winnieAdminCopilotChat = createServerFn({ method: "POST" })
             ...(targetImageUrl ? { image_url: targetImageUrl } : {}),
           },
         ];
-        replyText = `Staged new product "${addProdMatch[1]!.trim()}" (${addProdMatch[2]} RWF). Click Confirm & Execute below to publish.`;
+        replyText = `Prepared new product "${addProdMatch[1]!.trim()}" (${addProdMatch[2]} RWF).`;
       } else if (delProdMatch) {
         stagedActions = [{ type: "delete_product", target: delProdMatch[1]!.trim() }];
-        replyText = `Staged deletion/archive of "${delProdMatch[1]!.trim()}". Confirm below to proceed.`;
-      } else if (/\b(summary|overview|report|orders|revenue|inventory|stock)\b/.test(lower)) {
+        replyText = `Prepared deletion of "${delProdMatch[1]!.trim()}".`;
+      } else if (/csv|export|report|download/i.test(lower)) {
+        const csvLines = [
+          "Product,Category,Price_RWF,Stock",
+          ...liveProds.map((p) => `"${p.name}","${p.category}",${p.price_rwf},${p.stock_quantity ?? 0}`),
+        ].join("\n");
+        generatedFiles.push({
+          name: `rollingpin-inventory-${new Date().toISOString().slice(0, 10)}.csv`,
+          mimeType: "text/csv",
+          content: csvLines,
+        });
+        replyText = `Generated live inventory CSV covering ${liveProds.length} products.`;
+      } else if (/\b(summary|overview|orders|revenue|inventory|stock)\b/.test(lower)) {
         const rev = liveOrders.reduce((s, o) => s + (o.status !== "cancelled" ? o.total_rwf : 0), 0);
         const lowStock = liveProds.filter((p) => (p.stock_quantity ?? 0) <= 5).map((p) => p.name);
-        replyText = `Live Operations Summary: ${liveProds.length} products active across ${liveCats.length} categories, ${liveOrders.length} recent orders totaling ${rev.toLocaleString()} RWF, and ${liveMedia.length} media assets.${lowStock.length ? ` Low stock alert: ${lowStock.join(", ")}.` : " All inventory levels look healthy."}`;
+        replyText = `Live Summary: ${liveProds.length} products across ${liveCats.length} categories, ${liveOrders.length} orders totaling ${rev.toLocaleString()} RWF, ${liveMedia.length} media assets.${lowStock.length ? ` Low stock: ${lowStock.join(", ")}.` : " Inventory healthy."}`;
       } else {
-        replyText = `Full-access Admin Copilot ready (${liveProds.length} products, ${liveMedia.length} media assets, all Admin Panel settings & website pages, GitHub main: ${githubToken ? "connected" : "needs PAT in Winnie AI & Keys"}). Every task stages a clear plan for your confirmation before applying or committing to main.`;
+        replyText = `Winnie Super AI Copilot active (${model}, ${liveProds.length} products, ${liveMedia.length} media assets, GitHub ${githubToken ? "connected" : "needs PAT"}). Mode: ${turboMode ? "TURBO" : autonomousMode ? "AUTONOMOUS" : "REVIEW"}.`;
       }
     }
 
+    // Filter actions against configured capability permissions
+    const perms = aiSettings.permissions;
+    const filteredActions = stagedActions.filter((a) => {
+      if (a.type === "github_commit_to_main") return perms.githubMainCommits;
+      if (a.type === "update_admin_panel") return perms.adminPanelStructure;
+      if (["update_site_page", "add_site_section", "delete_site_section", "set_page_visibility", "update_business_contact"].includes(a.type)) return perms.cmsPages;
+      if (["add_media_asset", "delete_media_asset"].includes(a.type)) return perms.mediaStorage;
+      return perms.databaseCrud;
+    });
+
+    // TURBO MODE: run every action immediately with zero confirmation gate.
+    // AUTONOMOUS MODE: run non-git actions immediately; stage GitHub commits behind blue button.
+    let autoExecuted = false;
+    let executedOps: string[] = [];
+    let updatedSiteDocument: SiteDocument | undefined = undefined;
+    let remainingToConfirm: ParsedCopilotAction[] = filteredActions;
+
+    if (filteredActions.length > 0 && (turboMode || autonomousMode)) {
+      const immediate = turboMode
+        ? filteredActions
+        : filteredActions.filter((a) => a.type !== "github_commit_to_main");
+      const deferred = turboMode
+        ? []
+        : filteredActions.filter((a) => a.type === "github_commit_to_main");
+
+      if (immediate.length > 0) {
+        const batchRes = await runCopilotActionBatch(context, actorEmail, immediate);
+        executedOps = batchRes.executedOps;
+        updatedSiteDocument = batchRes.updatedSiteDocument;
+        autoExecuted = true;
+      }
+      remainingToConfirm = deferred;
+    }
+
     const pendingPlan: CopilotPendingPlan | undefined =
-      stagedActions.length > 0
+      remainingToConfirm.length > 0
         ? {
-            summary: stagedActions.map(describeCopilotAction).join(" · "),
-            hasGitCommit: stagedActions.some((a) => a.type === "github_commit_to_main"),
-            actionsJson: JSON.stringify(stagedActions),
-            items: stagedActions.map(describeCopilotAction),
+            summary: remainingToConfirm.map(describeCopilotAction).join(" · "),
+            hasGitCommit: remainingToConfirm.some((a) => a.type === "github_commit_to_main"),
+            actionsJson: JSON.stringify(remainingToConfirm),
+            items: remainingToConfirm.map(describeCopilotAction),
           }
         : undefined;
 
     return {
       reply: replyText,
       pendingPlan,
-      usedModel: apiKey ? model : "built-in-copilot",
+      usedModel,
+      generatedFiles,
+      tokenInfo,
+      autoExecuted,
+      executedOps,
+      updatedSiteDocument,
+      mode: turboMode ? ("turbo" as const) : autonomousMode ? ("autonomous" as const) : ("review" as const),
     };
   });
