@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { LiveFrontendEditorCanvas } from "@/components/admin/LiveFrontendEditorCanvas";
 import { ModuleAnalyticsStrip } from "@/components/admin/ModuleAnalyticsStrip";
 import { Button } from "@/components/ui/button";
 import { categories, recipes } from "@/data/book";
@@ -38,7 +39,7 @@ import {
 } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 
-type EditorTab = "sections" | "recipes" | "master-book" | "business" | "checkpoints";
+type EditorTab = "live" | "sections" | "recipes" | "master-book" | "business" | "checkpoints";
 type ViewportMode = "desktop" | "tablet" | "mobile";
 
 const ALL_PAGES: PageKey[] = [
@@ -85,7 +86,7 @@ export function VisualSiteEditor({
     rollback,
   } = useSiteConfig(true);
 
-  const [activeTab, setActiveTab] = useState<EditorTab>("sections");
+  const [activeTab, setActiveTab] = useState<EditorTab>("live");
   const [selectedPage, setSelectedPage] = useState<PageKey>(initialPage ?? "home");
 
   useEffect(() => {
@@ -330,6 +331,7 @@ export function VisualSiteEditor({
       {/* Sub-navigation Tabs */}
       <div className="flex gap-2 overflow-x-auto pb-1">
         {[
+          { id: "live", label: "Live Website Canvas", icon: Monitor },
           { id: "sections", label: "Pages & Visual Builder", icon: Layers },
           { id: "recipes", label: "Recipes Manager", icon: Utensils },
           { id: "master-book", label: "Master Book Gallery", icon: BookOpen },
@@ -354,6 +356,16 @@ export function VisualSiteEditor({
       </div>
 
       {/* 1. PAGES & VISUAL BUILDER */}
+      {activeTab === "live" && (
+        <LiveFrontendEditorCanvas
+          actorEmail={actorEmail}
+          onPublishPage={(pg) => {
+            publishPage(pg, actorEmail);
+            toast.success(`Published ${PAGE_LABELS[pg]} live!`);
+          }}
+        />
+      )}
+
       {activeTab === "sections" && (
         <div className="space-y-4">
           {/* Page Selector + AI Quick Bar */}

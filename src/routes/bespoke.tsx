@@ -25,8 +25,11 @@ import {
   buildLocalDeliveryEstimate,
   DELIVERY_POLICY_FOOTNOTE,
   DELIVERY_POLICY_ITEMS,
+  getDestinationsByDistrict,
+  KIGALI_DISTRICTS,
   KIGALI_ZONE_GUIDE,
   type DeliveryEstimateResult,
+  type KigaliDistrict,
 } from "@/lib/kigali-delivery";
 import { createDefaultBespokeConfig, resolveSiteImage } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
@@ -93,12 +96,19 @@ function BespokeConfiguratorPage() {
 
   // Default fulfillment is DELIVERY
   const [fulfillment, setFulfillment] = useState<"delivery" | "pickup">("delivery");
+  const [selectedDistrict, setSelectedDistrict] = useState<KigaliDistrict | "">("");
+  const [selectedZoneNo, setSelectedZoneNo] = useState<string>("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [deliveryLoading, setDeliveryLoading] = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [deliveryEstimate, setDeliveryEstimate] = useState<DeliveryEstimateResult | null>(null);
   const [showRateGuide, setShowRateGuide] = useState(false);
+
+  const districtDestinations = useMemo(
+    () => (selectedDistrict ? getDestinationsByDistrict(selectedDistrict, deliveryDestinations) : []),
+    [selectedDistrict, deliveryDestinations],
+  );
 
   const [eventDate, setEventDate] = useState("");
   const [eventTime, setEventTime] = useState("14:00");
@@ -262,6 +272,17 @@ function BespokeConfiguratorPage() {
         },
       });
       setDeliveryEstimate(result);
+      if (result.matched) {
+        const matchedRow = deliveryDestinations.find(
+          (d) =>
+            d.destination.toLowerCase() === result.destinationName.toLowerCase() ||
+            d.destination.toLowerCase().startsWith(result.sectorOrArea.toLowerCase()),
+        );
+        if (matchedRow) {
+          setSelectedDistrict(matchedRow.district);
+          setSelectedZoneNo(matchedRow.no);
+        }
+      }
       if (result.resolvedAddress && !clean) {
         setDeliveryAddress(result.resolvedAddress);
       }
@@ -654,11 +675,85 @@ function BespokeConfiguratorPage() {
                             </button>
                           </div>
 
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            <label className="block">
+                              <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#6E5648]">
+                                1. Select District
+                              </span>
+                              <select
+                                value={selectedDistrict}
+                                onChange={(e) => {
+                                  const nextDist = e.target.value as KigaliDistrict | "";
+                                  setSelectedDistrict(nextDist);
+                                  setSelectedZoneNo("");
+                                  setDeliveryEstimate(null);
+                                }}
+                                className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E5D9CB] bg-white px-3 text-xs font-semibold outline-none focus:border-[#C68343] dark:border-[#33261F] dark:bg-[#1B130F]"
+                              >
+                                <option value="">Choose District…</option>
+                                {KIGALI_DISTRICTS.map((dist) => (
+                                  <option key={dist} value={dist}>
+                                    {dist} District
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+
+                            <label className="block">
+                              <span className="text-[0.68rem] font-semibold uppercase tracking-wider text-[#6E5648]">
+                                2. Select Sector / Zone
+                              </span>
+                              <select
+                                value={selectedZoneNo}
+                                disabled={!selectedDistrict}
+                                onChange={(e) => {
+                                  const no = e.target.value;
+                                  setSelectedZoneNo(no);
+                                  const dest = deliveryDestinations.find((d) => d.no === no);
+                                  if (dest) {
+                                    setDeliveryAddress(`${dest.destination}, ${dest.district}`);
+                                    setDeliveryEstimate({
+                                      matched: true,
+                                      destinationName: dest.destination,
+                                      district: dest.district,
+                                      sectorOrArea: dest.destination.split("(")[0]!.trim(),
+                                      zone: dest.zone,
+                                      priceMinRwf: dest.priceMinRwf,
+                                      priceMaxRwf: dest.priceMaxRwf,
+                                      priceLabel: isWeddingCake
+                                        ? `Custom quote (standard ${dest.priceLabel})`
+                                        : dest.priceLabel,
+                                      source: "table",
+                                      explanation: isWeddingCake
+                                        ? `Selected ${dest.destination} (${dest.district} District, Zone ${dest.zone}). Standard rate is ${dest.priceLabel}; wedding cakes receive custom transport confirmation.`
+                                        : `Selected ${dest.destination} (${dest.district} District, Zone ${dest.zone}) — exact delivery fee ${dest.priceLabel}.`,
+                                      requiresCustomQuote: isWeddingCake,
+                                      resolvedAddress: `${dest.destination}, ${dest.district}`,
+                                      policyNote: isWeddingCake
+                                        ? "Wedding Cake: Custom delivery arrangements and charges apply depending on cake size, design, destination and transportation requirements."
+                                        : DELIVERY_POLICY_FOOTNOTE,
+                                    });
+                                  }
+                                }}
+                                className="mt-1 min-h-[42px] w-full rounded-xl border border-[#E5D9CB] bg-white px-3 text-xs font-semibold outline-none focus:border-[#C68343] disabled:opacity-50 dark:border-[#33261F] dark:bg-[#1B130F]"
+                              >
+                                <option value="">
+                                  {selectedDistrict ? "Choose Zone / Area…" : "Pick District first"}
+                                </option>
+                                {districtDestinations.map((dest) => (
+                                  <option key={dest.no} value={dest.no}>
+                                    Zone {dest.zone} · {dest.destination} ({dest.priceLabel})
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          </div>
+
                           <div className="flex flex-col gap-2 sm:flex-row">
                             <input
                               value={deliveryAddress}
                               onChange={(e) => setDeliveryAddress(e.target.value)}
-                              placeholder="Enter sector, landmark or street (e.g. Remera, Kimironko, Gikondo)"
+                              placeholder="Or type street / landmark (e.g. near Amahoro Stadium, KK 785 St)"
                               className="min-h-[44px] w-full min-w-0 flex-1 rounded-xl border border-[#E5D9CB] bg-white px-3.5 text-sm outline-none focus:border-[#C68343] dark:border-[#33261F] dark:bg-[#1B130F]"
                             />
                             <button

@@ -121,6 +121,90 @@ export const DELIVERY_POLICY_ITEMS: DeliveryPolicyItem[] = [
 export const DELIVERY_POLICY_FOOTNOTE =
   "Standard delivery prices may vary depending on package size, weight, exact destination and road conditions. Locations outside the listed areas may require a separate quotation.";
 
+export const KIGALI_DISTRICTS = ["Kicukiro", "Nyarugenge", "Gasabo"] as const;
+export type KigaliDistrict = (typeof KIGALI_DISTRICTS)[number];
+
+/**
+ * Verified Kigali neighborhood GPS reference coordinates (lat, lng)
+ * covering all 34 official Rolling Pin delivery destinations.
+ */
+export const KIGALI_DESTINATION_COORDS: Record<string, { lat: number; lng: number }> = {
+  "01": { lat: -1.9765, lng: 30.0445 }, // Nyamirambo
+  "02": { lat: -1.9693, lng: 30.1045 }, // Sonatube
+  "03": { lat: -1.9692, lng: 30.0722 }, // Gikondo (Ecole Les Poussins / 785 KK 785 St)
+  "04": { lat: -1.9472, lng: 30.0443 }, // Kimisagara
+  "05": { lat: -1.9635, lng: 30.0561 }, // Rwezamenyo
+  "06": { lat: -1.9408, lng: 30.0573 }, // Muhima
+  "07": { lat: -1.9547, lng: 30.0564 }, // Gitega
+  "08": { lat: -1.9781, lng: 30.1011 }, // Kicukiro Centre
+  "09": { lat: -1.9562, lng: 30.1145 }, // Remera
+  "10": { lat: -1.9818, lng: 30.1112 }, // Niboye
+  "11": { lat: -1.9862, lng: 30.0952 }, // Kagarama
+  "12": { lat: -1.9958, lng: 30.0888 }, // Gatenga
+  "13": { lat: -1.9442, lng: 30.0897 }, // Kacyiru
+  "14": { lat: -1.9491, lng: 30.1258 }, // Kimironko
+  "15": { lat: -1.9349, lng: 30.1173 }, // Kibagabaga
+  "16": { lat: -1.9261, lng: 30.0609 }, // Gisozi
+  "17": { lat: -1.9369, lng: 30.0984 }, // Nyarutarama
+  "18": { lat: -1.9675, lng: 30.1394 }, // Kanombe
+  "19": { lat: -2.0124, lng: 30.1105 }, // Gahanga
+  "20": { lat: -1.9678, lng: 30.1243 }, // Kabeza
+  "21": { lat: -1.9806, lng: 30.1456 }, // Nyarugunga
+  "22": { lat: -1.9082, lng: 30.0928 }, // Kinyinya
+  "23": { lat: -1.9225, lng: 30.0439 }, // Gatsata
+  "24": { lat: -1.8942, lng: 30.0431 }, // Jabana
+  "25": { lat: -2.0052, lng: 30.2054 }, // Masaka
+  "26": { lat: -1.9825, lng: 30.2194 }, // Kabuga
+  "27": { lat: -1.9522, lng: 30.1653 }, // Ndera
+  "28": { lat: -1.9645, lng: 30.2041 }, // Rusororo
+  "29": { lat: -1.9182, lng: 30.1542 }, // Bumbogo
+  "30": { lat: -1.8832, lng: 30.0112 }, // Jali
+  "31": { lat: -1.9312, lng: 30.0085 }, // Kanyinya
+  "32": { lat: -1.8692, lng: 30.0882 }, // Nduba
+  "33": { lat: -1.8425, lng: 30.1215 }, // Rutunga
+  "34": { lat: -2.0258, lng: 30.0452 }, // Mageragere
+};
+
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function getDestinationsByDistrict(
+  district: string,
+  customList: KigaliDeliveryDestination[] = KIGALI_DELIVERY_DESTINATIONS,
+): KigaliDeliveryDestination[] {
+  return customList.filter((d) => d.district.toLowerCase() === district.toLowerCase());
+}
+
+/**
+ * Finds the exact nearest Kigali delivery destination using Haversine distance against
+ * verified neighborhood coordinates. Rejects coordinates outside Greater Kigali (> 24 km).
+ */
+export function findNearestKigaliDestinationByCoords(
+  lat: number,
+  lng: number,
+  customList: KigaliDeliveryDestination[] = KIGALI_DELIVERY_DESTINATIONS,
+): { destination: KigaliDeliveryDestination; distanceKm: number } | null {
+  let best: { destination: KigaliDeliveryDestination; distanceKm: number } | null = null;
+  for (const dest of customList) {
+    const coord = KIGALI_DESTINATION_COORDS[dest.no];
+    if (!coord) continue;
+    const distanceKm = haversineKm(lat, lng, coord.lat, coord.lng);
+    if (!best || distanceKm < best.distanceKm) {
+      best = { destination: dest, distanceKm };
+    }
+  }
+  if (!best || best.distanceKm > 24) return null;
+  return best;
+}
+
 export interface DeliveryEstimateResult {
   matched: boolean;
   destinationName: string;

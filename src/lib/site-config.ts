@@ -308,6 +308,17 @@ export interface AiSettingsConfig {
   permissions: AiCapabilityPermissions;
 }
 
+export interface SubcategoryDetail {
+  id: string;
+  categorySlug: string;
+  name: string;
+  description: string;
+  startingPriceRwf: number;
+  imageKey?: string | undefined;
+  imageUrl?: string | undefined;
+  visible: boolean;
+}
+
 export interface SiteDocument {
   business: BusinessConfig;
   pages: Record<PageKey, PageSection[]>;
@@ -315,6 +326,7 @@ export interface SiteDocument {
   adminPanelConfig?: AdminPanelConfig | undefined;
   bespokeConfig?: BespokeCakeConfig | undefined;
   aiSettings?: AiSettingsConfig | undefined;
+  categorySubcategories?: Record<string, SubcategoryDetail[]> | undefined;
   masterBook: MasterBookConfig;
   customRecipes: CustomRecipeEntry[];
   blogPosts: BlogPost[];
@@ -1304,6 +1316,7 @@ export function mergeSiteDocumentWithDefaults(partial?: Partial<SiteDocument> | 
         tokenBudget: Number(inc.tokenBudget) > 0 ? Number(inc.tokenBudget) : def.tokenBudget,
       };
     })(),
+    categorySubcategories: partial.categorySubcategories ?? base.categorySubcategories ?? {},
     operationalSettings: { ...base.operationalSettings, ...(partial.operationalSettings ?? {}) },
   };
 }

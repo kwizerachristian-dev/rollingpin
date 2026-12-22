@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Eye, Image as ImageIcon, Layers, MapPin, Pencil, Plus, RotateCcw, Save, Search, Share2, Tag, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, Eye, Image as ImageIcon, Layers, MapPin, Pencil, Plus, RotateCcw, Save, Search, Share2, Tag, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { bakeryPhotos } from "@/assets/bakery";
@@ -19,7 +19,7 @@ import {
   type MediaAssetRecord,
 } from "@/lib/commerce.functions";
 import { formatRwf } from "@/lib/catalog";
-import { resolveSiteImage } from "@/lib/site-config";
+import { resolveSiteImage, type SubcategoryDetail } from "@/lib/site-config";
 
 function slugify(value: string) {
   return value
@@ -361,9 +361,13 @@ export function AdminCategoriesFullPanel({
   mediaAssets: MediaAssetRecord[];
   onReload: () => Promise<void>;
 }) {
+  const { draft: siteDraft, mutate: mutateSite } = useSiteConfig(true);
   const [editing, setEditing] = useState<CategoryRecord | null>(null);
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [expandedCatId, setExpandedCatId] = useState<string | null>(null);
+  const [editingSub, setEditingSub] = useState<{ catId: string; sub: SubcategoryDetail } | null>(null);
+  const [subSaving, setSubSaving] = useState(false);
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -373,6 +377,128 @@ export function AdminCategoriesFullPanel({
   const [imageKey, setImageKey] = useState("");
   const [visible, setVisible] = useState(true);
   const [sortOrder, setSortOrder] = useState(1);
+
+  function getSubcategoryDetailsFor(cat: CategoryRecord): SubcategoryDetail[] {
+    const saved = siteDraft.categorySubcategories?.[cat.slug];
+    const names = cat.subcategories || [];
+    if (saved && saved.length > 0) {
+      // Ensure any DB subcategory string not yet in rich metadata appears automatically
+      const existingNames = new Set(saved.map((s) => s.name.toLowerCase()));
+      const extras = names
+        .filter((n) => !existingNames.has(n.toLowerCase()))
+        .map<SubcategoryDetail>((n) => ({
+          id: `${cat.slug}-${slugify(n)}`,
+          categorySlug: cat.slug,
+          name: n,
+          description: `Handcrafted ${n.toLowerCase()} inside our ${cat.name} collection.`,
+          startingPriceRwf: 0,
+          imageKey: cat.image_key || undefined,
+          imageUrl: cat.image_url || undefined,
+          visible: true,
+        }));
+      return [...saved, ...extras];
+    }
+    return names.map<SubcategoryDetail>((n) => ({
+      id: `${cat.slug}-${slugify(n)}`,
+      categorySlug: cat.slug,
+      name: n,
+      description: `Handcrafted ${n.toLowerCase()} inside our ${cat.name} collection.`,
+      startingPriceRwf: 0,
+      imageKey: cat.image_key || undefined,
+      imageUrl: cat.image_url || undefined,
+      visible: true,
+    }));
+  }
+
+  async function saveSubcategoryItem(cat: CategoryRecord, nextSub: SubcategoryDetail) {
+    setSubSaving(true);
+    try {
+      const currentList = getSubcategoryDetailsFor(cat);
+      const exists = currentList.some((s) => s.id === nextSub.id);
+      const updatedList = exists
+        ? currentList.map((s) => (s.id === nextSub.id ? nextSub : s))
+        : [...currentList, nextSub];
+      const nextNames = updatedList.map((s) => s.name.trim()).filter(Boolean);
+
+      // 1. Update real Supabase categories row subcategories array
+      await upsertAdminCategory({
+        data: {
+          id: cat.id,
+          slug: cat.slug,
+          name: cat.name,
+          description: cat.description,
+          image_url: cat.image_url || null,
+          image_key: cat.image_key || null,
+          subcategories: nextNames,
+          visible: cat.visible,
+          sort_order: cat.sort_order,
+        },
+      });
+
+      // 2. Persist rich subcategory metadata (description, price, image, visibility) to site_documents
+      mutateSite(
+        (d) => {
+          d.categorySubcategories = d.categorySubcategories ?? {};
+          d.categorySubcategories[cat.slug] = updatedList;
+        },
+        {
+          targetPage: "collections",
+          description: `${exists ? "Updated" : "Added"} subcategory "${nextSub.name}" in ${cat.name}`,
+          actor: "admin",
+          actorType: "admin",
+          autoPublish: true,
+        },
+      );
+
+      setEditingSub(null);
+      toast.success(`Saved subcategory "${nextSub.name}" in ${cat.name}.`);
+      await onReload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save subcategory.");
+    } finally {
+      setSubSaving(false);
+    }
+  }
+
+  async function deleteSubcategoryItem(cat: CategoryRecord, subId: string, subName: string) {
+    setSubSaving(true);
+    try {
+      const updatedList = getSubcategoryDetailsFor(cat).filter((s) => s.id !== subId);
+      const nextNames = updatedList.map((s) => s.name.trim()).filter(Boolean);
+      await upsertAdminCategory({
+        data: {
+          id: cat.id,
+          slug: cat.slug,
+          name: cat.name,
+          description: cat.description,
+          image_url: cat.image_url || null,
+          image_key: cat.image_key || null,
+          subcategories: nextNames,
+          visible: cat.visible,
+          sort_order: cat.sort_order,
+        },
+      });
+      mutateSite(
+        (d) => {
+          d.categorySubcategories = d.categorySubcategories ?? {};
+          d.categorySubcategories[cat.slug] = updatedList;
+        },
+        {
+          targetPage: "collections",
+          description: `Removed subcategory "${subName}" from ${cat.name}`,
+          actor: "admin",
+          actorType: "admin",
+          autoPublish: true,
+        },
+      );
+      toast.success(`Removed subcategory "${subName}".`);
+      await onReload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not remove subcategory.");
+    } finally {
+      setSubSaving(false);
+    }
+  }
 
   function openNew() {
     setEditing(null);
@@ -587,13 +713,28 @@ export function AdminCategoriesFullPanel({
                       ))}
                     </div>
                   )}
-                  <div className="mt-3 flex items-center gap-2">
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => openEdit(cat)}
                       className="inline-flex items-center gap-1 rounded-full border border-[#E7E2DA] px-3 py-1 text-[0.68rem] font-semibold hover:border-[#9A3412] dark:border-[#2E2723]"
                     >
                       <Pencil className="size-3" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedCatId((cur) => (cur === cat.id ? null : cat.id))}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#C68343]/60 bg-[#F4E6D4]/70 px-3 py-1 text-[0.68rem] font-bold text-[#5E172E] transition hover:bg-[#C68343] hover:text-[#1D120C] dark:bg-[#2A1C14] dark:text-[#E6B177]"
+                    >
+                      <Layers className="size-3" />
+                      Subcategories ({getSubcategoryDetailsFor(cat).length})
+                      <ChevronDown
+                        className={
+                          expandedCatId === cat.id
+                            ? "size-3 rotate-180 transition-transform"
+                            : "size-3 transition-transform"
+                        }
+                      />
                     </button>
                     <button
                       type="button"
@@ -605,6 +746,198 @@ export function AdminCategoriesFullPanel({
                   </div>
                 </div>
               </div>
+
+              {/* Expandable Subcategories Manager (Edit Description, Price, Image, Visibility or Add New) */}
+              {expandedCatId === cat.id && (
+                <div className="mt-4 space-y-3 border-t border-[#E5D9CB] pt-4 dark:border-[#33261F]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[0.68rem] font-bold uppercase tracking-wider text-[#6E5648]">
+                      Manage {cat.name} Subcategories
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingSub({
+                          catId: cat.id,
+                          sub: {
+                            id: `${cat.slug}-sub-${Date.now().toString(36)}`,
+                            categorySlug: cat.slug,
+                            name: "",
+                            description: "",
+                            startingPriceRwf: 0,
+                            imageKey: cat.image_key || undefined,
+                            imageUrl: cat.image_url || undefined,
+                            visible: true,
+                          },
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-full bg-[#1D120C] px-3 py-1 text-[0.68rem] font-semibold text-[#FAF6F0] dark:bg-[#C68343] dark:text-[#130D0A]"
+                    >
+                      <Plus className="size-3" /> Add Subcategory
+                    </button>
+                  </div>
+
+                  {editingSub && editingSub.catId === cat.id && (
+                    <div className="space-y-3 rounded-xl border border-[#C68343]/50 bg-[#FAF6F0] p-3.5 text-xs dark:border-[#33261F] dark:bg-[#130D0A]">
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <label className="block">
+                          <span className="font-semibold text-[#6E5648]">Subcategory Name *</span>
+                          <input
+                            value={editingSub.sub.name}
+                            onChange={(e) =>
+                              setEditingSub({
+                                catId: cat.id,
+                                sub: { ...editingSub.sub, name: e.target.value },
+                              })
+                            }
+                            placeholder="e.g. Signature Tarts"
+                            className="mt-1 min-h-[38px] w-full rounded-lg border border-[#E5D9CB] bg-white px-2.5 text-xs dark:border-[#33261F] dark:bg-[#1B130F]"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="font-semibold text-[#6E5648]">Starting Price (RWF)</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={editingSub.sub.startingPriceRwf}
+                            onChange={(e) =>
+                              setEditingSub({
+                                catId: cat.id,
+                                sub: {
+                                  ...editingSub.sub,
+                                  startingPriceRwf: Math.max(0, Number(e.target.value) || 0),
+                                },
+                              })
+                            }
+                            className="mt-1 min-h-[38px] w-full rounded-lg border border-[#E5D9CB] bg-white px-2.5 font-mono text-xs tabular-nums dark:border-[#33261F] dark:bg-[#1B130F]"
+                          />
+                        </label>
+                      </div>
+                      <label className="block">
+                        <span className="font-semibold text-[#6E5648]">Description</span>
+                        <textarea
+                          rows={2}
+                          value={editingSub.sub.description}
+                          onChange={(e) =>
+                            setEditingSub({
+                              catId: cat.id,
+                              sub: { ...editingSub.sub, description: e.target.value },
+                            })
+                          }
+                          className="mt-1 w-full rounded-lg border border-[#E5D9CB] bg-white p-2.5 text-xs dark:border-[#33261F] dark:bg-[#1B130F]"
+                        />
+                      </label>
+                      <ImagePickerField
+                        label="Subcategory Image"
+                        imageKey={editingSub.sub.imageKey ?? null}
+                        imageUrl={editingSub.sub.imageUrl ?? null}
+                        mediaAssets={mediaAssets}
+                        onChange={({ imageKey: nk, imageUrl: nu }) =>
+                          setEditingSub({
+                            catId: cat.id,
+                            sub: { ...editingSub.sub, imageKey: nk, imageUrl: nu },
+                          })
+                        }
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="inline-flex items-center gap-2 font-semibold">
+                          <input
+                            type="checkbox"
+                            checked={editingSub.sub.visible}
+                            onChange={(e) =>
+                              setEditingSub({
+                                catId: cat.id,
+                                sub: { ...editingSub.sub, visible: e.target.checked },
+                              })
+                            }
+                            className="accent-[#C68343]"
+                          />
+                          Visible
+                        </label>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingSub(null)}
+                            className="rounded-full border border-[#E5D9CB] px-3 py-1.5 text-[0.68rem] font-semibold"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={subSaving || !editingSub.sub.name.trim()}
+                            onClick={() => void saveSubcategoryItem(cat, editingSub.sub)}
+                            className="inline-flex items-center gap-1 rounded-full bg-[#C68343] px-4 py-1.5 text-[0.68rem] font-bold text-[#1D120C] disabled:opacity-50"
+                          >
+                            <Save className="size-3" /> {subSaving ? "Saving…" : "Save Subcategory"}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    {getSubcategoryDetailsFor(cat).map((sub) => {
+                      const subImg = resolveSiteImage(sub.imageKey, sub.imageUrl);
+                      return (
+                        <div
+                          key={sub.id}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5D9CB] bg-[#FAF6F0] p-2.5 text-xs dark:border-[#33261F] dark:bg-[#130D0A]"
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                            {subImg && (
+                              <img
+                                src={subImg.src}
+                                alt={sub.name}
+                                className="size-11 shrink-0 rounded-lg object-cover"
+                              />
+                            )}
+                            <div className="min-w-0">
+                              <p className="truncate font-bold text-[#1D120C] dark:text-[#F7EFE6]">
+                                {sub.name}{" "}
+                                {!sub.visible && (
+                                  <span className="ml-1 rounded bg-stone-200 px-1.5 py-0.5 text-[0.58rem] uppercase text-stone-600">
+                                    Hidden
+                                  </span>
+                                )}
+                              </p>
+                              <p className="line-clamp-1 text-[0.68rem] text-[#6E5648] dark:text-[#BCA89B]">
+                                {sub.description}
+                              </p>
+                              {sub.startingPriceRwf > 0 && (
+                                <p className="font-mono text-[0.65rem] font-bold text-[#C68343]">
+                                  from {formatRwf(sub.startingPriceRwf)}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setEditingSub({ catId: cat.id, sub })}
+                              className="rounded-full border border-[#E5D9CB] bg-white px-2.5 py-1 text-[0.65rem] font-semibold hover:border-[#C68343] dark:border-[#33261F] dark:bg-[#1B130F]"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              disabled={subSaving}
+                              onClick={() => void deleteSubcategoryItem(cat, sub.id, sub.name)}
+                              className="rounded-full border border-red-200 px-2.5 py-1 text-[0.65rem] font-semibold text-red-700 hover:bg-red-50"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {getSubcategoryDetailsFor(cat).length === 0 && (
+                      <p className="text-xs italic text-[#6E5648]">
+                        No subcategories yet. Click “Add Subcategory” to create one.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
               {matchingProducts.length > 0 && (
                 <div className="mt-3 border-t border-[#E7E2DA] pt-2.5 text-[0.7rem] text-[#78716C] dark:border-[#2E2723]">
                   Products:{" "}

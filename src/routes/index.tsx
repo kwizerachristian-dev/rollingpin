@@ -281,6 +281,8 @@ function SensoryHome() {
                 <article
                   key={p.id}
                   data-stagger-card
+                  data-product-id={p.id}
+                  data-product-slug={p.slug}
                   className="group overflow-hidden rounded-3xl border border-[#E5D9CB] bg-[#FDFBF8] shadow-2xs transition hover:border-[#C68343] dark:border-[#33261F] dark:bg-[#1B130F]"
                 >
                   <div className="relative aspect-[4/3] overflow-hidden bg-[#F2EAE0] dark:bg-[#211712]">

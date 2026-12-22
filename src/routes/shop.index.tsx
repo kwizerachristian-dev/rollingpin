@@ -309,6 +309,8 @@ function UnifiedShopPage() {
                   layout
                   layoutId={`card-${item.id}`}
                   key={item.id}
+                  data-product-id={item.source === "bakery" ? item.id : undefined}
+                  data-product-slug={item.slug}
                   className="group flex flex-col overflow-hidden rounded-3xl border border-[#E5D9CB] bg-[#FDFBF8] shadow-2xs transition hover:border-[#C68343] hover:shadow-lg dark:border-[#33261F] dark:bg-[#1B130F]"
                 >
                   <button

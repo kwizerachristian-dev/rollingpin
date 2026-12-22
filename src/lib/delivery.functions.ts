@@ -5,6 +5,7 @@ import type { Database } from "@/integrations/supabase/types";
 import {
   buildLocalDeliveryEstimate,
   DELIVERY_POLICY_FOOTNOTE,
+  findNearestKigaliDestinationByCoords,
   KIGALI_DELIVERY_DESTINATIONS,
   matchKigaliDestination,
   type DeliveryEstimateResult,
@@ -251,6 +252,31 @@ export const estimateKigaliDelivery = createServerFn({ method: "POST" })
           ? `GPS located you near ${directMatch.destination} (${directMatch.district} District, Zone ${directMatch.zone}) — ${directMatch.priceLabel}.`
           : local.explanation,
       };
+    }
+
+    // 1b. If GPS coordinates were shared, pinpoint exact nearest Kigali sector on our map
+    if (usedGps && typeof data.lat === "number" && typeof data.lng === "number") {
+      const nearest = findNearestKigaliDestinationByCoords(data.lat, data.lng, rates);
+      if (nearest) {
+        const d = nearest.destination;
+        return {
+          matched: true,
+          destinationName: d.destination,
+          district: d.district,
+          sectorOrArea: d.destination.split("(")[0]!.trim(),
+          zone: d.zone,
+          priceMinRwf: d.priceMinRwf,
+          priceMaxRwf: d.priceMaxRwf,
+          priceLabel: isWedding ? `Custom quote (standard ${d.priceLabel})` : d.priceLabel,
+          source: "gps_table",
+          resolvedAddress,
+          explanation: `GPS coordinates (${data.lat.toFixed(4)}, ${data.lng.toFixed(4)}) map to ${d.destination} in ${d.district} District · Zone ${d.zone} (~${nearest.distanceKm.toFixed(1)} km from sector center) — exact rate ${d.priceLabel}.`,
+          requiresCustomQuote: isWedding,
+          policyNote: isWedding
+            ? "Wedding Cake: Custom delivery arrangements and charges apply depending on cake size, design, destination and transportation requirements."
+            : DELIVERY_POLICY_FOOTNOTE,
+        };
+      }
     }
 
     // 2. AI district/sector/zone research using OpenRouter grounded strictly in official table

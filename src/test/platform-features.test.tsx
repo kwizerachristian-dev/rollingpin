@@ -32,6 +32,8 @@ import { ensureGsap, prefersReducedMotion } from "@/lib/motion";
 import {
   KIGALI_DELIVERY_DESTINATIONS,
   buildLocalDeliveryEstimate,
+  findNearestKigaliDestinationByCoords,
+  getDestinationsByDistrict,
   matchKigaliDestination,
 } from "@/lib/kigali-delivery";
 import {
@@ -492,5 +494,24 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     expect(aiCfg.permissions.githubMainCommits).toBe(true);
     expect(aiCfg.permissions.documentProcessing).toBe(true);
     expect(aiCfg.turboMode).toBe(false);
+
+    // Verify Kigali District → Zone dropdown filtering & Haversine GPS coordinate lookup
+    const kic = getDestinationsByDistrict("Kicukiro");
+    const nyar = getDestinationsByDistrict("Nyarugenge");
+    const gas = getDestinationsByDistrict("Gasabo");
+    expect(kic.length + nyar.length + gas.length).toBe(34);
+
+    const gikondoPin = findNearestKigaliDestinationByCoords(-1.9692, 30.0722);
+    expect(gikondoPin?.destination.destination).toBe("Gikondo");
+    expect(gikondoPin?.destination.zone).toBe(1);
+    expect(gikondoPin?.destination.priceMinRwf).toBe(1000);
+
+    const remeraPin = findNearestKigaliDestinationByCoords(-1.9562, 30.1145);
+    expect(remeraPin?.destination.destination).toBe("Remera");
+    expect(remeraPin?.destination.district).toBe("Gasabo");
+    expect(remeraPin?.destination.zone).toBe(2);
+
+    // Coordinates far outside Kigali must not falsely match a Kigali zone
+    expect(findNearestKigaliDestinationByCoords(-1.2921, 36.8219)).toBeNull();
   });
 });
