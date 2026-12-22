@@ -13,15 +13,8 @@ import {
 } from "@/components/site/SensoryMicroAnimations";
 import { useCart } from "@/hooks/use-cart";
 import { useSiteConfig } from "@/hooks/use-site-config";
-import {
-  enrichMenuItems,
-  enrichProducts,
-  resolveCounterLabel,
-  resolveShopCounter,
-  SHOP_COUNTERS,
-  type ShopCounterSlug,
-} from "@/lib/catalog";
-import { listMenuItems, listShopProducts } from "@/lib/catalog.functions";
+import { buildProductCounters, enrichProducts, type CollectionSlug } from "@/lib/catalog";
+import { listShopProducts } from "@/lib/catalog.functions";
 import { useCurrency } from "@/lib/currency";
 import { resolveSiteImage } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
@@ -40,10 +33,11 @@ interface UnifiedShopItem {
   priceRwf: number;
   imageKey: string | null;
   imageUrl?: string | undefined;
-  counter: ShopCounterSlug;
+  category: string;
+  collectionSlug: CollectionSlug;
   badge: string;
   isSupabaseBacked: boolean;
-  source: "bakery" | "cafe";
+  stockQuantity: number;
   sizes?: Array<{ label: string; priceDeltaRwf: number }>;
   flavours?: string[];
 }
@@ -56,11 +50,11 @@ export const Route = createFileRoute("/shop/")({
   }),
   head: () => ({
     meta: [
-      { title: "Boutique & Café Menu — The Rolling Pin Bakery & Atelier" },
+      { title: "Bakery Boutique — The Rolling Pin Bakery & Atelier" },
       {
         name: "description",
         content:
-          "Unified boutique covering Viennoiserie, Artisan Breads, Cakes, Tarts & Pies, Cupcakes & Cookies, Savouries, and Café Beverages.",
+          "Browse our live bakery catalogue of cakes, breads, pastries, treats, snacks, and savouries.",
       },
     ],
   }),
@@ -69,26 +63,26 @@ export const Route = createFileRoute("/shop/")({
 
 const OCCASION_CHIPS = [
   { id: "all", label: "All Occasions" },
-  { id: "morning", label: "Morning Coffee" },
+  { id: "morning", label: "Morning Treats" },
   { id: "office", label: "Office Box" },
   { id: "birthday", label: "Birthday Ready" },
 ] as const;
 
 function UnifiedShopPage() {
   const { counter: searchCounter, col: searchCol, q: searchQ } = Route.useSearch();
-  const initialCounter: ShopCounterSlug =
-    (searchCounter as ShopCounterSlug) ||
-    (searchCol === "breads"
-      ? "breads"
-      : searchCol === "cakes"
-        ? "cakes"
-        : searchCol === "snacks-savouries"
-          ? "savouries"
-          : searchCol === "pastries-treats"
-            ? "viennoiserie"
-            : "all");
+  const initialCounter = searchCounter || "all";
 
-  const [selectedCounter, setSelectedCounter] = useState<ShopCounterSlug>(initialCounter);
+  const [selectedCounter, setSelectedCounter] = useState<string>(initialCounter);
+  const [selectedCollection, setSelectedCollection] = useState<CollectionSlug | "">(
+    searchCounter
+      ? ""
+      : searchCol === "cakes" ||
+          searchCol === "breads" ||
+          searchCol === "pastries-treats" ||
+          searchCol === "snacks-savouries"
+        ? searchCol
+        : "",
+  );
   const [occasion, setOccasion] = useState<(typeof OCCASION_CHIPS)[number]["id"]>("all");
   const [query, setQuery] = useState(searchQ ?? "");
   const [activeItem, setActiveItem] = useState<UnifiedShopItem | null>(null);
@@ -107,14 +101,8 @@ function UnifiedShopPage() {
     staleTime: 60_000,
   });
 
-  const menuQuery = useQuery({
-    queryKey: ["restaurant-menu"],
-    queryFn: () => listMenuItems(),
-    staleTime: 60_000,
-  });
-
   const allItems: UnifiedShopItem[] = useMemo(() => {
-    const prods = enrichProducts(productsQuery.data ?? []).map<UnifiedShopItem>((p) => ({
+    return enrichProducts(productsQuery.data ?? []).map<UnifiedShopItem>((p) => ({
       id: p.id,
       slug: p.slug,
       name: p.name,
@@ -122,52 +110,59 @@ function UnifiedShopPage() {
       priceRwf: p.price_rwf,
       imageKey: p.image_key,
       imageUrl: p.imageUrl,
-      counter: resolveShopCounter(p.category, p.slug, p.name),
-      badge: p.category.toLowerCase().includes("cake") ? "Made Fresh" : "Baked Today",
+      category: p.category,
+      collectionSlug: p.collectionSlug,
+      badge: p.collectionSlug === "cakes" ? "Made Fresh" : "Baked Today",
       isSupabaseBacked: true,
-      source: "bakery",
+      stockQuantity: p.stockCount,
       sizes: p.sizes,
       flavours: p.flavours,
     }));
+  }, [productsQuery.data]);
 
-    const cafe = enrichMenuItems(menuQuery.data ?? []).map<UnifiedShopItem>((m) => ({
-      id: `menu-${m.id}`,
-      slug: m.slug,
-      name: m.name,
-      description: m.description,
-      priceRwf: m.price_rwf,
-      imageKey: m.imageKey,
-      counter: resolveShopCounter(m.category, m.slug, m.name),
-      badge: m.category === "Coffee & Drinks" ? "Atelier Bar" : "Served Daily",
-      isSupabaseBacked: false,
-      source: "cafe",
-    }));
-
-    return [...prods, ...cafe];
-  }, [productsQuery.data, menuQuery.data]);
+  const counters = useMemo(
+    () => buildProductCounters(enrichProducts(productsQuery.data ?? [])),
+    [productsQuery.data],
+  );
 
   const visibleItems = useMemo(() => {
     const cleanQ = query.trim().toLowerCase();
     return allItems.filter((item) => {
-      if (selectedCounter !== "all" && item.counter !== selectedCounter) return false;
-      if (occasion === "morning" && !["viennoiserie", "cafe", "breads"].includes(item.counter)) return false;
-      if (occasion === "office" && !["cupcakes-cookies", "viennoiserie", "savouries", "tarts-pies"].includes(item.counter)) return false;
-      if (occasion === "birthday" && !["cakes", "cupcakes-cookies", "tarts-pies"].includes(item.counter)) return false;
+      if (
+        selectedCounter !== "all" &&
+        item.category.trim().toLocaleLowerCase() !== selectedCounter.trim().toLocaleLowerCase()
+      )
+        return false;
+      if (selectedCollection && item.collectionSlug !== selectedCollection) return false;
+      if (occasion === "morning" && !["breads", "pastries-treats"].includes(item.collectionSlug))
+        return false;
+      if (
+        occasion === "office" &&
+        !["pastries-treats", "snacks-savouries"].includes(item.collectionSlug)
+      )
+        return false;
+      if (occasion === "birthday" && !["cakes", "pastries-treats"].includes(item.collectionSlug))
+        return false;
       if (cleanQ) {
-        return `${item.name} ${item.description} ${item.counter}`.toLowerCase().includes(cleanQ);
+        return `${item.name} ${item.description} ${item.category}`.toLowerCase().includes(cleanQ);
       }
       return true;
     });
-  }, [allItems, selectedCounter, occasion, query]);
+  }, [allItems, selectedCounter, selectedCollection, occasion, query]);
 
-  function addItemToBox(item: UnifiedShopItem, sizeDelta = 0, sizeLabel?: string, flavour?: string) {
+  function addItemToBox(
+    item: UnifiedShopItem,
+    sizeDelta = 0,
+    sizeLabel?: string,
+    flavour?: string,
+  ) {
     cart.add(
       {
         id: item.id,
         slug: item.slug,
         name: item.name,
         description: item.description,
-        category: resolveCounterLabel(item.counter),
+        category: item.category,
         price_rwf: item.priceRwf,
         image_key: item.imageKey,
         featured: false,
@@ -192,12 +187,14 @@ function UnifiedShopPage() {
       <section className="mx-auto max-w-7xl px-5 pb-8 md:px-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="eyebrow text-[#C68343]">The Unified Boutique · Bakery &amp; Café</p>
+            <p className="eyebrow text-[#C68343]">The Bakery Boutique</p>
             <h1 className="mt-2 font-display text-4xl font-semibold sm:text-6xl">
-              Today&apos;s <em className="font-normal text-[#5E172E] dark:text-[#E6B177]">Counters</em>
+              Today&apos;s{" "}
+              <em className="font-normal text-[#5E172E] dark:text-[#E6B177]">Counters</em>
             </h1>
             <p className="mt-2 max-w-xl text-sm text-[#6E5648] dark:text-[#BCA89B]">
-              One live boutique for croissants, hearth breads, tarts, cakes, savouries, and specialty café pours — properly categorized from our Gikondo kitchen.
+              Browse our live bakery products, organized by category and updated from our Gikondo
+              kitchen.
             </p>
           </div>
           <div className="flex items-center gap-2.5">
@@ -223,16 +220,21 @@ function UnifiedShopPage() {
         <div className="mx-auto max-w-7xl space-y-2.5 px-5 md:px-10">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex flex-1 gap-1.5 overflow-x-auto no-scrollbar">
-              {SHOP_COUNTERS.map((ctr) => {
-                const active = selectedCounter === ctr.slug;
+              {[{ category: "all" }, ...counters].map((ctr) => {
+                const active = selectedCounter === ctr.category;
                 return (
                   <button
-                    key={ctr.slug}
+                    key={ctr.category}
                     type="button"
-                    onClick={() => setSelectedCounter(ctr.slug)}
+                    onClick={() => {
+                      setSelectedCounter(ctr.category);
+                      setSelectedCollection("");
+                    }}
                     className={cn(
                       "relative min-h-[38px] shrink-0 rounded-full px-4 text-xs font-semibold transition",
-                      active ? "text-[#FAF6F0] dark:text-[#130D0A]" : "text-[#6E5648] hover:text-[#1D120C] dark:text-[#BCA89B]",
+                      active
+                        ? "text-[#FAF6F0] dark:text-[#130D0A]"
+                        : "text-[#6E5648] hover:text-[#1D120C] dark:text-[#BCA89B]",
                     )}
                   >
                     {active && (
@@ -242,7 +244,9 @@ function UnifiedShopPage() {
                         className="absolute inset-0 rounded-full bg-[#1D120C] dark:bg-[#C68343]"
                       />
                     )}
-                    <span className="relative z-10">{ctr.shortLabel}</span>
+                    <span className="relative z-10">
+                      {ctr.category === "all" ? "All" : ctr.category}
+                    </span>
                   </button>
                 );
               })}
@@ -254,7 +258,7 @@ function UnifiedShopPage() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search pastries, breads, espresso…"
+                placeholder="Search cakes, breads, pastries…"
                 className="min-h-[40px] w-full rounded-full border border-[#E5D9CB] bg-[#FDFBF8] pl-9 pr-4 text-xs outline-none focus:border-[#C68343] dark:border-[#33261F] dark:bg-[#1B130F]"
               />
             </div>
@@ -282,7 +286,7 @@ function UnifiedShopPage() {
 
       {/* Product Grid */}
       <section className="mx-auto max-w-7xl px-5 pt-10 md:px-10">
-        {productsQuery.isLoading || menuQuery.isLoading ? (
+        {productsQuery.isLoading ? (
           <RollingPinLoader />
         ) : visibleItems.length === 0 ? (
           <div className="rounded-3xl border border-[#E5D9CB] bg-[#FDFBF8] p-12 text-center dark:border-[#33261F] dark:bg-[#1B130F]">
@@ -291,6 +295,7 @@ function UnifiedShopPage() {
               type="button"
               onClick={() => {
                 setSelectedCounter("all");
+                setSelectedCollection("");
                 setOccasion("all");
                 setQuery("");
               }}
@@ -309,7 +314,7 @@ function UnifiedShopPage() {
                   layout
                   layoutId={`card-${item.id}`}
                   key={item.id}
-                  data-product-id={item.source === "bakery" ? item.id : undefined}
+                  data-product-id={item.id}
                   data-product-slug={item.slug}
                   className="group flex flex-col overflow-hidden rounded-3xl border border-[#E5D9CB] bg-[#FDFBF8] shadow-2xs transition hover:border-[#C68343] hover:shadow-lg dark:border-[#33261F] dark:bg-[#1B130F]"
                 >
@@ -346,13 +351,16 @@ function UnifiedShopPage() {
                       className="text-left"
                     >
                       <span className="text-[0.62rem] font-semibold uppercase tracking-wider text-[#6E5648] dark:text-[#BCA89B]">
-                        {resolveCounterLabel(item.counter)}
+                        {item.category}
                       </span>
                       <h2 className="mt-0.5 font-display text-2xl font-bold leading-snug text-[#1D120C] group-hover:text-[#5E172E] dark:text-[#F7EFE6] dark:group-hover:text-[#E6B177]">
                         {item.name}
                       </h2>
                       <p className="mt-1 line-clamp-1 text-xs text-[#6E5648] dark:text-[#BCA89B]">
                         {item.description}
+                      </p>
+                      <p className="mt-1 text-[0.68rem] font-semibold text-[#6E5648] dark:text-[#BCA89B]">
+                        Stock: {item.stockQuantity}
                       </p>
                     </button>
 
@@ -396,7 +404,11 @@ function UnifiedShopPage() {
                 {(() => {
                   const img = resolveSiteImage(activeItem.imageKey, activeItem.imageUrl);
                   return img ? (
-                    <img src={img.src} alt={activeItem.name} className="h-full w-full object-cover" />
+                    <img
+                      src={img.src}
+                      alt={activeItem.name}
+                      className="h-full w-full object-cover"
+                    />
                   ) : null;
                 })()}
                 <button
@@ -410,7 +422,7 @@ function UnifiedShopPage() {
               </div>
               <div className="space-y-4 p-6">
                 <div>
-                  <span className="eyebrow text-[#C68343]">{resolveCounterLabel(activeItem.counter)}</span>
+                  <span className="eyebrow text-[#C68343]">{activeItem.category}</span>
                   <h3 className="mt-1 font-display text-3xl font-bold">{activeItem.name}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-[#6E5648] dark:text-[#BCA89B]">
                     {activeItem.description}
@@ -465,7 +477,9 @@ function UnifiedShopPage() {
 
                 <div className="flex items-center justify-between border-t border-[#E5D9CB] pt-4 dark:border-[#33261F]">
                   <span className="font-display text-2xl font-bold tabular-nums text-[#C68343]">
-                    {formatPrice(activeItem.priceRwf + (activeItem.sizes?.[chosenSizeIdx]?.priceDeltaRwf ?? 0))}
+                    {formatPrice(
+                      activeItem.priceRwf + (activeItem.sizes?.[chosenSizeIdx]?.priceDeltaRwf ?? 0),
+                    )}
                   </span>
                   <button
                     type="button"

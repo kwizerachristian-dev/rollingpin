@@ -14,15 +14,19 @@ import { AuthSocialButtons } from "@/components/site/AuthSocialButtons";
 import { BakeryLogo } from "@/components/site/BakeryLogo";
 import { RollingPinAiAgent } from "@/components/site/RollingPinAiAgent";
 import { SiteHeader } from "@/components/site/SiteHeader";
-import { applySiteMutation, publishSitePage, rollbackSiteCheckpoint } from "@/hooks/use-site-config";
+import {
+  applySiteMutation,
+  publishSitePage,
+  rollbackSiteCheckpoint,
+} from "@/hooks/use-site-config";
 import { processAiMessage } from "@/lib/ai-agent-engine";
 import {
   ALL_SUBCATEGORIES,
   BAKERY_COLLECTIONS,
   PRODUCT_META_BY_SLUG,
+  buildProductCounters,
   enrichProducts,
   resolveProductTaxonomy,
-  resolveShopCounter,
 } from "@/lib/catalog";
 import { extractBakeryStoragePath } from "@/lib/commerce.functions";
 import { PICKUP_ADDRESS, PICKUP_LANDMARK, WHATSAPP_PHONE } from "@/lib/contact";
@@ -182,13 +186,19 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     expect(mainNav.getByText("FR")).toBeInTheDocument();
 
     fireEvent.click(mainNav.getByLabelText("Langue & Currency"));
-    fireEvent.click(within(mainNav.getByLabelText("Select Language and Currency")).getByText("USD"));
+    fireEvent.click(
+      within(mainNav.getByLabelText("Select Language and Currency")).getByText("USD"),
+    );
     expect(mainNav.getByText("USD")).toBeInTheDocument();
 
     fireEvent.click(mainNav.getByLabelText("Langue & Currency"));
-    fireEvent.click(within(mainNav.getByLabelText("Select Language and Currency")).getByText("English"));
+    fireEvent.click(
+      within(mainNav.getByLabelText("Select Language and Currency")).getByText("English"),
+    );
     fireEvent.click(mainNav.getByLabelText("Language & Currency"));
-    fireEvent.click(within(mainNav.getByLabelText("Select Language and Currency")).getByText("RWF"));
+    fireEvent.click(
+      within(mainNav.getByLabelText("Select Language and Currency")).getByText("RWF"),
+    );
   });
 
   it("opens the hamburger mobile drawer reliably at any scroll position outside <header>", async () => {
@@ -246,15 +256,62 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     expect(resolveProductTaxonomy("Whole Wheat Bread").collectionSlug).toBe("breads");
     expect(resolveProductTaxonomy("Croissants").collectionSlug).toBe("pastries-treats");
 
-    // Verify coffee, water, apple pie, and strawberry tart never fall back to "Cupcakes"
-    expect(resolveShopCounter("Coffee & Drinks", "espresso", "Espresso")).toBe("cafe");
-    expect(resolveShopCounter("Coffee & Drinks", "water", "Mineral Water")).toBe("cafe");
-    expect(resolveShopCounter("Pastries & Treats", "apple-pie", "Apple Pie")).toBe("tarts-pies");
-    expect(resolveShopCounter("Pastries & Treats", "strawberry-tart", "Strawberry Tart")).toBe("tarts-pies");
-    expect(resolveProductTaxonomy("Coffee & Drinks", "espresso").subcategoryName).not.toBe("Cupcakes");
+    expect(resolveProductTaxonomy("Coffee & Drinks", "espresso").subcategoryName).not.toBe(
+      "Cupcakes",
+    );
     expect(resolveProductTaxonomy("Coffee & Drinks", "water").subcategoryName).not.toBe("Cupcakes");
-    expect(resolveProductTaxonomy("Pastries & Treats", "apple-pie").subcategoryName).not.toBe("Cupcakes");
-    expect(resolveProductTaxonomy("Pastries & Treats", "strawberry-tart").subcategoryName).not.toBe("Cupcakes");
+    expect(resolveProductTaxonomy("Pastries & Treats", "apple-pie").subcategoryName).not.toBe(
+      "Cupcakes",
+    );
+    expect(resolveProductTaxonomy("Pastries & Treats", "strawberry-tart").subcategoryName).not.toBe(
+      "Cupcakes",
+    );
+  });
+
+  it("builds homepage and shop counters from populated database categories", () => {
+    const products = enrichProducts([
+      {
+        id: "cake-1",
+        slug: "birthday-cake",
+        name: "Birthday Cake",
+        description: "Vanilla cake",
+        category: "Cakes",
+        price_rwf: 12000,
+        stock_quantity: 3,
+        image_key: null,
+        featured: false,
+      },
+      {
+        id: "cake-2",
+        slug: "opera-cake",
+        name: "Opera Cake",
+        description: "Chocolate cake",
+        category: "Cakes",
+        price_rwf: 18000,
+        stock_quantity: 0,
+        image_key: null,
+        featured: false,
+      },
+      {
+        id: "bread-1",
+        slug: "white-bread",
+        name: "White Bread",
+        description: "Daily loaf",
+        category: "Breads",
+        price_rwf: 2500,
+        stock_quantity: 8,
+        image_key: null,
+        featured: false,
+      },
+    ]);
+
+    const counters = buildProductCounters(products);
+    expect(counters.map(({ category }) => category)).toEqual(["Cakes", "Breads"]);
+    expect(counters.map(({ collectionTitle }) => collectionTitle)).toEqual(["Cakes", "Breads"]);
+    expect(counters[0]?.products.map(({ name }) => name)).toEqual(["Birthday Cake", "Opera Cake"]);
+    expect(counters[0]?.products[0]?.stockCount).toBe(3);
+    expect(counters[0]?.products[1]?.stockCount).toBe(0);
+    expect(counters.some(({ category }) => category === "Snacks & Savouries")).toBe(false);
   });
 
   it("enforces AI admin vs public separation and supports checkpoint rollback", () => {
@@ -330,7 +387,9 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     await router.load();
     render(<RouterProvider router={router} />);
 
-    expect(await screen.findByRole("button", { name: /continue with google/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /continue with google/i }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /lovable/i })).not.toBeInTheDocument();
   });
 
@@ -365,7 +424,9 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     // Official Gikondo pickup address & WhatsApp number
     expect(WHATSAPP_PHONE).toBe("+250783354419");
     expect(PICKUP_ADDRESS).toBe("785 KK 785 St");
-    expect(PICKUP_LANDMARK).toBe("At École Les Poussins, Gikondo, opposite Imvugo Niyo Ngiro Clinic");
+    expect(PICKUP_LANDMARK).toBe(
+      "At École Les Poussins, Gikondo, opposite Imvugo Niyo Ngiro Clinic",
+    );
   });
 
   it("supports per-page Visual Site Editor publishing and exact menu product variations/taxonomy", () => {
@@ -379,13 +440,25 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
       (doc) => {
         if (doc.pages.menu[0]) doc.pages.menu[0].heading = "Edited Menu Heading";
       },
-      { targetPage: "menu", description: "Edit Menu heading", actor: "admin", actorType: "admin", autoPublish: false },
+      {
+        targetPage: "menu",
+        description: "Edit Menu heading",
+        actor: "admin",
+        actorType: "admin",
+        autoPublish: false,
+      },
     );
     applySiteMutation(
       (doc) => {
         if (doc.pages.blog[0]) doc.pages.blog[0].heading = "Staged Blog Heading";
       },
-      { targetPage: "blog", description: "Edit Blog heading", actor: "admin", actorType: "admin", autoPublish: false },
+      {
+        targetPage: "blog",
+        description: "Edit Blog heading",
+        actor: "admin",
+        actorType: "admin",
+        autoPublish: false,
+      },
     );
 
     const publishedMenuCp = publishSitePage("menu", "chefericnorman@gmail.com");
@@ -398,7 +471,11 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     expect(PRODUCT_META_BY_SLUG["strawberry-tartelettes"]?.sizes?.[0]?.priceDeltaRwf).toBe(0);
     expect(PRODUCT_META_BY_SLUG["strawberry-tartelettes"]?.sizes?.[1]?.priceDeltaRwf).toBe(18000);
     expect(PRODUCT_META_BY_SLUG["chocolate-tartlets"]?.sizes?.[1]?.priceDeltaRwf).toBe(18000);
-    expect(PRODUCT_META_BY_SLUG["cookies-packet"]?.flavours).toEqual(["Vanilla", "Marble", "Chocolate Chip"]);
+    expect(PRODUCT_META_BY_SLUG["cookies-packet"]?.flavours).toEqual([
+      "Vanilla",
+      "Marble",
+      "Chocolate Chip",
+    ]);
 
     // Apple pie must map to Pastries & Treats -> Pastries & Treats (never Meat Pies)
     const applePieTax = resolveProductTaxonomy("Pastries & Treats", "apple-pie");
@@ -447,7 +524,12 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     expect(weddingEst.policyNote).toMatch(/Wedding Cake/i);
 
     const cfg = createDefaultBespokeConfig();
-    expect(cfg.occasions.map((o) => o.id)).toEqual(["wedding", "birthday", "corporate", "anniversary"]);
+    expect(cfg.occasions.map((o) => o.id)).toEqual([
+      "wedding",
+      "birthday",
+      "corporate",
+      "anniversary",
+    ]);
     expect(cfg.occasions.find((o) => o.id === "wedding")?.sizes[0]?.priceRwf).toBeGreaterThan(
       cfg.occasions.find((o) => o.id === "birthday")?.sizes[0]?.priceRwf ?? 0,
     );
@@ -459,7 +541,9 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     expect(OPENROUTER_MODEL_OPTIONS.some((m) => m.id === "z-ai/glm-5.3")).toBe(true);
     expect(OPENROUTER_MODEL_OPTIONS.some((m) => m.id === "anthropic/claude-sonnet-4.6")).toBe(true);
     expect(OPENROUTER_MODEL_OPTIONS.some((m) => m.id === "google/gemini-3.5-flash")).toBe(true);
-    expect(OPENROUTER_MODEL_OPTIONS.some((m) => m.id === "anthropic/claude-3.5-sonnet")).toBe(false);
+    expect(OPENROUTER_MODEL_OPTIONS.some((m) => m.id === "anthropic/claude-3.5-sonnet")).toBe(
+      false,
+    );
     expect(normalizeOpenRouterModelId("anthropic/claude-3.5-sonnet", DEFAULT_COPILOT_MODEL)).toBe(
       "anthropic/claude-sonnet-4.6",
     );
@@ -476,7 +560,10 @@ describe("Rolling Pin luxury bakery storefront, i18n, routes, and governance", (
     expect(pool.length).toBe(6);
     expect(pool[0]?.key).toBe("sk-or-legacy-primary");
     pool[1] = { ...pool[1]!, key: "sk-or-backup-2", active: true, status: "ready" };
-    pool[0] = { ...pool[0]!, status: classifyOpenRouterFailure(402, "insufficient credits") ?? "exhausted" };
+    pool[0] = {
+      ...pool[0]!,
+      status: classifyOpenRouterFailure(402, "insufficient credits") ?? "exhausted",
+    };
 
     const reparsed = parseStoredKeyPool(serializeKeyPool(pool));
     const candidates = selectRotationCandidates(reparsed);

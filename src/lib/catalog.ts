@@ -20,67 +20,7 @@ export interface MenuItem {
   price_rwf: number;
 }
 
-export type CollectionSlug =
-  | "cakes"
-  | "breads"
-  | "pastries-treats"
-  | "snacks-savouries";
-
-export type ShopCounterSlug =
-  | "all"
-  | "viennoiserie"
-  | "breads"
-  | "cakes"
-  | "tarts-pies"
-  | "cupcakes-cookies"
-  | "savouries"
-  | "cafe";
-
-export const SHOP_COUNTERS: Array<{
-  slug: ShopCounterSlug;
-  label: string;
-  shortLabel: string;
-  description: string;
-}> = [
-  { slug: "all", label: "All Fresh Bakes", shortLabel: "All", description: "Everything from our 4:30 AM Gikondo hearth" },
-  { slug: "viennoiserie", label: "Viennoiserie", shortLabel: "Viennoiserie", description: "Cultured-butter croissants, pain chocolat, muffins & donuts" },
-  { slug: "breads", label: "Artisan Breads", shortLabel: "Breads", description: "White, brown, salt & whole-wheat loaves baked daily" },
-  { slug: "cakes", label: "Cakes", shortLabel: "Cakes", description: "Birthday, chocolate, marble, banana loaf & bespoke tiers" },
-  { slug: "tarts-pies", label: "Tarts & Pies", shortLabel: "Tarts & Pies", description: "Glazed strawberry, dark ganache, mixed fruit & apple pie" },
-  { slug: "cupcakes-cookies", label: "Cupcakes & Cookies", shortLabel: "Cupcakes & Cookies", description: "Hand-piped cupcake boxes & crisp butter cookies" },
-  { slug: "savouries", label: "Savouries", shortLabel: "Savouries", description: "Samosas, flaky sausage rolls & warm meat pies" },
-  { slug: "cafe", label: "Café & Beverages", shortLabel: "Café", description: "Breakfast plates, espresso, cappuccino, hot cocoa & juice" },
-];
-
-export function resolveShopCounter(rawCategory: string, slug = "", name = ""): ShopCounterSlug {
-  const txt = `${rawCategory} ${slug} ${name}`.toLowerCase();
-  if (/coffee|espresso|cappuccino|hot-chocolate|hot chocolate|juice|water|beverage|drink|breakfast|brioche-and-preserves/.test(txt)) {
-    return "cafe";
-  }
-  if (/samosa|sausage|meat pie|savouri|snack/.test(txt)) {
-    return "savouries";
-  }
-  if (/tart|pie|apple-pie/.test(txt)) {
-    return "tarts-pies";
-  }
-  if (/cupcake|cookie|biscuit|sable/.test(txt)) {
-    return "cupcakes-cookies";
-  }
-  if (/croissant|pain chocolat|pain-chocolat|muffin|donut|viennoiserie|pastry/.test(txt)) {
-    return "viennoiserie";
-  }
-  if (/cake|banana loaf|banana-loaf|opera|mousse|pavlova/.test(txt)) {
-    return "cakes";
-  }
-  if (/bread|loaf|baguette|roll|wheat|brown|salt-bread/.test(txt)) {
-    return "breads";
-  }
-  return "cakes";
-}
-
-export function resolveCounterLabel(counter: ShopCounterSlug): string {
-  return SHOP_COUNTERS.find((c) => c.slug === counter)?.label ?? "Fresh Bakes";
-}
+export type CollectionSlug = "cakes" | "breads" | "pastries-treats" | "snacks-savouries";
 
 export type SubcategoryName =
   | "Wedding Cakes"
@@ -356,13 +296,30 @@ export function resolveProductTaxonomy(
 
   // Snacks & Savouries (keep Apple Pie out of Meat Pies)
   if (cat.includes("samosa") || s.includes("samosa")) {
-    return { collectionSlug: "snacks-savouries", collectionTitle: "Snacks & Savouries", subcategoryName: "Samosas" };
+    return {
+      collectionSlug: "snacks-savouries",
+      collectionTitle: "Snacks & Savouries",
+      subcategoryName: "Samosas",
+    };
   }
   if (cat.includes("sausage") || s.includes("sausage")) {
-    return { collectionSlug: "snacks-savouries", collectionTitle: "Snacks & Savouries", subcategoryName: "Sausage Rolls" };
+    return {
+      collectionSlug: "snacks-savouries",
+      collectionTitle: "Snacks & Savouries",
+      subcategoryName: "Sausage Rolls",
+    };
   }
-  if (cat.includes("meat pie") || cat.includes("savouries") || cat.includes("snacks") || (s.includes("pie") && !s.includes("apple"))) {
-    return { collectionSlug: "snacks-savouries", collectionTitle: "Snacks & Savouries", subcategoryName: "Meat Pies" };
+  if (
+    cat.includes("meat pie") ||
+    cat.includes("savouries") ||
+    cat.includes("snacks") ||
+    (s.includes("pie") && !s.includes("apple"))
+  ) {
+    return {
+      collectionSlug: "snacks-savouries",
+      collectionTitle: "Snacks & Savouries",
+      subcategoryName: "Meat Pies",
+    };
   }
 
   // Cakes (check before Breads so Banana Loaf maps to Cakes when in Cakes category)
@@ -373,54 +330,128 @@ export function resolveProductTaxonomy(
     return { collectionSlug: "cakes", collectionTitle: "Cakes", subcategoryName: "Custom Cakes" };
   }
   if ((cat.includes("cake") && !cat.includes("cupcake")) || s.includes("banana-loaf")) {
-    return { collectionSlug: "cakes", collectionTitle: "Cakes", subcategoryName: "Birthday & Celebration Cakes" };
+    return {
+      collectionSlug: "cakes",
+      collectionTitle: "Cakes",
+      subcategoryName: "Birthday & Celebration Cakes",
+    };
   }
 
   // Breads
   if (cat.includes("whole wheat") || s.includes("whole-wheat") || s.includes("wheat-bread")) {
-    return { collectionSlug: "breads", collectionTitle: "Breads", subcategoryName: "Whole Wheat Bread" };
+    return {
+      collectionSlug: "breads",
+      collectionTitle: "Breads",
+      subcategoryName: "Whole Wheat Bread",
+    };
   }
   if (cat.includes("brown") || s.includes("brown")) {
     return { collectionSlug: "breads", collectionTitle: "Breads", subcategoryName: "Brown Bread" };
   }
-  if (cat.includes("white") || cat.includes("bread") || s.includes("loaf") || s.includes("baguette")) {
+  if (
+    cat.includes("white") ||
+    cat.includes("bread") ||
+    s.includes("loaf") ||
+    s.includes("baguette")
+  ) {
     return { collectionSlug: "breads", collectionTitle: "Breads", subcategoryName: "White Bread" };
   }
 
   // Café, Beverages & Breakfast (NEVER map drinks/coffee/water to Cupcakes)
-  if (cat.includes("coffee") || cat.includes("drink") || cat.includes("beverage") || /espresso|cappuccino|hot-chocolate|juice|water/.test(s)) {
-    return { collectionSlug: "pastries-treats", collectionTitle: "Café & Beverages", subcategoryName: "Café & Beverages" };
+  if (
+    cat.includes("coffee") ||
+    cat.includes("drink") ||
+    cat.includes("beverage") ||
+    /espresso|cappuccino|hot-chocolate|juice|water/.test(s)
+  ) {
+    return {
+      collectionSlug: "pastries-treats",
+      collectionTitle: "Café & Beverages",
+      subcategoryName: "Café & Beverages",
+    };
   }
   if (cat.includes("breakfast") || s.includes("breakfast") || s.includes("brioche")) {
-    return { collectionSlug: "pastries-treats", collectionTitle: "Café & Beverages", subcategoryName: "Breakfast & Bakery" };
+    return {
+      collectionSlug: "pastries-treats",
+      collectionTitle: "Café & Beverages",
+      subcategoryName: "Breakfast & Bakery",
+    };
   }
 
   // Tarts & Pies (NEVER map tarts/apple pie to Cupcakes or Meat Pies)
   if (cat.includes("tart") || s.includes("tart") || s.includes("apple-pie")) {
-    return { collectionSlug: "pastries-treats", collectionTitle: "Pastries & Treats", subcategoryName: "Tarts & Pies" };
+    return {
+      collectionSlug: "pastries-treats",
+      collectionTitle: "Pastries & Treats",
+      subcategoryName: "Tarts & Pies",
+    };
   }
 
   // Pastries & Treats
   if (cat.includes("cupcake") || s.includes("cupcake")) {
-    return { collectionSlug: "pastries-treats", collectionTitle: "Pastries & Treats", subcategoryName: "Cupcakes" };
+    return {
+      collectionSlug: "pastries-treats",
+      collectionTitle: "Pastries & Treats",
+      subcategoryName: "Cupcakes",
+    };
   }
   if (cat.includes("muffin") || s.includes("muffin")) {
-    return { collectionSlug: "pastries-treats", collectionTitle: "Pastries & Treats", subcategoryName: "Muffins" };
+    return {
+      collectionSlug: "pastries-treats",
+      collectionTitle: "Pastries & Treats",
+      subcategoryName: "Muffins",
+    };
   }
-  if (cat.includes("cookie") || s.includes("cookie") || s.includes("sable") || s.includes("biscuit")) {
-    return { collectionSlug: "pastries-treats", collectionTitle: "Pastries & Treats", subcategoryName: "Cookies" };
+  if (
+    cat.includes("cookie") ||
+    s.includes("cookie") ||
+    s.includes("sable") ||
+    s.includes("biscuit")
+  ) {
+    return {
+      collectionSlug: "pastries-treats",
+      collectionTitle: "Pastries & Treats",
+      subcategoryName: "Cookies",
+    };
   }
   if (cat.includes("donut") || s.includes("donut")) {
-    return { collectionSlug: "pastries-treats", collectionTitle: "Pastries & Treats", subcategoryName: "Donuts" };
+    return {
+      collectionSlug: "pastries-treats",
+      collectionTitle: "Pastries & Treats",
+      subcategoryName: "Donuts",
+    };
   }
-  if (cat.includes("croissant") || cat.includes("pastry") || cat.includes("viennoiserie") || s.includes("croissant") || s.includes("pain-chocolat")) {
-    return { collectionSlug: "pastries-treats", collectionTitle: "Pastries & Treats", subcategoryName: "Croissants" };
+  if (
+    cat.includes("croissant") ||
+    cat.includes("pastry") ||
+    cat.includes("viennoiserie") ||
+    s.includes("croissant") ||
+    s.includes("pain-chocolat")
+  ) {
+    return {
+      collectionSlug: "pastries-treats",
+      collectionTitle: "Pastries & Treats",
+      subcategoryName: "Croissants",
+    };
   }
-  if (cat.includes("dessert") || s.includes("opera") || s.includes("mousse") || s.includes("pavlova")) {
-    return { collectionSlug: "cakes", collectionTitle: "Cakes", subcategoryName: "Desserts & Entremets" };
+  if (
+    cat.includes("dessert") ||
+    s.includes("opera") ||
+    s.includes("mousse") ||
+    s.includes("pavlova")
+  ) {
+    return {
+      collectionSlug: "cakes",
+      collectionTitle: "Cakes",
+      subcategoryName: "Desserts & Entremets",
+    };
   }
 
-  return { collectionSlug: "pastries-treats", collectionTitle: "Pastries & Treats", subcategoryName: "Croissants" };
+  return {
+    collectionSlug: "pastries-treats",
+    collectionTitle: "Pastries & Treats",
+    subcategoryName: "Croissants",
+  };
 }
 
 export function mapShopCategory(raw: string, slug = ""): SubcategoryName {
@@ -432,7 +463,16 @@ export const PRODUCT_META_BY_SLUG: Record<
   Partial<
     Pick<
       EnrichedProduct,
-      "stockCount" | "leadTime" | "ingredientsInfo" | "dietary" | "sizes" | "flavours" | "toppings" | "tiers" | "customizable" | "image_key"
+      | "stockCount"
+      | "leadTime"
+      | "ingredientsInfo"
+      | "dietary"
+      | "sizes"
+      | "flavours"
+      | "toppings"
+      | "tiers"
+      | "customizable"
+      | "image_key"
     >
   >
 > = {
@@ -452,7 +492,8 @@ export const PRODUCT_META_BY_SLUG: Record<
   "strawberry-tartelettes": {
     stockCount: 24,
     leadTime: "Baked fresh daily",
-    ingredientsInfo: "Crisp sweet shortcrust pastry, vanilla pastry cream, glazed fresh strawberries.",
+    ingredientsInfo:
+      "Crisp sweet shortcrust pastry, vanilla pastry cream, glazed fresh strawberries.",
     sizes: [
       { label: "1 Piece", priceDeltaRwf: 0 },
       { label: "Box", priceDeltaRwf: 18000 },
@@ -502,7 +543,8 @@ export const PRODUCT_META_BY_SLUG: Record<
   "blackberry-opera-cake": {
     stockCount: 6,
     leadTime: "24h notice for whole cake",
-    ingredientsInfo: "Almond joconde biscuit, blackberry puree ganache, espresso soak, dark chocolate glaze.",
+    ingredientsInfo:
+      "Almond joconde biscuit, blackberry puree ganache, espresso soak, dark chocolate glaze.",
     sizes: [
       { label: "6-8 Guests (Standard)", priceDeltaRwf: 0 },
       { label: "14-16 Guests (Large Slab)", priceDeltaRwf: 25000 },
@@ -535,7 +577,8 @@ export const PRODUCT_META_BY_SLUG: Record<
   "chocolate-mousse-cremeux": {
     stockCount: 16,
     leadTime: "Same-day chilled",
-    ingredientsInfo: "Dark chocolate mousse, salted butter caramel core, vanilla sablé shortbread crumbs.",
+    ingredientsInfo:
+      "Dark chocolate mousse, salted butter caramel core, vanilla sablé shortbread crumbs.",
     sizes: [
       { label: "Single Entremet", priceDeltaRwf: 0 },
       { label: "Box of 4 Entremets", priceDeltaRwf: 32000 },
@@ -546,7 +589,8 @@ export const PRODUCT_META_BY_SLUG: Record<
   "tropical-pavlova-harmony": {
     stockCount: 12,
     leadTime: "Same-day plated box",
-    ingredientsInfo: "Crisp French meringue, whipped vanilla chantilly, ripe Rwandan mango & passionfruit.",
+    ingredientsInfo:
+      "Crisp French meringue, whipped vanilla chantilly, ripe Rwandan mango & passionfruit.",
     dietary: ["Gluten-free"],
     sizes: [
       { label: "Individual Pavlova", priceDeltaRwf: 0 },
@@ -588,11 +632,10 @@ export function enrichProducts(supabaseProducts: Product[]): EnrichedProduct[] {
     const taxonomy = resolveProductTaxonomy(product.category, product.slug);
     const meta = PRODUCT_META_BY_SLUG[product.slug];
     const hasConfiguredPrice = typeof product.price_rwf === "number" && product.price_rwf > 0;
-    const isCake = taxonomy.collectionSlug === "cakes";
 
     return {
       ...product,
-      image_key: product.image_key ?? meta?.image_key ?? null,
+      image_key: product.image_key,
       imageUrl: product.image_url ?? undefined,
       collectionSlug: taxonomy.collectionSlug,
       collectionTitle: taxonomy.collectionTitle,
@@ -600,21 +643,57 @@ export function enrichProducts(supabaseProducts: Product[]): EnrichedProduct[] {
       canonicalCategory: taxonomy.subcategoryName,
       hasConfiguredPrice,
       isSupabaseBacked: true,
-      available: (product.stock_quantity ?? meta?.stockCount ?? 12) > 0,
-      stockCount: product.stock_quantity ?? meta?.stockCount ?? 12,
+      available: (product.stock_quantity ?? 0) > 0,
+      stockCount: product.stock_quantity ?? 0,
       leadTime: "Freshly Made, Delivered with Care",
       ingredientsInfo: meta?.ingredientsInfo,
       dietary: meta?.dietary ?? [],
-      sizes: meta?.sizes ?? [
-        { label: "Standard Bakery Portion", priceDeltaRwf: 0 },
-      ],
+      sizes: meta?.sizes ?? [{ label: "Standard Bakery Portion", priceDeltaRwf: 0 }],
       flavours: meta?.flavours ?? ["Chef's Signature Recipe"],
-      toppings: meta?.toppings ?? [
-        { label: "Bakery Classic Finish", priceDeltaRwf: 0 },
-      ],
+      toppings: meta?.toppings ?? [{ label: "Bakery Classic Finish", priceDeltaRwf: 0 }],
       tiers: meta?.tiers,
       customizable: meta?.customizable ?? taxonomy.subcategoryName === "Custom Cakes",
     };
+  });
+}
+
+export interface ProductCounter {
+  category: string;
+  collectionSlug: CollectionSlug;
+  collectionTitle: string;
+  products: EnrichedProduct[];
+}
+
+export function buildProductCounters(products: EnrichedProduct[]): ProductCounter[] {
+  const grouped = new Map<string, ProductCounter>();
+
+  for (const product of products) {
+    const category = product.category.trim();
+    if (!category) continue;
+
+    const key = category.toLocaleLowerCase();
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.products.push(product);
+      continue;
+    }
+
+    grouped.set(key, {
+      category,
+      collectionSlug: product.collectionSlug,
+      collectionTitle: product.collectionTitle,
+      products: [product],
+    });
+  }
+
+  const collectionOrder = new Map(
+    BAKERY_COLLECTIONS.map((collection, index) => [collection.slug, index]),
+  );
+  return [...grouped.values()].sort((a, b) => {
+    const collectionDifference =
+      (collectionOrder.get(a.collectionSlug) ?? BAKERY_COLLECTIONS.length) -
+      (collectionOrder.get(b.collectionSlug) ?? BAKERY_COLLECTIONS.length);
+    return collectionDifference || a.category.localeCompare(b.category);
   });
 }
 

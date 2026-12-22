@@ -10,7 +10,7 @@ import { SensoryHeroShader } from "@/components/site/SensoryHeroShader";
 import { OvenHotBadge, PastryBoxFoldIcon } from "@/components/site/SensoryMicroAnimations";
 import { useCart } from "@/hooks/use-cart";
 import { useSiteConfig } from "@/hooks/use-site-config";
-import { enrichProducts, resolveShopCounter, type ShopCounterSlug } from "@/lib/catalog";
+import { buildProductCounters, enrichProducts } from "@/lib/catalog";
 import { listShopProducts } from "@/lib/catalog.functions";
 import {
   buildWhatsAppOrderUrl,
@@ -36,50 +36,6 @@ export const Route = createFileRoute("/")({
   component: SensoryHome,
 });
 
-const FIVE_COUNTERS: Array<{
-  title: string;
-  italic: string;
-  sub: string;
-  counter: ShopCounterSlug;
-  image: string;
-}> = [
-  {
-    title: "Viennoiserie &",
-    italic: "Breads",
-    sub: "Cultured-butter croissants, pain chocolat & hearth loaves",
-    counter: "viennoiserie",
-    image: bakeryPhotos.collectionBreads.src,
-  },
-  {
-    title: "Patisserie &",
-    italic: "Tarts",
-    sub: "Glazed strawberry, dark couverture & mixed fruit tarts",
-    counter: "tarts-pies",
-    image: bakeryPhotos.collectionPastries.src,
-  },
-  {
-    title: "Celebration",
-    italic: "Cakes",
-    sub: "Birthday, chocolate, marble & sculpted multi-tier centrepieces",
-    counter: "cakes",
-    image: bakeryPhotos.collectionCakes.src,
-  },
-  {
-    title: "Savouries &",
-    italic: "Snacks",
-    sub: "Flaky sausage rolls, spiced samosas & warm meat pies",
-    counter: "savouries",
-    image: bakeryPhotos.collectionSnacks.src,
-  },
-  {
-    title: "Atelier",
-    italic: "Café",
-    sub: "Single-origin espresso, cappuccino, hot cocoa & morning plates",
-    counter: "cafe",
-    image: bakeryPhotos.subCroissants.src,
-  },
-];
-
 function SensoryHome() {
   const pageRef = useRef<HTMLDivElement>(null);
   useEditorialMotion(pageRef);
@@ -103,6 +59,7 @@ function SensoryHome() {
   });
 
   const products = useMemo(() => enrichProducts(rawProducts), [rawProducts]);
+  const counters = useMemo(() => buildProductCounters(products), [products]);
   const hearthItems = useMemo(() => {
     const base = products.slice(0, 10);
     return base.length > 0 ? [...base, ...base] : [];
@@ -124,7 +81,10 @@ function SensoryHome() {
   const mapUrl = doc.business.googleMapsUrl || MAPS_URL_DEFAULT;
 
   return (
-    <div ref={pageRef} className="min-h-screen overflow-x-clip bg-[#FAF6F0] text-[#1D120C] dark:bg-[#130D0A] dark:text-[#F7EFE6]">
+    <div
+      ref={pageRef}
+      className="min-h-screen overflow-x-clip bg-[#FAF6F0] text-[#1D120C] dark:bg-[#130D0A] dark:text-[#F7EFE6]"
+    >
       {/* ABOVE-THE-FOLD SENSORY HERO with GPU GLSL Steam & Couverture Glaze Shader */}
       <section className="relative flex min-h-[86svh] w-full items-end overflow-hidden bg-[#1D120C] pt-28 pb-16 text-[#FAF6F0] md:items-center md:pb-20">
         <img
@@ -143,12 +103,12 @@ function SensoryHome() {
             </span>
 
             <h1 className="mt-5 font-display text-5xl font-semibold leading-[0.98] tracking-tight sm:text-6xl lg:text-[5.1rem]">
-              Parisian craft,{" "}
-              <em className="font-normal text-[#E6B177]">warm Kigali</em> ovens.
+              Parisian craft, <em className="font-normal text-[#E6B177]">warm Kigali</em> ovens.
             </h1>
 
             <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#E7D8CA] sm:text-base">
-              Hand-laminated croissants, glossy Blackberry Opera cake, and stone-hearth loaves finished every dawn at{" "}
+              Hand-laminated croissants, glossy Blackberry Opera cake, and stone-hearth loaves
+              finished every dawn at{" "}
               <strong className="font-semibold text-[#FAF6F0]">{address}</strong>.
             </p>
 
@@ -184,7 +144,10 @@ function SensoryHome() {
         <section className="overflow-hidden border-b border-[#E5D9CB] bg-[#F2EAE0] py-5 dark:border-[#33261F] dark:bg-[#1B130F]">
           <div className="mx-auto mb-3 flex max-w-7xl items-center justify-between px-5 md:px-10">
             <OvenHotBadge label="Fresh From the Stone Hearth" />
-            <Link to="/shop" className="text-xs font-semibold text-[#5E172E] hover:underline dark:text-[#E6B177]">
+            <Link
+              to="/shop"
+              className="text-xs font-semibold text-[#5E172E] hover:underline dark:text-[#E6B177]"
+            >
               Full Boutique →
             </Link>
           </div>
@@ -207,7 +170,9 @@ function SensoryHome() {
                       />
                     )}
                     <div className="leading-tight">
-                      <p className="text-xs font-bold text-[#1D120C] dark:text-[#F7EFE6]">{product.name}</p>
+                      <p className="text-xs font-bold text-[#1D120C] dark:text-[#F7EFE6]">
+                        {product.name}
+                      </p>
                       <p className="font-mono text-[0.65rem] font-semibold tabular-nums text-[#C68343]">
                         {formatPrice(product.price_rwf)}
                       </p>
@@ -231,44 +196,55 @@ function SensoryHome() {
       {/* HOOK 2: Interactive Scroll-Scrubbed Cake Anatomy (GSAP + Lenis) */}
       <CakeAnatomyScroll />
 
-      {/* HOOK 3: The 5 Signature Counters */}
+      {/* HOOK 3: Live Product Counters */}
       <section className="mx-auto max-w-7xl px-5 py-16 md:px-10 md:py-24">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow text-[#C68343]">Explore the Boutique</p>
             <h2 className="mt-2 font-display text-4xl font-semibold text-[#1D120C] sm:text-5xl dark:text-[#F7EFE6]">
-              Five Signature <em className="font-normal text-[#5E172E] dark:text-[#E6B177]">Counters</em>
+              Signature <em className="font-normal text-[#5E172E] dark:text-[#E6B177]">Counters</em>
             </h2>
           </div>
-          <Link to="/shop" className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5E172E] hover:underline dark:text-[#E6B177]">
+          <Link
+            to="/shop"
+            className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5E172E] hover:underline dark:text-[#E6B177]"
+          >
             Browse All Counters →
           </Link>
         </div>
 
         <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {FIVE_COUNTERS.map((ctr) => (
-            <Link
-              key={ctr.counter}
-              to="/shop"
-              search={{ counter: ctr.counter }}
-              data-stagger-card
-              className="group relative flex min-h-[280px] flex-col justify-end overflow-hidden rounded-3xl border border-[#E5D9CB] bg-[#1D120C] p-5 text-[#FAF6F0] shadow-xs transition duration-300 hover:-translate-y-1 hover:border-[#C68343] hover:shadow-xl dark:border-[#33261F]"
-            >
-              <img
-                src={ctr.image}
-                alt={`${ctr.title} ${ctr.italic}`}
-                loading="lazy"
-                className="absolute inset-0 h-full w-full object-cover opacity-75 transition duration-700 group-hover:scale-105"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#1D120C] via-[#1D120C]/45 to-transparent" />
-              <div className="relative z-10">
-                <h3 className="font-display text-2xl font-bold leading-tight">
-                  {ctr.title} <em className="font-normal text-[#E6B177]">{ctr.italic}</em>
-                </h3>
-                <p className="mt-1.5 text-[0.72rem] leading-snug text-[#E7D8CA]">{ctr.sub}</p>
-              </div>
-            </Link>
-          ))}
+          {counters.map((ctr) => {
+            const product = ctr.products[0];
+            if (!product) return null;
+            const img = resolveSiteImage(product.image_key, product.imageUrl);
+            return (
+              <Link
+                key={ctr.category}
+                to="/shop"
+                search={{ counter: ctr.category }}
+                data-stagger-card
+                className="group relative flex min-h-[280px] flex-col justify-end overflow-hidden rounded-3xl border border-[#E5D9CB] bg-[#1D120C] p-5 text-[#FAF6F0] shadow-xs transition duration-300 hover:-translate-y-1 hover:border-[#C68343] hover:shadow-xl dark:border-[#33261F]"
+              >
+                {img && (
+                  <img
+                    src={img.src}
+                    alt={product.name}
+                    loading="lazy"
+                    className="absolute inset-0 h-full w-full object-cover opacity-75 transition duration-700 group-hover:scale-105"
+                  />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-[#1D120C] via-[#1D120C]/45 to-transparent" />
+                <div className="relative z-10">
+                  <h3 className="font-display text-2xl font-bold leading-tight">{ctr.category}</h3>
+                  <p className="mt-1.5 text-[0.72rem] leading-snug text-[#E7D8CA]">
+                    {ctr.collectionTitle} · {product.name} · {formatPrice(product.price_rwf)} ·
+                    Stock: {product.stockCount}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
 
         {/* Highlighted Quick Counter Preview */}
@@ -276,7 +252,6 @@ function SensoryHome() {
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {products.slice(0, 4).map((p) => {
               const img = resolveSiteImage(p.image_key, p.imageUrl);
-              const counter = resolveShopCounter(p.category, p.slug, p.name);
               return (
                 <article
                   key={p.id}
@@ -295,12 +270,18 @@ function SensoryHome() {
                       />
                     )}
                     <div className="absolute left-3 top-3">
-                      <OvenHotBadge label={counter === "cakes" ? "Signature" : "Baked Today"} />
+                      <OvenHotBadge
+                        label={p.collectionSlug === "cakes" ? "Signature" : "Baked Today"}
+                      />
                     </div>
                   </div>
                   <div className="p-4">
-                    <h3 className="font-display text-xl font-bold text-[#1D120C] dark:text-[#F7EFE6]">{p.name}</h3>
-                    <p className="mt-0.5 line-clamp-1 text-xs text-[#6E5648] dark:text-[#BCA89B]">{p.description}</p>
+                    <h3 className="font-display text-xl font-bold text-[#1D120C] dark:text-[#F7EFE6]">
+                      {p.name}
+                    </h3>
+                    <p className="mt-0.5 line-clamp-1 text-xs text-[#6E5648] dark:text-[#BCA89B]">
+                      {p.description}
+                    </p>
                     <div className="mt-3 flex items-center justify-between gap-2">
                       <span className="font-sans text-sm font-bold tabular-nums text-[#C68343]">
                         {formatPrice(p.price_rwf)}
@@ -337,7 +318,8 @@ function SensoryHome() {
                 Designed for your <em className="font-normal text-[#E6B177]">finest moments</em>
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-[#F2E6DA]">
-                Configure tiers, sponge flavours, 70% dark couverture fillings, custom inscriptions, and temperature-controlled Kigali delivery in under two minutes.
+                Configure tiers, sponge flavours, 70% dark couverture fillings, custom inscriptions,
+                and temperature-controlled Kigali delivery in under two minutes.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link
@@ -368,7 +350,8 @@ function SensoryHome() {
                 Visit Chef Eric&apos;s <em className="font-normal">Counter</em>
               </h2>
               <p className="mt-3 text-sm text-[#6E5648] dark:text-[#BCA89B]">
-                <strong className="text-[#1D120C] dark:text-[#F7EFE6]">{address}</strong> — {landmark}.
+                <strong className="text-[#1D120C] dark:text-[#F7EFE6]">{address}</strong> —{" "}
+                {landmark}.
               </p>
               <div className="mt-5 space-y-2 rounded-2xl border border-[#E5D9CB] bg-[#FAF6F0] p-4 text-xs dark:border-[#33261F] dark:bg-[#130D0A]">
                 <div className="flex justify-between">
@@ -377,7 +360,9 @@ function SensoryHome() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#6E5648]">Counter Pickup</span>
-                  <span className="font-mono font-bold text-[#1D120C] dark:text-[#F7EFE6]">07:00 – 21:00</span>
+                  <span className="font-mono font-bold text-[#1D120C] dark:text-[#F7EFE6]">
+                    07:00 – 21:00
+                  </span>
                 </div>
               </div>
             </div>
