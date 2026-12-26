@@ -1,73 +1,76 @@
-import type { MenuItem } from '@/types/menu';
+// The Rolling Pin Bakery & Atelier — Menu page data
+// 4 chapters matching the 4 live product categories. Verified against live inventory.
+
+export interface MenuItem {
+  name: string;
+  description: string;
+  price_rwf: number;
+  category: string;
+}
 
 export interface MenuChapter {
-  id: string;
   numeral: string;
   title: string;
-  subtitle: string;
-  tags: string[];
+  tagline: string;
+  subcategories: string[];
   items: MenuItem[];
 }
 
 export const menuChapters: MenuChapter[] = [
   {
-    id: 'cakes',
-    numeral: 'I',
-    title: 'Cakes & Celebration',
-    subtitle: 'Signature celebration cakes and cupcakes, baked to order in our Kigali kitchen.',
-    tags: ['Birthday', 'Celebration', 'Cupcakes'],
+    numeral: "I",
+    title: "Cakes",
+    tagline: "Celebration cakes, signature bakes, and cupcakes from the pastry kitchen.",
+    subcategories: ["Birthday & Celebration", "Cupcakes"],
     items: [
-      { id: 'mickey-mouse-birthday-cake', name: 'Mickey Mouse Birthday Cake', description: 'A themed celebration cake, hand-finished by our decorators.', price: 20000, category: 'Birthday & Celebration Cakes', imageKey: 'subBirthdayCake' },
-      { id: 'birthday-cake', name: 'Birthday Cake', description: 'A classic birthday cake for celebrations of every size.', price: 15000, category: 'Birthday & Celebration Cakes', imageKey: 'subBirthdayCake' },
-      { id: 'marble-cake', name: 'Marble Cake', description: 'Swirls of vanilla and chocolate in a tender crumb.', price: 2500, category: 'Birthday & Celebration Cakes', imageKey: 'subBirthdayCake' },
-      { id: 'chocolate-cake', name: 'Chocolate Cake', description: 'Rich, moist chocolate cake for everyday celebrations.', price: 3000, category: 'Birthday & Celebration Cakes', imageKey: 'chocolateCake' },
-      { id: 'banana-cake', name: 'Banana Cake', description: 'Moist banana cake, gently spiced and freshly baked.', price: 2000, category: 'Birthday & Celebration Cakes', imageKey: 'subBirthdayCake' },
-      { id: 'vanilla-cake', name: 'Vanilla Cake', description: 'A light, classic vanilla cake.', price: 2000, category: 'Birthday & Celebration Cakes', imageKey: 'subBirthdayCake' },
-      { id: 'cupcake-box-6pax', name: 'Cupcake Box 6pax', description: 'A half-dozen box of freshly baked cupcakes.', price: 10000, category: 'Cupcakes', imageKey: 'subCupcakes' },
-      { id: 'cupcake-12pax', name: 'Cupcake 12pax', description: 'A full dozen of our cupcakes, boxed for sharing.', price: 20000, category: 'Cupcakes', imageKey: 'subCupcakes' },
-    ],
+      { name: "Mickey Mouse Birthday Cake", description: "A themed celebration cake finished by hand for birthdays.", price_rwf: 20000, category: "Birthday & Celebration Cakes" },
+      { name: "Birthday Cake", description: "A classic birthday cake, freshly baked and decorated.", price_rwf: 15000, category: "Birthday & Celebration Cakes" },
+      { name: "Chocolate Cake", description: "Rich chocolate sponge with chocolate finish.", price_rwf: 3000, category: "Birthday & Celebration Cakes" },
+      { name: "Marble Cake", description: "Swirled vanilla and chocolate marble loaf.", price_rwf: 2500, category: "Birthday & Celebration Cakes" },
+      { name: "Banana Cake", description: "Moist banana cake from the bakery kitchen.", price_rwf: 2000, category: "Birthday & Celebration Cakes" },
+      { name: "Vanilla Cake", description: "Soft vanilla sponge cake.", price_rwf: 2000, category: "Birthday & Celebration Cakes" },
+      { name: "Cupcake Box 6pax", description: "A box of six cupcakes for sharing.", price_rwf: 10000, category: "Cupcakes" },
+      { name: "Cupcake 12pax", description: "A dozen cupcakes for gatherings.", price_rwf: 20000, category: "Cupcakes" }
+    ]
   },
   {
-    id: 'breads',
-    numeral: 'II',
-    title: 'Breads',
-    subtitle: 'Daily loaves and rolls from the morning oven.',
-    tags: ['White Bread', 'Whole Wheat', 'Brown Bread'],
+    numeral: "II",
+    title: "Breads",
+    tagline: "Daily loaves and rolls from the morning oven.",
+    subcategories: ["White Bread", "Whole Wheat Bread", "Brown Bread"],
     items: [
-      { id: 'white-bread-rolls-packet', name: 'White Bread Rolls Packet', description: 'Soft white rolls, baked fresh daily.', price: 1200, category: 'White Bread', imageKey: 'subWhiteBread' },
-      { id: 'wheat-bread-loaf', name: 'Wheat Bread Loaf', description: 'A wholesome whole wheat loaf.', price: 1500, category: 'Whole Wheat Bread', imageKey: 'subWholeWheatBread' },
-      { id: 'salt-bread-loaf', name: 'Salt Bread Loaf', description: 'A lightly salted artisan loaf.', price: 1000, category: 'White Bread', imageKey: 'subWhiteBread' },
-      { id: 'brown-bread-loaf', name: 'Brown Bread Loaf', description: 'A hearty brown loaf with a soft crumb.', price: 1500, category: 'Brown Bread', imageKey: 'brownBread' },
-    ],
+      { name: "White Bread Rolls Packet", description: "A packet of soft white rolls.", price_rwf: 1200, category: "White Bread" },
+      { name: "Salt Bread Loaf", description: "A savoury salt loaf.", price_rwf: 1000, category: "White Bread" },
+      { name: "Wheat Bread Loaf", description: "A whole wheat loaf.", price_rwf: 1500, category: "Whole Wheat Bread" },
+      { name: "Brown Bread Loaf", description: "A wholesome brown loaf.", price_rwf: 1500, category: "Brown Bread" }
+    ]
   },
   {
-    id: 'pastries-treats',
-    numeral: 'III',
-    title: 'Pastries & Treats',
-    subtitle: 'Tarts, pies, and viennoiserie finished by hand.',
-    tags: ['Tarts', 'Pies', 'Croissants'],
+    numeral: "III",
+    title: "Pastries & Treats",
+    tagline: "Tarts, pies, and viennoiserie finished daily.",
+    subcategories: ["Pastries & Treats", "Croissants"],
     items: [
-      { id: 'apple-pie', name: 'Apple Pie', description: 'Classic apple pie with a golden crust.', price: 20000, category: 'Pastries & Treats', imageKey: 'collectionPastries' },
-      { id: 'strawberry-tart', name: 'Strawberry Tart', description: 'A full strawberry tart, fresh from the atelier.', price: 25000, category: 'Pastries & Treats', imageKey: 'collectionPastries' },
-      { id: 'strawberry-tartelettes', name: 'Strawberry Tartelettes', description: 'Individual strawberry tartelettes.', price: 2000, category: 'Pastries & Treats', imageKey: 'collectionPastries' },
-      { id: 'chocolate-tart', name: 'Chocolate Tart', description: 'A full chocolate tart with a silky ganache.', price: 30000, category: 'Pastries & Treats', imageKey: 'collectionPastries' },
-      { id: 'chocolate-tartlets', name: 'Chocolate Tartlets', description: 'Individual chocolate tartlets.', price: 2000, category: 'Pastries & Treats', imageKey: 'collectionPastries' },
-      { id: 'mixed-fruit-tart', name: 'Mixed Fruit Tart', description: 'A colorful tart crowned with fresh fruit.', price: 20000, category: 'Pastries & Treats', imageKey: 'collectionPastries' },
-      { id: 'croissant', name: 'Croissant', description: 'Buttery, flaky croissants baked every morning.', price: 1000, category: 'Croissants', imageKey: 'subCroissants' },
-      { id: 'pain-chocolat', name: 'Pain Chocolat', description: 'A chocolate-filled viennoiserie pastry.', price: 1600, category: 'Croissants', imageKey: 'subCroissants' },
-    ],
+      { name: "Chocolate Tart", description: "A deep chocolate tart from the pastry counter.", price_rwf: 30000, category: "Pastries & Treats" },
+      { name: "Strawberry Tart", description: "A strawberry tart with fresh fruit.", price_rwf: 25000, category: "Pastries & Treats" },
+      { name: "Apple Pie", description: "A classic apple pie.", price_rwf: 20000, category: "Pastries & Treats" },
+      { name: "Mixed Fruit Tart", description: "A tart topped with mixed seasonal fruit.", price_rwf: 20000, category: "Pastries & Treats" },
+      { name: "Strawberry Tartelettes", description: "Small strawberry tarts.", price_rwf: 2000, category: "Pastries & Treats" },
+      { name: "Chocolate Tartlets", description: "Small chocolate tarts.", price_rwf: 2000, category: "Pastries & Treats" },
+      { name: "Pain Chocolat", description: "Flaky chocolate-filled viennoiserie.", price_rwf: 1600, category: "Croissants" },
+      { name: "Croissant", description: "A buttery classic croissant.", price_rwf: 1000, category: "Croissants" }
+    ]
   },
   {
-    id: 'snacks-savouries',
-    numeral: 'IV',
-    title: 'Snacks & Savouries',
-    subtitle: 'Donuts, muffins, and cookies for any time of day.',
-    tags: ['Donuts', 'Muffins', 'Cookies'],
+    numeral: "IV",
+    title: "Snacks & Savouries",
+    tagline: "Donuts, muffins, and cookies for every moment.",
+    subcategories: ["Donuts", "Muffins", "Cookies"],
     items: [
-      { id: 'donut', name: 'Donut', description: 'A soft, freshly glazed donut.', price: 1000, category: 'Donuts', imageKey: 'subDonuts' },
-      { id: 'ndazi-pack-7-pcs', name: 'Ndazi Pack 7 PCs', description: 'A pack of seven ndazi, perfect for sharing.', price: 2000, category: 'Donuts', imageKey: 'subDonuts' },
-      { id: 'muffin-small', name: 'Muffin Small', description: 'A small, freshly baked muffin.', price: 400, category: 'Muffins', imageKey: 'subMuffins' },
-      { id: 'cookies-packet', name: 'Cookies Packet', description: 'A packet of our house-baked cookies.', price: 5000, category: 'Cookies', imageKey: 'subCookies' },
-    ],
-  },
+      { name: "Donut", description: "A glazed donut.", price_rwf: 1000, category: "Donuts" },
+      { name: "Ndazi Pack 7 PCs", description: "A pack of seven ndazi.", price_rwf: 2000, category: "Donuts" },
+      { name: "Muffin Small", description: "A small soft muffin.", price_rwf: 400, category: "Muffins" },
+      { name: "Cookies Packet", description: "A packet of cookies.", price_rwf: 5000, category: "Cookies" }
+    ]
+  }
 ];
