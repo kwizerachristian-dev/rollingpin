@@ -29,7 +29,7 @@ import {
   enrichProducts,
   type EnrichedProduct,
 } from "@/lib/catalog";
-import { listMenuItems, listShopProducts } from "@/lib/catalog.functions";
+import { listShopProducts } from "@/lib/catalog.functions";
 import { listPublicBannersAndPromotions, listPublicCategories } from "@/lib/commerce.functions";
 import {
   AVAILABILITY_BADGE,
@@ -98,18 +98,6 @@ function BakeryMenuPage() {
     staleTime: 60_000,
   });
 
-  const { data: cafeMenuItems = [] } = useQuery({
-    queryKey: ["restaurant-menu"],
-    queryFn: async () => {
-      try {
-        return await listMenuItems();
-      } catch {
-        return [];
-      }
-    },
-    staleTime: 60_000,
-  });
-
   const { data: campaignsData } = useQuery({
     queryKey: ["public-campaigns"],
     queryFn: async () => {
@@ -152,109 +140,45 @@ function BakeryMenuPage() {
   const qLower = query.trim().toLowerCase();
 
   const chapters = useMemo<EditorialChapter[]>(() => {
-    const matchesSearch = (p: { name: string; description: string; subcategoryName: string; category: string }) => {
+    const matchesSearch = (p: {
+      name: string;
+      description: string;
+      subcategoryName: string;
+      category: string;
+    }) => {
       if (!qLower) return true;
       const hay = `${p.name} ${p.description} ${p.subcategoryName} ${p.category}`.toLowerCase();
       return hay.includes(qLower);
     };
 
-    const result: EditorialChapter[] = [];
-    const consumedIds = new Set<string>();
+    return BAKERY_COLLECTIONS.flatMap((collection) => {
+      const dbCategory = dbCategories.find(
+        (category) => category.visible && category.slug === collection.slug,
+      );
+      const matchingProducts = products.filter(
+        (product) => product.collectionSlug === collection.slug && matchesSearch(product),
+      );
+      if (matchingProducts.length === 0 && qLower) return [];
 
-    // Use live Supabase categories when present, merged seamlessly with canonical collection metadata
-    const activeDbCats = dbCategories.filter((c) => c.visible);
-    if (activeDbCats.length > 0) {
-      for (const dbCat of activeDbCats) {
-        const canonical = BAKERY_COLLECTIONS.find((c) => c.slug === dbCat.slug);
-        const matchingProducts = products.filter((p) => {
-          const sameBySlug = p.collectionSlug === dbCat.slug;
-          const sameByName = p.category.toLowerCase() === dbCat.name.toLowerCase();
-          return (sameBySlug || sameByName) && matchesSearch(p);
-        });
-        for (const mp of matchingProducts) consumedIds.add(mp.id);
-        const img = resolveSiteImage(dbCat.image_key || canonical?.heroImageKey, dbCat.image_url);
-        if (matchingProducts.length > 0 || !qLower) {
-          result.push({
-            slug: dbCat.slug,
-            title: dbCat.name,
-            description:
-              dbCat.description ||
-              (canonical ? t(canonical.descriptionKey as TranslationKey) : ""),
-            coverSrc: img?.src,
-            subcategories: dbCat.subcategories.length > 0
-              ? dbCat.subcategories
-              : (canonical?.subcategories.map((s) => s.name) ?? []),
-            items: matchingProducts,
-          });
-        }
-      }
-    } else {
-      for (const colObj of BAKERY_COLLECTIONS) {
-        const matchingProducts = products.filter(
-          (p) => p.collectionSlug === colObj.slug && matchesSearch(p),
-        );
-        for (const mp of matchingProducts) consumedIds.add(mp.id);
-        const img = resolveSiteImage(colObj.heroImageKey);
-        if (matchingProducts.length > 0 || !qLower) {
-          result.push({
-            slug: colObj.slug,
-            title: colObj.title,
-            description: t(colObj.descriptionKey as TranslationKey),
-            coverSrc: img?.src,
-            subcategories: colObj.subcategories.map((s) => s.name),
-            items: matchingProducts,
-          });
-        }
-      }
-    }
-
-    // Any remaining uncategorized live products
-    const extras = products.filter((p) => !consumedIds.has(p.id) && matchesSearch(p));
-    if (extras.length > 0) {
-      result.push({
-        slug: "house-specials",
-        title: "Atelier Specials",
-        description: "Freshly introduced bakes directly from Chef Eric's counter.",
-        subcategories: [],
-        items: extras,
-      });
-    }
-
-    // Include live Café Menu dishes from `menu_items` table if not duplicated in `products`
-    const productSlugs = new Set(products.map((p) => p.slug));
-    const liveCafeDishes = enrichProducts(
-      cafeMenuItems
-        .filter((m) => !productSlugs.has(m.slug))
-        .filter((m) =>
-          !qLower || `${m.name} ${m.description} ${m.category}`.toLowerCase().includes(qLower),
-        )
-        .map((m) => ({
-          id: m.id,
-          slug: m.slug,
-          name: m.name,
-          description: m.description,
-          category: m.category,
-          price_rwf: m.price_rwf,
-          stock_quantity: 20,
-          image_key: "subCroissants",
-          image_url: null,
-          featured: false,
-        })),
-    ).map((d) => ({ ...d, isSupabaseBacked: false }));
-
-    if (liveCafeDishes.length > 0) {
-      result.push({
-        slug: "cafe-kitchen",
-        title: "Atelier Café & Morning Plates",
-        description: "Warm plated breakfasts, brewed single-origin coffees, and daily café pours.",
-        coverSrc: resolveSiteImage("subCroissants")?.src,
-        subcategories: Array.from(new Set(liveCafeDishes.map((d) => d.category))),
-        items: liveCafeDishes,
-      });
-    }
-
-    return result;
-  }, [dbCategories, products, cafeMenuItems, qLower, t]);
+      const image = resolveSiteImage(
+        dbCategory?.image_key || collection.heroImageKey,
+        dbCategory?.image_url,
+      );
+      return [
+        {
+          slug: collection.slug,
+          title: collection.title,
+          description: dbCategory?.description || t(collection.descriptionKey as TranslationKey),
+          coverSrc: image?.src,
+          subcategories:
+            dbCategory && dbCategory.subcategories.length > 0
+              ? dbCategory.subcategories
+              : collection.subcategories.map((subcategory) => subcategory.name),
+          items: matchingProducts,
+        },
+      ];
+    });
+  }, [dbCategories, products, qLower, t]);
 
   function handleDownloadPdf() {
     toast.info("Opening print-ready menu — select 'Save as PDF' to download.");
@@ -478,53 +402,35 @@ function BakeryMenuPage() {
                   <ul className="mt-8 grid gap-x-12 gap-y-7 md:grid-cols-2">
                     {chapter.items.map((item) => {
                       const img = resolveSiteImage(item.image_key, item.imageUrl);
-                      const isCafeOnly = chapter.slug === "cafe-kitchen";
                       return (
                         <li
                           key={item.id}
                           className="print-avoid-break group flex items-start gap-4 border-b border-dashed border-[#E7E2DA] pb-6 dark:border-[#2E2723]"
                         >
                           {img && (
-                            isCafeOnly ? (
-                              <div className="size-16 shrink-0 overflow-hidden rounded-xl border border-[#E7E2DA] bg-[#F4EFE8] dark:border-[#2E2723]">
-                                <img
-                                  src={img.src}
-                                  alt={item.name}
-                                  loading="lazy"
-                                  className="h-full w-full object-cover"
-                                />
-                              </div>
-                            ) : (
-                              <Link
-                                to="/shop/$slug"
-                                params={{ slug: item.slug }}
-                                className="size-16 shrink-0 overflow-hidden rounded-xl border border-[#E7E2DA] bg-[#F4EFE8] dark:border-[#2E2723]"
-                              >
-                                <img
-                                  src={img.src}
-                                  alt={item.name}
-                                  loading="lazy"
-                                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                                />
-                              </Link>
-                            )
+                            <Link
+                              to="/shop/$slug"
+                              params={{ slug: item.slug }}
+                              className="size-16 shrink-0 overflow-hidden rounded-xl border border-[#E7E2DA] bg-[#F4EFE8] dark:border-[#2E2723]"
+                            >
+                              <img
+                                src={img.src}
+                                alt={item.name}
+                                loading="lazy"
+                                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              />
+                            </Link>
                           )}
 
                           <div className="min-w-0 flex-1">
                             <div className="flex items-baseline justify-between gap-3">
-                              {isCafeOnly ? (
-                                <h3 className="font-display text-lg font-bold text-[#1C1917] dark:text-[#FAF8F5]">
-                                  {item.name}
-                                </h3>
-                              ) : (
-                                <Link
-                                  to="/shop/$slug"
-                                  params={{ slug: item.slug }}
-                                  className="font-display text-lg font-bold text-[#1C1917] transition group-hover:text-[#9A3412] dark:text-[#FAF8F5] dark:group-hover:text-[#FDBA74]"
-                                >
-                                  {item.name}
-                                </Link>
-                              )}
+                              <Link
+                                to="/shop/$slug"
+                                params={{ slug: item.slug }}
+                                className="font-display text-lg font-bold text-[#1C1917] transition group-hover:text-[#9A3412] dark:text-[#FAF8F5] dark:group-hover:text-[#FDBA74]"
+                              >
+                                {item.name}
+                              </Link>
 
                               <span className="shrink-0 font-mono text-sm font-bold tabular-nums text-[#9A3412] dark:text-[#FDBA74]">
                                 {item.price_rwf > 0 ? formatPrice(item.price_rwf) : "Custom Quote"}
@@ -548,15 +454,13 @@ function BakeryMenuPage() {
 
                             {/* Subtly linked product page or Ordering Controls in Order Online Mode */}
                             {viewMode === "classic" ? (
-                              !isCafeOnly && (
-                                <Link
-                                  to="/shop/$slug"
-                                  params={{ slug: item.slug }}
-                                  className="no-print mt-2 inline-flex items-center gap-1 text-[0.7rem] font-semibold text-[#78716C] hover:text-[#9A3412] dark:text-[#A89F95]"
-                                >
-                                  Details <ArrowRight className="size-3" />
-                                </Link>
-                              )
+                              <Link
+                                to="/shop/$slug"
+                                params={{ slug: item.slug }}
+                                className="no-print mt-2 inline-flex items-center gap-1 text-[0.7rem] font-semibold text-[#78716C] hover:text-[#9A3412] dark:text-[#A89F95]"
+                              >
+                                Details <ArrowRight className="size-3" />
+                              </Link>
                             ) : (
                               <div className="print-hide-ordering mt-3 flex flex-wrap items-center gap-2">
                                 {item.stockCount > 0 && item.price_rwf > 0 && (
@@ -576,15 +480,13 @@ function BakeryMenuPage() {
                                     <Cake className="size-3 text-[#9A3412]" /> Customize
                                   </Link>
                                 )}
-                                {!isCafeOnly && (
-                                  <Link
-                                    to="/shop/$slug"
-                                    params={{ slug: item.slug }}
-                                    className="text-[0.7rem] font-semibold text-[#9A3412] hover:underline dark:text-[#FDBA74]"
-                                  >
-                                    Product Page →
-                                  </Link>
-                                )}
+                                <Link
+                                  to="/shop/$slug"
+                                  params={{ slug: item.slug }}
+                                  className="text-[0.7rem] font-semibold text-[#9A3412] hover:underline dark:text-[#FDBA74]"
+                                >
+                                  Product Page →
+                                </Link>
                               </div>
                             )}
                           </div>
